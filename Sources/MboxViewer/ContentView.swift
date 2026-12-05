@@ -467,7 +467,8 @@ struct MessageList: View {
 struct MessageRow: View {
     let m: MessageMeta
     let threadCount: Int
-    @ObservedObject var snippets: SnippetStore
+    let snippets: SnippetStore
+    @State private var snippet: String?
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -481,12 +482,13 @@ struct MessageRow: View {
                         .help(m.date.map { Fmt.full.string(from: $0) } ?? "")
                 }
                 Text(m.subject.isEmpty ? "(no subject)" : m.subject).lineLimit(1)
-                Text(snippets.snippet(m) ?? " ").font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                Text(snippet ?? snippets.cached(m.id) ?? " ").font(.callout).foregroundStyle(.secondary).lineLimit(2)
                 LabelChips(labels: m.labels)
             }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+        .task(id: m.id) { snippet = await snippets.load(m) }
     }
 }
 
