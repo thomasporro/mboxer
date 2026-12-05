@@ -35,4 +35,6 @@ Symptom: in snapshots, "Has attachment", "Starred" and "Important" chips had no 
 Cause: without Screen Recording permission snapshot mode draws the view tree (`cacheDisplay`), which can't render content inside
 Liquid Glass. The same chips drawn without glass showed every icon and label, so the app itself was fine.
 Fix: `Snapshot.flatGlass`: when screen capture isn't allowed, glass helpers draw the pre-macOS 26 material look in snapshot mode.
+Also: the fallback left the window background transparent, so dark empty/indexing pages showed white text on white; it now paints
+the window background behind the capture.
 Rule: Before calling a snapshot defect real, check how the PNG was made; a fallback capture must not draw what it can't render.
