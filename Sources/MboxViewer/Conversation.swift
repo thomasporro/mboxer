@@ -1,0 +1,323 @@
+import AppKit
+import MboxCore
+import SwiftUI
+
+struct ConversationItem: Identifiable {
+    let meta: MessageMeta
+    let msg: ParsedMessage
+    var id: Int { meta.id }
+}
+
+/// One email or a whole conversation as one page: a glass card per email (oldest first, newest open),
+/// each with its quoted history folded. Cards and folds are plain HTML (<details>, checkbox): no JavaScript.
+enum ConversationHTML {
+    struct Options {
+        var preferPlain = false   // show the plain-text version when an email has both
+        var darkBodies = false    // Dark Mode + setting: recolour simple emails
+        var opaque = false        // Reduce Transparency
+        var avatars: [String: String] = [:]   // lowercased address -> picture data URI
+    }
+
+    static func esc(_ s: String) -> String { MIME.escapeHTML(s) }
+
+    static func build(_ items: [ConversationItem], topInset: Int, options: Options) -> String {
+        var hues: [Double] = []
+        for it in items.reversed() {
+            let h = stableHue(emailAddress(it.meta.from))
+            if !hues.contains(h) { hues.append(h) }
+        }
+        var out = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:\">"
+            + css(topInset: topInset, hues: hues, opaque: options.opaque) + Quote.css
+        out += "<div class=\"mbv-page\">"
+        for k in items.indices.reversed() {   // newest on top, opened; k stays the index into items (attachment links)
+            out += card(items[k], index: k, open: k == items.count - 1, options: options)
+        }
+        return out + "</div>"
+    }
+
+    static func card(_ it: ConversationItem, index k: Int, open: Bool, options: Options) -> String {
+        let m = it.meta
+        let forward = Quote.isForward(m.subject)
+        var body: String
+        var dark = false
+        if let h = it.msg.displayHTML, !(options.preferPlain && it.msg.plainText != nil) {
+            // shortcut: an email with unbalanced tags can nest the next card inside its own; one WKWebView per card would isolate them.
+            body = forward ? h : Quote.collapse(h, id: "\(m.id)")
+            dark = options.darkBodies && isSimple(h)
+        } else {
+            let t = it.msg.plainText ?? ""
+            if !forward, let q = Quote.textStart(t) {
+                body = "<pre>\(esc(String(t[..<q])))</pre><details class=\"mbv-q\"><summary class=\"mbv-l\" aria-label=\"Show or hide quoted text\">•••</summary><pre>\(esc(String(t[q...])))</pre></details>"
+            } else {
+                body = "<pre>\(esc(t))</pre>"
+            }
+            dark = options.darkBodies
+        }
+        if body.isEmpty { body = "<p class=\"mbv-empty\">(no text)</p>" }
+        let fromRaw = it.msg.root.header("From") ?? m.from
+        let addr = emailAddress(MIME.decodeWords(fromRaw))
+        let initials = Avatar(name: m.sender, key: fromRaw).initials
+        let rcpts = ["To", "Cc", "Bcc"].map { recipients($0, it.msg.root.header($0)) }.joined()
+        let atts = it.msg.attachments.enumerated().filter { _, p in
+            !(p.contentID.map { !$0.isEmpty && (it.msg.html ?? "").contains("cid:\($0)") } ?? false)
+        }.map { j, p in
+            let size = ByteCountFormatter.string(fromByteCount: Int64(p.approximateSize), countStyle: .file)
+            let name = esc(p.displayName)
+            return "<span class=\"mbv-att\"><a class=\"mbv-open\" href=\"mboxviewer-open:\(k)/\(j)\" title=\"Preview \(name)\" aria-label=\"Preview \(name), \(size)\">"
+                + "<span aria-hidden=\"true\">📎</span><span class=\"mbv-name\">\(name)</span><span class=\"mbv-size\">\(size)</span></a>"
+                + "<a class=\"mbv-dl\" href=\"mboxviewer-save:\(k)/\(j)\" title=\"Save \(name)…\" aria-label=\"Save \(name)\">↓</a></span>"
+        }.joined()
+        let hue = Int(stableHue(addr) * 360)
+        return """
+        <details class="mbv-card"\(open ? " open" : "")>
+        <summary class="mbv-head">
+        \(options.avatars[addr.lowercased()].map { "<img class=\"mbv-av\" alt=\"\" aria-hidden=\"true\" src=\"\($0)\">" }
+          ?? "<span class=\"mbv-av\" aria-hidden=\"true\" style=\"background:linear-gradient(160deg,hsl(\(hue),55%,48%),hsl(\(hue),60%,34%))\">\(esc(initials))</span>")
+        <span class="mbv-who"><b>\(esc(m.sender))</b> <span class="mbv-addr">\(esc(addr == m.sender ? "" : addr))</span></span>
+        <span class="mbv-date">\(esc(m.date.map { Fmt.medium.string(from: $0) } ?? ""))</span>
+        <span class="mbv-snip">\(esc(snippet(it.msg)))</span>
+        </summary>
+        \(rcpts.isEmpty ? "" : "<div class=\"mbv-rcpts\">\(rcpts)</div>")
+        <div class="mbv-body\(dark ? " mbv-dark" : "")">\(body)</div>
+        \(atts.isEmpty ? "" : "<div class=\"mbv-atts\" role=\"group\" aria-label=\"Attachments\">\(atts)</div>")
+        </details>
+        """
+    }
+
+    /// "To  Anna, Bruno, Carla and 12 others ▸": click to see every name with its address.
+    static func recipients(_ label: String, _ raw: String?) -> String {
+        guard let raw else { return "" }
+        let entries = addressEntries(raw)
+        guard !entries.isEmpty else { return "" }
+        let names = entries.map(\.name)
+        let short = names.count > 4
+            ? names.prefix(3).map(esc).joined(separator: ", ") + " <span class=\"mbv-more\">and \(names.count - 3) others</span>"
+            : names.map(esc).joined(separator: ", ")
+        let full = entries.map { e in
+            "<li>\(esc(e.name))\(e.addr == e.name ? "" : " <span class=\"mbv-mail\">\(esc(e.addr))</span>")</li>"
+        }.joined()
+        return """
+        <details class="mbv-rcpt"><summary><span class="mbv-k">\(label)</span><span class="mbv-names">\(short)</span></summary>\
+        <ul class="mbv-full" aria-label="\(label) recipients">\(full)</ul></details>
+        """
+    }
+
+    /// The new text of a reply, without its quoted history, on one line.
+    static func snippet(_ msg: ParsedMessage) -> String {
+        let t = msg.searchText
+        let own = Quote.textStart(t).map { String(t[..<$0]) } ?? t
+        return String(own.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(160))
+    }
+
+    /// An email whose only backgrounds are white-ish can be recoloured for Dark Mode without breaking its design.
+    /// shortcut: checks inline bgcolor/background values only; designed newsletters keep their colours.
+    static func isSimple(_ html: String) -> Bool {
+        let lower = html.lowercased()
+        let plainValues: Set<String> = ["white", "#fff", "#ffffff", "transparent", "window", "none", "inherit", "initial", "#fffffe"]
+        let pattern = #"(?:background(?:-color)?\s*:\s*|bgcolor\s*=\s*["']?)([^;"'>]+)"#
+        guard let re = try? NSRegularExpression(pattern: pattern) else { return false }
+        let ns = lower as NSString
+        for m in re.matches(in: lower, range: NSRange(location: 0, length: ns.length)) {
+            let v = ns.substring(with: m.range(at: 1)).replacingOccurrences(of: "!important", with: "")
+                .trimmingCharacters(in: .whitespaces)
+            if !plainValues.contains(v) && !isLight(v) { return false }
+        }
+        return true
+    }
+
+    /// Near-white colours (#F2F2F2 quote boxes, rgb(248,248,248)…) count as plain.
+    static func isLight(_ value: String) -> Bool {
+        if value.hasPrefix("rgb") {
+            let n = value.split { !$0.isNumber && $0 != "." }.compactMap { Double($0) }
+            guard n.count >= 3 else { return false }
+            return (0.2126 * n[0] + 0.7152 * n[1] + 0.0722 * n[2]) / 255 > 0.85 || (n.count > 3 && n[3] == 0)
+        }
+        guard let first = value.split(separator: " ").first, first.hasPrefix("#"), !value.contains("url(") else {
+            return value.split(separator: " ").first.map { ["white", "transparent", "none"].contains(String($0)) } ?? false
+        }
+        var hex = String(first.dropFirst())
+        if hex.count == 3 { hex = hex.map { "\($0)\($0)" }.joined() }
+        guard hex.count == 6, let n = UInt32(hex, radix: 16) else { return false }
+        let r = Double(n >> 16 & 255), g = Double(n >> 8 & 255), b = Double(n & 255)
+        return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.85
+    }
+
+    static func css(topInset: Int, hues: [Double], opaque: Bool) -> String {
+        let h = (hues + [0.58, 0.83, 0.12]).prefix(3).map { Int($0 * 360) }
+        // Reduce Transparency: solid cards, no blur.
+        let lightCard = opaque ? "#f5f5f7" : "rgba(255,255,255,.55)"
+        let darkCard = opaque ? "#2c2c30" : "rgba(44,44,48,.55)"
+        let blur = opaque ? "none" : "blur(28px) saturate(180%)"
+        return """
+        <style>
+        :root{color-scheme:light dark;--card:\(lightCard);--edge:rgba(255,255,255,.75);--text:#1d1d1f;--dim:#5e5e63;
+        --chip:rgba(255,255,255,.7);--chip-edge:rgba(0,0,0,.12);--hover:rgba(255,255,255,.3);--focus:#0064d1}
+        @media (prefers-color-scheme:dark){:root{--card:\(darkCard);--edge:rgba(255,255,255,.16);--text:#f5f5f7;--dim:#b4b4b9;
+        --chip:rgba(255,255,255,.12);--chip-edge:rgba(255,255,255,.22);--hover:rgba(255,255,255,.07);--focus:#4da3ff}}
+        @media (prefers-contrast:more){:root{--edge:#888;--dim:var(--text);--chip-edge:#888}}
+        html,body{margin:0!important;padding:0!important;background:transparent!important;width:auto!important;min-width:0!important}
+        html{overflow-y:scroll!important}   /* a scrollbar appearing never shifts the layout */
+        ::-webkit-scrollbar{width:10px;background:transparent}
+        ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+        ::-webkit-scrollbar-thumb{background:transparent;border-radius:6px;border:2px solid transparent;background-clip:padding-box}
+        html:hover::-webkit-scrollbar-thumb{background-color:rgba(128,128,128,.45)}   /* only while the pointer is over the page */
+        ::-webkit-scrollbar-thumb:hover{background-color:rgba(128,128,128,.7)}
+        @keyframes mbv-in{to{opacity:1}}
+        .mbv-page{padding:\(topInset)px 4px 14px 14px!important;box-sizing:border-box!important;min-height:100vh;font:13px -apple-system,sans-serif;
+        opacity:0;animation:mbv-in 0s linear .8s forwards;   /* shown by the app once placed under the header; fallback after .8 s */
+        background:radial-gradient(55% 45% at 0% 0%,hsla(\(h[0]),85%,60%,.28),transparent),
+        radial-gradient(50% 45% at 100% 35%,hsla(\(h[1]),85%,60%,.22),transparent),
+        radial-gradient(60% 50% at 25% 100%,hsla(\(h[2]),85%,60%,.20),transparent);background-attachment:fixed}
+        .mbv-card{display:block!important;width:auto!important;max-width:100%!important;box-sizing:border-box;margin:0 0 12px!important;border-radius:22px;overflow:hidden;color:var(--text);background:var(--card);
+        -webkit-backdrop-filter:\(blur);backdrop-filter:\(blur);border:1px solid var(--edge);
+        box-shadow:0 10px 30px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.25)}
+        .mbv-head{list-style:none;cursor:pointer;padding:12px 16px;display:grid;grid-template-columns:34px minmax(0,1fr) auto;column-gap:12px;align-items:center;border-radius:22px}
+        .mbv-head:hover{background:var(--hover)}
+        .mbv-head:focus-visible,.mbv-card a:focus-visible,.mbv-l:focus-visible{outline:3px solid var(--focus)!important;outline-offset:2px}
+        .mbv-head::-webkit-details-marker{display:none}
+        .mbv-av{width:34px;height:34px;border-radius:50%;object-fit:cover;display:block;color:#fff!important;font:600 12px/34px -apple-system,sans-serif;text-align:center;
+        box-shadow:inset 0 1px 1px rgba(255,255,255,.4),0 2px 6px rgba(0,0,0,.2)}
+        .mbv-who{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--text)!important}
+        .mbv-who b{color:var(--text)!important}
+        .mbv-addr,.mbv-date,.mbv-snip{color:var(--dim)!important}
+        .mbv-date{white-space:nowrap;font-size:12px}
+        .mbv-snip{grid-column:2/4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+        .mbv-card[open] .mbv-snip{display:none}
+        .mbv-to{padding:0 16px 8px 62px;font-size:12px}
+        .mbv-body{margin:0 8px 8px;padding:14px 16px;background:#fff;color:#222;border-radius:16px;overflow-x:auto}
+        .mbv-body pre{white-space:pre-wrap;font:inherit;margin:0}
+        details.mbv-q>summary{list-style:none}
+        details.mbv-q>summary::-webkit-details-marker{display:none}
+        .mbv-atts{padding:4px 12px 12px;display:flex;flex-wrap:wrap;gap:6px}
+        .mbv-att{display:inline-flex;align-items:center;gap:2px;padding:2px 2px 2px 4px;border-radius:999px;
+        background:var(--chip);border:1px solid var(--chip-edge);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+        .mbv-atts a,.mbv-atts a:link,.mbv-atts a:visited,.mbv-atts a:hover{color:var(--text)!important;text-decoration:none!important;
+        font:12px/1.2 -apple-system,sans-serif!important;background:none!important}
+        .mbv-open{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px}
+        .mbv-open:hover,.mbv-dl:hover{background:var(--hover)!important}
+        .mbv-name{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+        .mbv-size{color:var(--dim)!important}
+        .mbv-dl{display:inline-flex!important;width:26px;height:26px;border-radius:50%;align-items:center;justify-content:center;font-size:14px!important}
+        .mbv-rcpts{padding:0 16px 8px 62px;font-size:12px;color:var(--dim)}
+        .mbv-rcpt{margin:1px 0}
+        .mbv-rcpt>summary{cursor:pointer;color:var(--dim)!important;border-radius:6px;padding:1px 2px;list-style:none;
+        display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:6px}
+        .mbv-rcpt>summary::-webkit-details-marker{display:none}
+        .mbv-rcpt>summary .mbv-names::after{content:"  ▸";color:var(--dim)}
+        .mbv-rcpt[open]>summary .mbv-names::after{content:"  ▾"}
+        .mbv-rcpt>.mbv-full{margin-left:36px}
+        .mbv-rcpt>summary:focus-visible{outline:3px solid var(--focus)!important}
+        .mbv-k{font-weight:600;text-align:right;color:var(--dim)!important}
+        .mbv-names{color:var(--text)!important}
+        .mbv-more{text-decoration:underline;text-underline-offset:2px}
+        .mbv-full{margin:4px 0 6px 0;padding:8px 12px;list-style:none;border-radius:12px;background:var(--chip);border:1px solid var(--chip-edge);
+        columns:2 260px;column-gap:16px;color:var(--text)!important}
+        .mbv-full li{break-inside:avoid;padding:1px 0}
+        .mbv-mail{color:var(--dim)!important}
+        .mbv-empty{color:#888;font-style:italic;margin:0}
+        .mbv-body.mbv-dark{background:#1f1f22;color:#e6e6e6}
+        .mbv-body.mbv-dark *{color:inherit!important;background-color:transparent!important;border-color:#555!important}
+        .mbv-body.mbv-dark a,.mbv-body.mbv-dark a *{color:#6cb6ff!important}
+        </style>
+        """
+    }
+}
+
+/// Reader for one email or a conversation: a floating glass header over the scrolling glass cards.
+struct ConversationView: View {
+    @EnvironmentObject var model: AppModel
+    let items: [ConversationItem]
+    @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
+    @AppStorage("preferPlainText") private var preferPlain = false
+    @AppStorage("darkSimpleEmails") private var darkSimpleEmails = false
+    @AppStorage("loadAvatars") private var loadAvatars = false
+    @ObservedObject private var avatarStore = AvatarStore.shared
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var headerHeight: CGFloat = 0
+
+    var newestID: Int { items.last?.id ?? -1 }
+    var single: Bool { items.count == 1 }
+    var remoteImages: Bool { alwaysLoadRemoteImages || model.remoteImagesID == newestID }
+    var hasBothFormats: Bool { items.contains { $0.msg.displayHTML != nil && $0.msg.plainText != nil } }
+    var hasRemoteImages: Bool {
+        items.contains { it in
+            it.msg.displayHTML?.range(of: #"(src|background)\s*=\s*["']?https?:|url\(\s*["']?https?:"#,
+                                      options: [.regularExpression, .caseInsensitive]) != nil
+        }
+    }
+    var ownLabels: [String] { single ? items[0].meta.labels.filter(GmailLabels.isUser) : [] }
+
+    var body: some View {
+        let banner = hasRemoteImages && !remoteImages && !(preferPlain && hasBothFormats)
+        let options = ConversationHTML.Options(preferPlain: preferPlain,
+                                               darkBodies: darkSimpleEmails && colorScheme == .dark,
+                                               opaque: reduceTransparency, avatars: avatarURIs)
+        let page = ConversationHTML.build(items, topInset: 120, options: options)
+        ZStack(alignment: .top) {
+            // The page starts below the floating header; its measured height is applied without reloading.
+            HTMLView(html: page, remoteImages: remoteImages, onLink: { url in openLink(url) },
+                     transparent: true,
+                     topInset: headerHeight > 0 ? headerHeight + 12 : nil)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(items.last?.msg.header("Subject") ?? "(no subject)").font(.title3.bold())
+                        .lineLimit(2).textSelection(.enabled)
+                    Spacer()
+                    Button { model.exportSelected() } label: { Label("Export .eml", systemImage: "square.and.arrow.up") }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help(single ? "Save this message as an .eml file" : "Save the conversation as .eml files")
+                        .disabled(model.exportProgress != nil)
+                }
+                if single {
+                    if !ownLabels.isEmpty { LabelChips(labels: ownLabels) }
+                } else {
+                    Text("\(items.count) messages · " + participants).font(.callout).foregroundStyle(.secondary)
+                        .lineLimit(1).help(participants)
+                }
+                if banner {
+                    HStack {
+                        Text("Remote images are blocked.").foregroundStyle(.secondary).fixedSize()
+                        Button("Load Remote Images") { model.remoteImagesID = newestID }
+                            .help("Fetches the images from the internet; the sender can see that you opened the message")
+                    }
+                    .font(.callout)
+                    .controlSize(.small)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassPanel()
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
+        }
+    }
+
+    var avatarURIs: [String: String] {
+        guard loadAvatars else { return [:] }
+        var out: [String: String] = [:]
+        for it in items {
+            let a = emailAddress(MIME.decodeWords(it.msg.root.header("From") ?? it.meta.from)).lowercased()
+            out[a] = avatarStore.dataURI(a)
+        }
+        return out
+    }
+
+    var participants: String {
+        var seen = Set<String>(), names: [String] = []
+        for it in items where seen.insert(it.meta.sender).inserted { names.append(it.meta.sender) }
+        return names.joined(separator: ", ")
+    }
+
+    /// mboxviewer-open:<card>/<attachment> previews, mboxviewer-save:… saves.
+    func openLink(_ url: URL) {
+        let parts = url.absoluteString.split(separator: ":").last?.split(separator: "/").compactMap { Int($0) } ?? []
+        guard parts.count == 2, items.indices.contains(parts[0]),
+              items[parts[0]].msg.attachments.indices.contains(parts[1]) else { return }
+        let part = items[parts[0]].msg.attachments[parts[1]]
+        if url.scheme == "mboxviewer-save" { model.save(part) } else { model.preview(part) }
+    }
+}

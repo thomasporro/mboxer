@@ -1,0 +1,140 @@
+import Foundation
+
+/// Search text of every message (diacritic/case folded, whitespace collapsed), built once per mbox
+/// and memory-mapped, so body search is a memmem over a few hundred MB instead of re-parsing 4 GB.
+///
+/// File layout: text bytes | offsets (count+1) u64 | count | size | mtime bits | version | magic
+public final class BodyIndex: @unchecked Sendable {
+    static let magic: UInt64 = 0x4D42_5642_4F44_5931  // "MBVBODY1"
+    static let version: UInt64 = 1
+    static let maxPerMessage = 1 << 20
+
+    let data: Data
+    let offsets: [Int]
+    public var count: Int { offsets.count - 1 }
+
+    init(data: Data, offsets: [Int]) {
+        self.data = data
+        self.offsets = offsets
+    }
+
+    static func url(for f: MboxFile) -> URL {
+        IndexStore.cacheURL(for: f.url.resolvingSymlinksInPath().path).deletingPathExtension().appendingPathExtension("body")
+    }
+
+    /// The saved index, if it matches this file's size, mtime and message count.
+    public static func load(for f: MboxFile, expectedCount: Int) -> BodyIndex? {
+        guard let stamp = try? IndexStore.fileStamp(f.url),
+              let d = try? Data(contentsOf: url(for: f), options: .alwaysMapped) else { return nil }
+        let n = d.count
+        guard n >= 40 + 8 * (expectedCount + 1) else { return nil }
+        func u64(_ at: Int) -> UInt64 { d.withUnsafeBytes { UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: at, as: UInt64.self)) } }
+        guard u64(n - 8) == magic, u64(n - 16) == version, u64(n - 24) == stamp.mtime.bitPattern,
+              u64(n - 32) == UInt64(stamp.size), u64(n - 40) == UInt64(expectedCount) else { return nil }
+        let offStart = n - 40 - 8 * (expectedCount + 1)
+        let offsets = (0 ... expectedCount).map { Int(u64(offStart + 8 * $0)) }
+        guard offsets.last == offStart, offsets.first == 0 else { return nil }
+        return BodyIndex(data: d, offsets: offsets)
+    }
+
+    /// Builds and saves the index. `metas` must be in file order (id == position). nil if cancelled.
+    public static func build(_ f: MboxFile, _ metas: [MessageMeta], progress: ((Double) -> Void)? = nil,
+                             isCancelled: @escaping @Sendable () -> Bool = { false }) throws -> BodyIndex? {
+        let stamp = try IndexStore.fileStamp(f.url)
+        let final = url(for: f)
+        let tmp = final.appendingPathExtension("tmp")
+        try FileManager.default.createDirectory(at: IndexStore.directory, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: tmp.path, contents: nil)
+        let h = try FileHandle(forWritingTo: tmp)
+        var ok = false
+        defer {
+            try? h.close()
+            if !ok { try? FileManager.default.removeItem(at: tmp) }
+        }
+        var offsets = [0], pos = 0, start = 0
+        while start < metas.count {
+            if isCancelled() { return nil }
+            let end = min(start + 256, metas.count)
+            var texts = [Data](repeating: Data(), count: end - start)
+            texts.withUnsafeMutableBufferPointer { buf in
+                let b = buf, s = start
+                DispatchQueue.concurrentPerform(iterations: end - start) { i in
+                    let msg = ParsedMessage(data: f.rawMessage(metas[s + i]), forDisplay: false)
+                    b[i] = Data(MboxSearch.normalize(msg.searchText).utf8.prefix(maxPerMessage))
+                }
+            }
+            var blob = Data()
+            for t in texts { blob.append(t); pos += t.count; offsets.append(pos) }
+            try h.write(contentsOf: blob)
+            start = end
+            progress?(Double(start) / Double(metas.count))
+        }
+        var trailer = Data()
+        func put(_ v: UInt64) { withUnsafeBytes(of: v.littleEndian) { trailer.append(contentsOf: $0) } }
+        offsets.forEach { put(UInt64($0)) }
+        put(UInt64(metas.count)); put(UInt64(stamp.size)); put(stamp.mtime.bitPattern); put(version); put(magic)
+        try h.write(contentsOf: trailer)
+        try h.close()
+        try? FileManager.default.removeItem(at: final)
+        try FileManager.default.moveItem(at: tmp, to: final)
+        ok = true
+        return load(for: f, expectedCount: metas.count)
+    }
+
+    /// IDs of messages whose body contains the query (pass it through MboxSearch.normalize).
+    public func matches(_ normalizedQuery: String) -> Set<Int> {
+        let needle = Array(normalizedQuery.utf8)
+        guard !needle.isEmpty else { return [] }
+        return data.withUnsafeBytes { raw -> Set<Int> in
+            guard let p = raw.baseAddress else { return [] }
+            var out = Set<Int>()
+            for i in 0 ..< count {
+                let s = offsets[i], len = offsets[i + 1] - s
+                if len >= needle.count, memmem(p + s, len, needle, needle.count) != nil { out.insert(i) }
+            }
+            return out
+        }
+    }
+}
+
+extension MboxSearch {
+    /// Folded (case, accents, width) with whitespace runs collapsed to one space.
+    public static func normalize(_ s: String) -> String {
+        fold(s).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+}
+
+extension Exporter {
+    /// Saves decoded attachments into `dir`, never overwriting existing files.
+    @discardableResult
+    public static func saveAttachments(_ parts: [MimePart], to dir: URL) throws -> [URL] {
+        try parts.map { a in
+            let url = uniqueURL(in: dir, name: a.displayName)
+            try a.decodedData().write(to: url, options: .withoutOverwriting)
+            return url
+        }
+    }
+}
+
+extension MIME {
+    /// Display names from an address-list header ("A <a@x>, \"B, C\" <b@x>, d@x" -> ["A", "B, C", "d@x"]).
+    public static func displayNames(_ list: String) -> [String] {
+        var items: [String] = [], cur = "", quoted = false, angle = false
+        for ch in list {
+            if ch == "\"" { quoted.toggle() }
+            if ch == "<" && !quoted { angle = true }
+            if ch == ">" && !quoted { angle = false }
+            if ch == "," && !quoted && !angle { items.append(cur); cur = "" } else { cur.append(ch) }
+        }
+        items.append(cur)
+        return items.compactMap { item in
+            let t = item.trimmingCharacters(in: .whitespacesAndNewlines)
+            if t.isEmpty { return nil }
+            if let lt = t.firstIndex(of: "<") {
+                let name = decodeWords(String(t[..<lt])).trimmingCharacters(in: CharacterSet(charactersIn: "\"' \t"))
+                return name.isEmpty ? t[lt...].trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) : name
+            }
+            return decodeWords(t)
+        }
+    }
+}

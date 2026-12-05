@@ -1,0 +1,66 @@
+#!/bin/sh
+# Builds MboxViewer.app (release, universal arm64 + x86_64, ad-hoc signed) and MboxViewer.dmg in ./dist.
+set -eu
+cd "$(dirname "$0")"
+
+ARCHS="--arch arm64 --arch x86_64"
+swift build -c release $ARCHS --product MboxViewer
+BIN="$(swift build -c release $ARCHS --show-bin-path)/MboxViewer"
+# The universal (xcbuild) link records the deployment target as the SDK version, which makes macOS 26+
+# draw the old pre-Liquid Glass look. Record the real SDK version.
+vtool -set-build-version macos 14.0 "$(xcrun --sdk macosx --show-sdk-version)" -replace -output "$BIN" "$BIN"
+
+DIST=dist
+APP=$DIST/MboxViewer.app
+STAGE=$DIST/dmg
+rm -rf "$APP" "$STAGE" "$DIST/MboxViewer.dmg"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$STAGE"
+cp "$BIN" "$APP/Contents/MacOS/MboxViewer"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cat > "$APP/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>MboxViewer</string>
+    <key>CFBundleDisplayName</key><string>MboxViewer</string>
+    <key>CFBundleIdentifier</key><string>local.mboxviewer</string>
+    <key>CFBundleExecutable</key><string>MboxViewer</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.1</string>
+    <key>CFBundleVersion</key><string>2</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>Mailbox</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Default</string>
+            <key>LSItemContentTypes</key><array><string>local.mboxviewer.mbox</string></array>
+        </dict>
+    </array>
+    <key>UTImportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key><string>local.mboxviewer.mbox</string>
+            <key>UTTypeDescription</key><string>Mailbox</string>
+            <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict><key>public.filename-extension</key><array><string>mbox</string></array></dict>
+        </dict>
+    </array>
+</dict>
+</plist>
+PLIST
+codesign --force --sign - "$APP"
+codesign --verify --strict "$APP"
+
+cp -R "$APP" "$STAGE/"
+ln -s /Applications "$STAGE/Applications"
+cp README.md "$STAGE/README.md"
+hdiutil create -volname MboxViewer -srcfolder "$STAGE" -ov -format UDZO "$DIST/MboxViewer.dmg"
+rm -rf "$STAGE"
+echo "Built $DIST/MboxViewer.dmg"
