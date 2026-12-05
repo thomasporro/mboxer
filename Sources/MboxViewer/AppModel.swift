@@ -352,7 +352,12 @@ final class AppModel {
     func exportSelected(_ rows: Set<Int>? = nil) {
         let ids = messageIDs(rows ?? selection)
         let metas = messages.filter { ids.contains($0.id) }
-        guard let file, !metas.isEmpty, exportProgress == nil, let dir = chooseFolder(prompt: "Export") else { return }
+        guard let file, !metas.isEmpty, exportProgress == nil else { return }
+        Task { if let dir = await chooseFolder(prompt: "Export") { export(file, metas, to: dir) } }
+    }
+
+    private func export(_ file: MboxFile, _ metas: [MessageMeta], to dir: URL) {
+        guard exportProgress == nil else { return }
         let flag = CancelFlag()
         exportFlag = flag
         exportProgress = (0, metas.count)
@@ -413,17 +418,21 @@ final class AppModel {
         FileManager.default.temporaryDirectory.appendingPathComponent("MboxViewer-Preview", isDirectory: true)
     }
 
-    /// Quick Look needs a file: decode into a private temp folder, cleared on next preview and at quit.
+    /// Quick Look needs a file: decode (off the main thread) into a private temp folder, cleared on next preview and at quit.
     func preview(_ part: MimePart) {
         clearPreviews()
         let dir = Self.previewDir.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        do {
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
-                                                    attributes: [.posixPermissions: 0o700])
-            previewURL = try Exporter.saveAttachments([part], to: dir).first
-        } catch {
-            errorTitle = "Couldn't Preview Attachment"
-            errorMessage = error.localizedDescription
+        Task {
+            do {
+                previewURL = try await Task.detached(priority: .userInitiated) {
+                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
+                                                            attributes: [.posixPermissions: 0o700])
+                    return try Exporter.saveAttachments([part], to: dir).first
+                }.value
+            } catch {
+                errorTitle = "Couldn't Preview Attachment"
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
@@ -434,31 +443,47 @@ final class AppModel {
     func save(_ part: MimePart) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = part.displayName
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { try part.decodedData().write(to: url, options: .atomic) } catch {
-            errorTitle = "Couldn't Save Attachment"
-            errorMessage = error.localizedDescription
+        Task {
+            guard let url = await runSheet(panel) else { return }
+            do {
+                try await Task.detached(priority: .userInitiated) { try part.decodedData().write(to: url, options: .atomic) }.value
+            } catch {
+                errorTitle = "Couldn't Save Attachment"
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
     func saveAll(_ parts: [MimePart]) {
-        guard let dir = chooseFolder(prompt: "Save") else { return }
-        do {
-            NSWorkspace.shared.activateFileViewerSelecting(try Exporter.saveAttachments(parts, to: dir))
-        } catch {
-            errorTitle = "Couldn't Save Attachments"
-            errorMessage = error.localizedDescription
+        guard !parts.isEmpty else { return }
+        Task {
+            guard let dir = await chooseFolder(prompt: "Save") else { return }
+            do {
+                let urls = try await Task.detached(priority: .userInitiated) { try Exporter.saveAttachments(parts, to: dir) }.value
+                NSWorkspace.shared.activateFileViewerSelecting(urls)
+            } catch {
+                errorTitle = "Couldn't Save Attachments"
+                errorMessage = error.localizedDescription
+            }
         }
     }
 }
 
-func chooseFolder(prompt: String) -> URL? {
+/// Runs a save/open panel as a sheet on the main window (a free panel when there is none).
+@MainActor
+func runSheet(_ panel: NSSavePanel) async -> URL? {
+    if let w = NSApp.mainWindow { return await panel.beginSheetModal(for: w) == .OK ? panel.url : nil }
+    return panel.runModal() == .OK ? panel.url : nil
+}
+
+@MainActor
+func chooseFolder(prompt: String) async -> URL? {
     let panel = NSOpenPanel()
     panel.canChooseFiles = false
     panel.canChooseDirectories = true
     panel.canCreateDirectories = true
     panel.prompt = prompt
-    return panel.runModal() == .OK ? panel.url : nil
+    return await runSheet(panel)
 }
 
 

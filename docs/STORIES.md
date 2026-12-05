@@ -260,7 +260,7 @@ UX:
 - Flow: click ↓ on an attachment (or Save Attachments…) -> sheet on the window -> choose -> Finder shows the saved files
 - Surface: window sheet (the choice belongs to this window; no free-floating panel)
 - States: write errors show the existing "Couldn't Save Attachment(s)" alert
-Status: todo
+Status: done
 
 ### S-030 Long conversations open at the newest email
 As the user, I open a 40-message conversation and read the newest email at once, while older ones fill in.
