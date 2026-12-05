@@ -136,10 +136,9 @@ final class AppModel {
                     Task { @MainActor in if let self, self.openFlag === flag { self.progress = p; self.indexingFound = n } }
                 }, isCancelled: { flag.cancelled })
                 let fields = SearchFields.all(idx.messages)
-                let people = People(idx.messages)
                 let sorted = idx.messages.sorted(using: order)
                 let secs = Date().timeIntervalSince(t0)
-                await self?.finishOpen(f, idx, sorted: sorted, order: order, fields: fields, people: people, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs), flag)
+                await self?.finishOpen(f, idx, sorted: sorted, order: order, fields: fields, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs), flag)
             } catch {
                 await self?.fail(error.localizedDescription, flag)
             }
@@ -154,7 +153,7 @@ final class AppModel {
     }
 
     private func finishOpen(_ f: MboxFile, _ idx: MboxIndex, sorted: [MessageMeta], order: [KeyPathComparator<MessageMeta>],
-                            fields: [SearchFields], people: People, info: String, _ flag: CancelFlag) {
+                            fields: [SearchFields], info: String, _ flag: CancelFlag) {
         guard openFlag === flag, !flag.cancelled else { return }   // superseded by a newer open or close
         guard !idx.messages.isEmpty else {
             return fail("“\(f.url.lastPathComponent)” contains no messages. Choose an .mbox file, such as one from Google Takeout.", flag)
@@ -163,7 +162,11 @@ final class AppModel {
         byID = idx.messages
         threadIDs = Dictionary(grouping: idx.messages.map(\.id), by: { idx.messages[$0].thread })
         self.fields = fields
-        self.people = people
+        let all = idx.messages
+        Task { [weak self] in   // ~0.3 s on 21k messages: after the list shows, so opening doesn't wait for it
+            let people = await Task.detached(priority: .utility) { People(all) }.value
+            if let self, self.file === f { self.people = people }
+        }
         messages = order == sortOrder ? sorted : idx.messages.sorted(using: sortOrder)   // re-sort only if changed meanwhile
         failedCount = idx.failedCount
         var counts: [String: Int] = [:]
@@ -185,6 +188,8 @@ final class AppModel {
         if let s = ProcessInfo.processInfo.environment["MBOXVIEWER_SELECT"], let i = Int(s) {
             Task { await filtersSettled(); if filtered.indices.contains(i) { selection = [filtered[i].id] } }
         }
+        // Test hook: MBOXVIEWER_LABEL=<label> shows that mailbox or label at launch.
+        if let l = ProcessInfo.processInfo.environment["MBOXVIEWER_LABEL"] { selectedLabel = l }
         // Test hook: MBOXVIEWER_SEARCH=<query> searches at launch.
         if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH"] { searchText = q }
         if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_TYPE_TEST"] { Task { await PerfProbe.typeTest(self, query: q) } }
