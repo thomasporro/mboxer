@@ -17,52 +17,53 @@ final class CancelFlag: @unchecked Sendable {
 }
 
 @MainActor
-final class AppModel: ObservableObject {
-    @Published private(set) var file: MboxFile?
-    @Published private(set) var messages: [MessageMeta] = []   // in sortOrder
-    @Published private(set) var filtered: [MessageMeta] = []
-    @Published private(set) var labelCounts: [LabelCount] = []
-    @Published private(set) var failedCount = 0
-    @Published private(set) var indexing = false
-    @Published private(set) var progress = 0.0
-    @Published private(set) var info = ""
-    @Published private(set) var bodySearching = false
-    @Published private(set) var bodyIndexProgress: Double?      // non-nil while the body index builds
-    @Published private(set) var exportProgress: (done: Int, total: Int)?
-    @Published var errorMessage: String?
-    @Published var previewURL: URL?
-    @Published var sortOrder = [KeyPathComparator(\MessageMeta.sortDate, order: .reverse)] {
+@Observable
+final class AppModel {
+    private(set) var file: MboxFile?
+    private(set) var messages: [MessageMeta] = []   // in sortOrder
+    private(set) var filtered: [MessageMeta] = []
+    private(set) var labelCounts: [LabelCount] = []
+    private(set) var failedCount = 0
+    private(set) var indexing = false
+    private(set) var progress = 0.0
+    private(set) var info = ""
+    private(set) var bodySearching = false
+    private(set) var bodyIndexProgress: Double?      // non-nil while the body index builds
+    private(set) var exportProgress: (done: Int, total: Int)?
+    var errorMessage: String?
+    var previewURL: URL?
+    var sortOrder = [KeyPathComparator(\MessageMeta.sortDate, order: .reverse)] {
         didSet { messages.sort(using: sortOrder); refilter() }
     }
-    @Published var selection = Set<Int>() { didSet { if selection != oldValue { loadReader() } } }
-    @Published var selectedLabel = "" { didSet { refilter() } }   // "" = all messages
-    @Published var searchText = "" { didSet { scheduleBodySearch(); refilter() } }
+    var selection = Set<Int>() { didSet { if selection != oldValue { loadReader() } } }
+    var selectedLabel = "" { didSet { refilter() } }   // "" = all messages
+    var searchText = "" { didSet { scheduleBodySearch(); refilter() } }
     /// Gmail-style "search options" panel under the search field.
-    @Published var showSearchOptions = false
+    var showSearchOptions = false
     /// Parsed message shown in the reader. Kept here, not in view state, because the split view
     /// recreates its children and would reset (and endlessly restart) a view-owned load.
-    @Published private(set) var reading: ParsedMessage?
-    @Published private(set) var readingID: Int?
+    private(set) var reading: ParsedMessage?
+    private(set) var readingID: Int?
     /// Message whose remote images the user chose to load (opt-in, one message at a time).
-    @Published var remoteImagesID: Int?
+    var remoteImagesID: Int?
     /// All emails of the selected conversation, oldest first (grouping on, thread with several messages).
-    @Published private(set) var conversation: [ConversationItem]?
+    private(set) var conversation: [ConversationItem]?
     let snippets = SnippetStore()
-    @Published var groupThreads = UserDefaults.standard.bool(forKey: "groupThreads") {
+    var groupThreads = UserDefaults.standard.bool(forKey: "groupThreads") {
         didSet { UserDefaults.standard.set(groupThreads, forKey: "groupThreads"); refilter(); loadReader() }
     }
     /// Messages of the selected conversation, newest first (empty unless grouping and the thread has several).
-    @Published private(set) var threadMessages: [MessageMeta] = []
-    private var threadIDs: [String: [Int]] = [:]
+    private(set) var threadMessages: [MessageMeta] = []
+    @ObservationIgnored private var threadIDs: [String: [Int]] = [:]
 
-    private var byID: [MessageMeta] = []
-    private var fields: [SearchFields] = []
-    private var textHits: [String: Set<Int>] = [:]   // body-index hits per search word, kept while typing
-    private var bodyIndex: BodyIndex?
-    private var bodyIndexFlag: CancelFlag?
-    private var bodySearchTask: Task<Void, Never>?
-    private var exportFlag: CancelFlag?
-    private var openFlag: CancelFlag?   // the open in progress; a newer open or close() cancels it
+    @ObservationIgnored private var byID: [MessageMeta] = []
+    @ObservationIgnored private var fields: [SearchFields] = []
+    @ObservationIgnored private var textHits: [String: Set<Int>] = [:]   // body-index hits per search word, kept while typing
+    @ObservationIgnored private var bodyIndex: BodyIndex?
+    @ObservationIgnored private var bodyIndexFlag: CancelFlag?
+    @ObservationIgnored private var bodySearchTask: Task<Void, Never>?
+    @ObservationIgnored private var exportFlag: CancelFlag?
+    @ObservationIgnored private var openFlag: CancelFlag?   // the open in progress; a newer open or close() cancels it
     private static let lastMailboxKey = "lastMailboxPath"
 
     func meta(_ id: Int) -> MessageMeta? { byID.indices.contains(id) ? byID[id] : nil }

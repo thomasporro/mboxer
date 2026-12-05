@@ -36,7 +36,7 @@ struct MboxViewerApp: App {
     var body: some Scene {
         Window("MboxViewer", id: "main") {
             ContentView()
-                .environmentObject(delegate.model)
+                .environment(delegate.model)
                 .frame(minWidth: 900, minHeight: 600)
         }
         .defaultSize(width: 1300, height: 900)
@@ -194,7 +194,7 @@ private extension Text {
 }
 
 struct AppCommands: Commands {
-    @ObservedObject var model: AppModel
+    let model: AppModel
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
