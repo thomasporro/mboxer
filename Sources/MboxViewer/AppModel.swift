@@ -233,9 +233,13 @@ final class AppModel {
             conversation = nil
             readingID = nil
             reading = nil
+            let ids = metas.map(\.id)
             Task.detached(priority: .userInitiated) { [weak self] in
-                let items = metas.map { ConversationItem(meta: $0, msg: ParsedMessage(data: file.rawMessage($0))) }
-                await self?.finishConversation(items)
+                // Long conversation: show the newest email at once, then all of them.
+                let newest = ConversationItem(meta: metas[metas.count - 1], msg: ParsedMessage(data: file.rawMessage(metas[metas.count - 1])))
+                if metas.count > 5 { await self?.finishConversation([newest], of: ids) }
+                let items = metas.dropLast().map { ConversationItem(meta: $0, msg: ParsedMessage(data: file.rawMessage($0))) } + [newest]
+                await self?.finishConversation(items, of: ids)
             }
         } else {
             threadMessages = []
@@ -244,8 +248,8 @@ final class AppModel {
         }
     }
 
-    private func finishConversation(_ items: [ConversationItem]) {
-        guard items.map(\.id) == threadMessages.map(\.id) else { return }  // selection moved on
+    private func finishConversation(_ items: [ConversationItem], of ids: [Int]) {
+        guard ids == threadMessages.map(\.id) else { return }  // selection moved on
         conversation = items
     }
 

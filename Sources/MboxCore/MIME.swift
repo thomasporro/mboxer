@@ -300,11 +300,11 @@ public enum MIME {
 
     // MARK: structure
 
-    public static func parse(_ input: Data, depth: Int = 0) -> MimePart {
-        let data = input.startIndex == 0 ? input : Data(input)
+    /// Bodies are slices of `data` (no copies): a part of a mapped message reads straight from the file.
+    public static func parse(_ data: Data, depth: Int = 0) -> MimePart {
         let (headerText, body): (String, Data) = data.withUnsafeBytes { raw in
             guard raw.count > 0, let p = raw.bindMemory(to: UInt8.self).baseAddress else { return ("", Data()) }
-            if let (he, bs) = findHeaderEnd(p, 0, raw.count) { return (headerString(p, 0, he), data.subdata(in: bs ..< raw.count)) }
+            if let (he, bs) = findHeaderEnd(p, 0, raw.count) { return (headerString(p, 0, he), data[(data.startIndex + bs)...]) }
             return (headerString(p, 0, raw.count), Data())
         }
         let headers = parseHeaders(headerText)
@@ -335,14 +335,14 @@ public enum MIME {
                 if let s = partStart {
                     var e = at
                     if e > s, p[e - 1] == 10 { e -= 1; if e > s, p[e - 1] == 13 { e -= 1 } }
-                    result.append(Data(bytes: p + s, count: max(0, e - s)))
+                    result.append(body[(body.startIndex + s) ..< (body.startIndex + max(s, e))])
                 }
                 partStart = nil
                 if pos + 1 < n && p[pos] == 45 && p[pos + 1] == 45 { break }  // closing delimiter
                 guard let nl = memchr(p + pos, 10, n - pos) else { break }
                 partStart = offset(p, nl) + 1
             }
-            if let s = partStart, s < n { result.append(Data(bytes: p + s, count: n - s)) }  // unterminated
+            if let s = partStart, s < n { result.append(body[(body.startIndex + s)...]) }  // unterminated
             return result
         }
     }

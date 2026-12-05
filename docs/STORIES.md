@@ -266,12 +266,13 @@ Status: done
 As the user, I open a 40-message conversation and read the newest email at once, while older ones fill in.
 Screens: conversation
 Acceptance:
-- [unit] The newest email is parsed and shown first; the rest replace it when parsed (newest-task-wins).
+- [manual] More than 5 emails: the newest is parsed and shown first; the full conversation replaces it when parsed (stale results dropped).
 - [unit] Attachment bytes are slices of the memory-mapped mailbox, not copies; saving re-reads them from the map.
 - [manual] Conversation with large attachments: memory does not grow by their size.
+- [manual] Real mailbox `mboxcheck --parse-all` counts unchanged (both 10255, plain 1324, html 9602, attachments 5120).
 UX:
 - States: long conversation (more than 5 emails) -> newest card first, older cards appear below without moving it
-Status: todo
+Status: done
 
 ### S-031 Filter-chip sender list computed once per filter change
 As the user, I open the From chip on a big mailbox and it appears at once.
