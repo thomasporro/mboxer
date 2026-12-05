@@ -13,10 +13,9 @@ struct ConversationItem: Identifiable {
 enum ConversationHTML {
     struct Options {
         var preferPlain = false   // show the plain-text version when an email has both
-        var darkBodies = false    // Dark Mode + setting: recolour simple emails
         var opaque = false        // Reduce Transparency
-        var avatars: [String: String] = [:]   // lowercased address -> picture data URI
     }
+    // Dark bodies and sender pictures are applied by HTMLView with a script, so changing them never reloads the page.
 
     static func esc(_ s: String) -> String { MIME.escapeHTML(s) }
 
@@ -39,11 +38,11 @@ enum ConversationHTML {
         let m = it.meta
         let forward = Quote.isForward(m.subject)
         var body: String
-        var dark = false
+        var simple = true   // can be recoloured for Dark Mode
         if let h = it.msg.displayHTML, !(options.preferPlain && it.msg.plainText != nil) {
             // shortcut: an email with unbalanced tags can nest the next card inside its own; one WKWebView per card would isolate them.
             body = forward ? h : Quote.collapse(h, id: "\(m.id)")
-            dark = options.darkBodies && isSimple(h)
+            simple = isSimple(h)
         } else {
             let t = it.msg.plainText ?? ""
             if !forward, let q = Quote.textStart(t) {
@@ -51,12 +50,11 @@ enum ConversationHTML {
             } else {
                 body = "<pre>\(esc(t))</pre>"
             }
-            dark = options.darkBodies
         }
         if body.isEmpty { body = "<p class=\"mbv-empty\">(no text)</p>" }
         let fromRaw = it.msg.root.header("From") ?? m.from
         let addr = emailAddress(MIME.decodeWords(fromRaw))
-        let initials = Avatar(name: m.sender, key: fromRaw).initials
+        let initials = initialsOf(m.sender)
         let rcpts = ["To", "Cc", "Bcc"].map { recipients($0, it.msg.root.header($0)) }.joined()
         let atts = it.msg.attachments.enumerated().filter { _, p in
             !(p.contentID.map { !$0.isEmpty && (it.msg.html ?? "").contains("cid:\($0)") } ?? false)
@@ -71,14 +69,13 @@ enum ConversationHTML {
         return """
         <details class="mbv-card"\(open ? " open" : "")>
         <summary class="mbv-head">
-        \(options.avatars[addr.lowercased()].map { "<img class=\"mbv-av\" alt=\"\" aria-hidden=\"true\" src=\"\($0)\">" }
-          ?? "<span class=\"mbv-av\" aria-hidden=\"true\" style=\"background:linear-gradient(160deg,hsl(\(hue),55%,48%),hsl(\(hue),60%,34%))\">\(esc(initials))</span>")
+        <span class="mbv-av" data-addr="\(esc(addr.lowercased()))" aria-hidden="true" style="background:linear-gradient(160deg,hsl(\(hue),55%,48%),hsl(\(hue),60%,34%))">\(esc(initials))</span>
         <span class="mbv-who"><b>\(esc(m.sender))</b> <span class="mbv-addr">\(esc(addr == m.sender ? "" : addr))</span></span>
         <span class="mbv-date">\(esc(m.date.map { Fmt.medium.string(from: $0) } ?? ""))</span>
         <span class="mbv-snip">\(esc(snippet(it.msg)))</span>
         </summary>
         \(rcpts.isEmpty ? "" : "<div class=\"mbv-rcpts\">\(rcpts)</div>")
-        <div class="mbv-body\(dark ? " mbv-dark" : "")">\(body)</div>
+        <div class="mbv-body\(simple ? " mbv-simple" : "")">\(body)</div>
         \(atts.isEmpty ? "" : "<div class=\"mbv-atts\" role=\"group\" aria-label=\"Attachments\">\(atts)</div>")
         </details>
         """
@@ -215,9 +212,9 @@ enum ConversationHTML {
         .mbv-full li{break-inside:avoid;padding:1px 0}
         .mbv-mail{color:var(--dim)!important}
         .mbv-empty{color:#888;font-style:italic;margin:0}
-        .mbv-body.mbv-dark{background:#1f1f22;color:#e6e6e6}
-        .mbv-body.mbv-dark *{color:inherit!important;background-color:transparent!important;border-color:#555!important}
-        .mbv-body.mbv-dark a,.mbv-body.mbv-dark a *{color:#6cb6ff!important}
+        .mbv-darkmode .mbv-body.mbv-simple{background:#1f1f22;color:#e6e6e6}
+        .mbv-darkmode .mbv-body.mbv-simple *{color:inherit!important;background-color:transparent!important;border-color:#555!important}
+        .mbv-darkmode .mbv-body.mbv-simple a,.mbv-darkmode .mbv-body.mbv-simple a *{color:#6cb6ff!important}
         </style>
         """
     }
@@ -235,12 +232,16 @@ struct ConversationView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
     @State private var headerHeight: CGFloat = 0
+    @State private var page = ""            // built off the main thread once per PageKey
+    @State private var hasRemoteImages = false
+
+    struct PageKey: Hashable { let ids: [Int]; let preferPlain: Bool; let opaque: Bool }
 
     var newestID: Int { items.last?.id ?? -1 }
     var single: Bool { items.count == 1 }
     var remoteImages: Bool { alwaysLoadRemoteImages || model.remoteImagesID == newestID }
     var hasBothFormats: Bool { items.contains { $0.msg.displayHTML != nil && $0.msg.plainText != nil } }
-    var hasRemoteImages: Bool {
+    nonisolated static func remoteImages(in items: [ConversationItem]) -> Bool {
         items.contains { it in
             it.msg.displayHTML?.range(of: #"(src|background)\s*=\s*["']?https?:|url\(\s*["']?https?:"#,
                                       options: [.regularExpression, .caseInsensitive]) != nil
@@ -250,15 +251,21 @@ struct ConversationView: View {
 
     var body: some View {
         let banner = hasRemoteImages && !remoteImages && !(preferPlain && hasBothFormats)
-        let options = ConversationHTML.Options(preferPlain: preferPlain,
-                                               darkBodies: darkSimpleEmails && colorScheme == .dark,
-                                               opaque: reduceTransparency, avatars: avatarURIs)
-        let page = ConversationHTML.build(items, topInset: 120, options: options)
+        let key = PageKey(ids: items.map(\.id), preferPlain: preferPlain, opaque: reduceTransparency)
         ZStack(alignment: .top) {
             // The page starts below the floating header; its measured height is applied without reloading.
             HTMLView(html: page, remoteImages: remoteImages, onLink: { url in openLink(url) },
                      transparent: true,
-                     topInset: headerHeight > 0 ? headerHeight + 12 : nil)
+                     topInset: headerHeight > 0 ? headerHeight + 12 : nil,
+                     avatars: avatarURIs, darkBodies: darkSimpleEmails && colorScheme == .dark)
+                .task(id: key) {
+                    let items = items, options = ConversationHTML.Options(preferPlain: key.preferPlain, opaque: key.opaque)
+                    let built = await Task.detached(priority: .userInitiated) {
+                        (ConversationHTML.build(items, topInset: 120, options: options), Self.remoteImages(in: items))
+                    }.value
+                    if Task.isCancelled { return }
+                    (page, hasRemoteImages) = built
+                }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(items.last?.msg.header("Subject") ?? "(no subject)").font(.title3.bold())
