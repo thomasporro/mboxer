@@ -79,3 +79,10 @@ open) and .eml; with a conversation open it offers the newest message or the who
 Rule: `square.and.arrow.up` means Share; a button that saves files uses a document or download symbol.
 Rule: WKWebView never lays out or paints outside a window, and its print operation renders blank pages offscreen;
 make PDFs with `pdf(configuration:)` in an off-screen window, then paginate.
+
+## The loading skeleton spilled out of a short reader
+Symptom: with a small reader pane, the skeleton card ran past the pane's bottom edge.
+Cause: `MessageSkeleton` had a fixed height (header plus four body lines) and fixed-width bars; nothing let it shrink.
+Fix: `ViewThatFits` picks four, two or no body lines; bars take a maximum width and shrink; the view clips as a last resort.
+`MBOXVIEWER_WINDOW=WxH` snapshots a smaller window.
+Rule: Every placeholder or overlay must have a compact form; snapshot it in a cramped pane before calling it done.
