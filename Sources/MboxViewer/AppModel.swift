@@ -18,8 +18,8 @@ final class AppModel {
     private(set) var file: MboxFile?
     private(set) var messages: [MessageMeta] = []   // in sortOrder
     private(set) var filtered: [MessageMeta] = []
-    /// Changes with every new result set. The list is rebuilt rather than diffed: SwiftUI's Table diff of 21k rows
-    /// on the main thread froze typing for up to 0.3 s; a fresh NSTableView only builds the rows on screen.
+    /// Changes with every new result set: the AppKit table reloads, the two-line SwiftUI list is rebuilt via `.id`
+    /// (diffing 21k rows on the main thread froze typing for up to 0.3 s).
     private(set) var rowsVersion = 0
     /// Most frequent senders in `filtered` (From chip), computed with it off the main thread.
     private(set) var topSenders: [TopSender] = []

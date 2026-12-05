@@ -249,26 +249,11 @@ extension View {
     /// Right-click menu for message rows; every item acts on the clicked rows, not the selection.
     func messageContextMenu(_ model: AppModel) -> some View {
         contextMenu(forSelectionType: Int.self) { ids in
-            let metas = ids.sorted().compactMap(model.meta)
-            let one = metas.count == 1
-            let noun = model.groupThreads ? "Conversation" : "Message"
-            if let m = metas.first {
-                if one {
-                    Button("Quick Look") { model.quickLook(m.id) }
-                    Divider()
+            ForEach(Array(MessageMenu.items(model, ids).enumerated()), id: \.offset) { _, item in
+                switch item {
+                case .divider: Divider()
+                case let .button(title, enabled, action): Button(title, action: action).disabled(!enabled)
                 }
-                Button(one ? "Copy Sender Address" : "Copy Sender Addresses") {
-                    copyToPasteboard(metas.map { emailAddress($0.from) })
-                }
-                Button(one ? "Copy Subject" : "Copy Subjects") { copyToPasteboard(metas.map(\.subject)) }
-                if one {
-                    Button("Search Messages from Sender") { model.searchText = "from:" + emailAddress(m.from) }
-                }
-                Divider()
-                Button("Save Attachments…") { model.saveAttachments(of: ids) }
-                    .disabled(metas.allSatisfy { $0.attachments.isEmpty } && !model.groupThreads)
-                Button(one ? "Export \(noun)…" : "Export \(metas.count) \(noun)s…") { model.exportSelected(ids) }
-                    .disabled(model.exportProgress != nil)
             }
         }
     }
@@ -279,4 +264,33 @@ extension View {
     var seen = Set<String>()
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(lines.filter { seen.insert($0).inserted }.joined(separator: "\n"), forType: .string)
+}
+
+/// Right-click menu items for message rows, shared by the SwiftUI list and the AppKit table.
+enum MessageMenu {
+    enum Item {
+        case button(String, enabled: Bool = true, () -> Void)
+        case divider
+    }
+
+    @MainActor
+    static func items(_ model: AppModel, _ ids: Set<Int>) -> [Item] {
+        let metas = ids.sorted().compactMap(model.meta)
+        guard let m = metas.first else { return [] }
+        let one = metas.count == 1
+        let noun = model.groupThreads ? "Conversation" : "Message"
+        var out: [Item] = []
+        if one { out += [.button("Quick Look") { model.quickLook(m.id) }, .divider] }
+        out.append(.button(one ? "Copy Sender Address" : "Copy Sender Addresses") { copyToPasteboard(metas.map { emailAddress($0.from) }) })
+        out.append(.button(one ? "Copy Subject" : "Copy Subjects") { copyToPasteboard(metas.map(\.subject)) })
+        if one { out.append(.button("Search Messages from Sender") { model.searchText = "from:" + emailAddress(m.from) }) }
+        out.append(.divider)
+        out.append(.button("Save Attachments…", enabled: !(metas.allSatisfy { $0.attachments.isEmpty } && !model.groupThreads)) {
+            model.saveAttachments(of: ids)
+        })
+        out.append(.button(one ? "Export \(noun)…" : "Export \(metas.count) \(noun)s…", enabled: model.exportProgress == nil) {
+            model.exportSelected(ids)
+        })
+        return out
+    }
 }
