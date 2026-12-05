@@ -194,3 +194,10 @@ import Testing
 @Test func scanOfNonMboxFindsNothing() {
     #expect(MboxScanner.scan(Data("%PDF-1.4\nnot a mailbox\n".utf8)).isEmpty)
 }
+
+@Test func avatarColorsMeetContrastForEveryHue() {
+    for h in 0 ..< 360 {
+        let c = AvatarColor.rgb(hue: Double(h) / 360)
+        #expect(AvatarColor.contrastWithWhite(c) >= 4.5, "hue \(h)")
+    }
+}
