@@ -1,0 +1,114 @@
+From 1@fixture Tue Sep 01 14:59:05 +0000 2026
+From: Anna Rossi <anna@example.com>
+To: Me <me@example.com>
+Subject: Preventivo cucina
+Date: Mon, 30 Nov 2026 09:12:00 +0100
+X-GM-THRID: 1001
+X-Gmail-Labels: Posta in arrivo,Aperto,Progetti/Casa
+
+Ciao,
+ti mando il preventivo aggiornato per la cucina.
+
+A presto,
+Anna
+
+From 2@fixture Tue Sep 01 14:59:05 +0000 2026
+From: Me <me@example.com>
+To: Anna Rossi <anna@example.com>
+Subject: Re: Preventivo cucina
+Date: Mon, 30 Nov 2026 11:40:00 +0100
+X-GM-THRID: 1001
+X-Gmail-Labels: Posta inviata,Aperto
+
+Grazie Anna, lo guardo stasera.
+
+> ti mando il preventivo aggiornato per la cucina.
+
+From 3@fixture Tue Sep 01 14:59:05 +0000 2026
+From: Anna Rossi <anna@example.com>
+To: Me <me@example.com>
+Subject: Re: Preventivo cucina
+Date: Tue, 01 Dec 2026 08:05:00 +0100
+X-GM-THRID: 1001
+X-Gmail-Labels: Posta in arrivo,Non letti,Progetti/Casa
+
+Perfetto, fammi sapere!
+
+From 4@fixture Tue Sep 01 14:59:05 +0000 2026
+From: Weekly Digest <news@example.org>
+To: me@example.com
+Subject: Your weekly digest: 5 stories worth reading
+Date: Wed, 02 Dec 2026 07:00:00 +0000
+X-Gmail-Labels: Categoria: Aggiornamenti,Aperto
+Content-Type: text/html; charset=utf-8
+
+<html><body style="font-family:-apple-system"><h1 style="color:#0a5">This week</h1><p>Five stories worth reading, picked for you.</p><ul><li>Designing calm software</li><li>Why plain text lasts</li></ul><p><img src="https://example.org/pixel.png" width="1" height="1"></p></body></html>
+
+From 5@fixture Tue Sep 01 14:59:05 +0000 2026
+From: Luca Bianchi <luca@example.net>
+To: Me <me@example.com>
+Cc: Sara Verdi <sara@example.net>
+Subject: Fattura novembre
+Date: Thu, 03 Dec 2026 15:30:00 +0100
+X-Gmail-Labels: Posta in arrivo,Speciali,Importanti,Aperto,Lavoro
+Content-Type: multipart/mixed; boundary=b1
+
+--b1
+Content-Type: text/plain; charset=utf-8
+
+In allegato la fattura di novembre.
+
+Luca
+--b1
+Content-Type: application/pdf
+Content-Disposition: attachment; filename="Fattura 11-2026.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQKJSBmaXh0dXJlCg==
+--b1--
+
+From 6@fixture Tue Sep 01 14:59:05 +0000 2026
+From: GitHub <noreply@example.dev>
+To: me@example.com
+Subject: [mbox-viewer] Build passed
+Date: Fri, 04 Dec 2026 18:02:00 +0000
+X-Gmail-Labels: Posta in arrivo,Non letti,Lavoro
+
+All checks have passed on main.
+
+From 7@fixture Tue Sep 01 14:59:05 +0000 2026
+From: Me <me@example.com>
+To: Giulia Neri <giulia@example.com>
+Subject: Cena sabato?
+Date: Sat, 05 Dec 2026 10:15:00 +0100
+X-Gmail-Labels: Posta inviata,Aperto
+
+Ciao Giulia, sabato sei libera per cena?
+
+From 8@fixture Tue Sep 01 14:59:05 +0000 2026
+From: Travel Desk <trips@example.travel>
+To: me@example.com
+Subject: Your booking is confirmed: Milano → Roma, 12 Jan 2027
+Date: Sun, 15 Nov 2026 12:00:00 +0000
+X-Gmail-Labels: Archiviata,Aperto,Viaggi
+
+Booking reference ABC123. Train departs 08:30 from Milano Centrale.
+
+From 9@fixture Tue Sep 01 14:59:05 +0000 2026
+From: Spam Sender <win@example.biz>
+To: me@example.com
+Subject: You won!!!
+Date: Tue, 10 Mar 2026 01:00:00 +0000
+X-Gmail-Labels: Spam,Non letti
+
+Click here.
+
+From 10@fixture Tue Sep 01 14:59:05 +0000 2026
+From: Old Friend <friend@example.com>
+To: me@example.com
+Subject: Long time no see
+Date: Mon, 06 Jan 2025 20:00:00 +0000
+X-Gmail-Labels: Archiviata,Aperto
+
+It has been a while. How are you doing?
+
