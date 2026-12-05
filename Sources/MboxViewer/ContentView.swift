@@ -135,9 +135,7 @@ extension ContentView {
         }
         if model.file != nil {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button { model.exportSelected() } label: { Label("Export…", systemImage: "square.and.arrow.up") }
-                    .disabled(model.selection.isEmpty || model.exportProgress != nil)
-                    .help("Save the selected messages as .eml files")
+                ExportMenu()   // a document icon, not the Share glyph: it saves files, it doesn't share
                 let atts = model.shownMessages.flatMap(\.attachments)
                 Button { model.saveAll(atts) } label: { Label("Save Attachments…", systemImage: "paperclip") }
                     .disabled(atts.isEmpty)
@@ -262,7 +260,7 @@ struct Reader: View {
             } actions: {
                 if n > 1 {
                     HStack {
-                        Button("Export…") { model.exportSelected() }.disabled(model.exportProgress != nil)
+                        Button("Export as Email Files…") { model.exportSelected() }.disabled(model.exportProgress != nil)
                         Button("Save Attachments…") { model.saveAttachments(of: model.selection) }
                             .disabled(!model.groupThreads && model.selection.compactMap(model.meta).allSatisfy { $0.attachments.isEmpty })
                     }

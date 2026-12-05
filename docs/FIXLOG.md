@@ -69,3 +69,13 @@ be selected at all: a click was ignored, and setting the model to "" left nothin
 Fix: All Messages is a `ForEach` row with a sentinel id (`Sidebar.all`), mapped to `selectedLabel == ""`.
 `MBOXVIEWER_LABEL=<label>` opens on a label for snapshots.
 Rule: Every selectable sidebar row comes from a `ForEach` whose id is the selection value; never rely on `.tag` on a static row.
+
+## Export looked like Share and seemed to save only the headers
+Symptom: the toolbar's export button read as Share; exported messages seemed to hold only the subject and To/Cc.
+Cause: the button used the Share glyph (`square.and.arrow.up`) but saved .eml files. The .eml files held the complete raw
+message; the system's preview of .eml files shows little beyond the headers, so the export looked empty.
+Fix: an Export menu with a document icon (`arrow.down.doc`), offering PDF (rendered like the reader, every email and quote
+open) and .eml; with a conversation open it offers the newest message or the whole conversation.
+Rule: `square.and.arrow.up` means Share; a button that saves files uses a document or download symbol.
+Rule: WKWebView never lays out or paints outside a window, and its print operation renders blank pages offscreen;
+make PDFs with `pdf(configuration:)` in an off-screen window, then paginate.

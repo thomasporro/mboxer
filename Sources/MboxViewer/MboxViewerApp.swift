@@ -211,7 +211,12 @@ struct AppCommands: Commands {
             .disabled(model.recentMailboxes.isEmpty)
         }
         CommandGroup(replacing: .importExport) {
-            Button("Export…") { model.exportSelected() }
+            Button(model.shownItems.count > 1 ? "Export Conversation as PDF…" : "Export as PDF…") {
+                model.exportShown(conversation: true, pdf: true)
+            }
+            .keyboardShortcut("e", modifiers: [.command, .option])
+            .disabled(model.shownItems.isEmpty || model.exportProgress != nil)
+            Button("Export as Email Files (.eml)…") { model.exportSelected() }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(model.selection.isEmpty || model.exportProgress != nil)
             Button("Save Attachments…") { model.saveAll(model.shownMessages.flatMap(\.attachments)) }

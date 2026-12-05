@@ -347,6 +347,20 @@ UX:
 - Access: arrows, Return, Escape from the system list; VoiceOver reads "Anna Rossi, anna@example.com, 42 messages"
 Status: done (manual checks pending)
 
+### S-037 Export a message or a conversation, as PDF or email file
+As the user, I save what I'm reading as a PDF I can read or print anywhere, or as the original .eml for Mail,
+and with a conversation open I choose the newest message or the whole conversation.
+Screens: reader, toolbar
+Acceptance:
+- [manual] Toolbar and reader header show an Export menu (document icon, not the Share glyph): PDF… and Email File (.eml)….
+- [manual] Conversation open: sections "Newest Message" and "Whole Conversation (N Messages)", each with PDF and .eml.
+- [manual] The PDF has the subject, every email open with sender, date, To/Cc with addresses, body, quoted history; A4 pages cut between lines.
+- [auto] `MBOXVIEWER_EXPORT_PDF=<file>` writes the longest fixture conversation as a PDF with all its text.
+UX:
+- Surface: a menu, no sheet; File › Export as PDF… (⌥⌘E) and Export as Email Files (.eml)… (⇧⌘E)
+- Words: "Export"; help says what each format is for
+Status: done
+
 ## Later
 - (empty)
 
