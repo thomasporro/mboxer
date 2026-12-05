@@ -99,7 +99,7 @@ UX:
 - States: bar with percent; count updates as messages are found; cached mailboxes skip this screen
 - Words: "Indexing “<name>”" / "<N> messages found" / "Only needed the first time. Next time this mailbox opens instantly." / "Cancel"
 - Access: progress has accessibility value "<percent> percent"; Escape = Cancel
-Status: todo
+Status: done
 
 ### S-012 A search with no matches says so
 As the user, a search with no hits shows "No Results", and tells me while body search is still being built.

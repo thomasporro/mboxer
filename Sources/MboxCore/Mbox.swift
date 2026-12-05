@@ -108,7 +108,8 @@ public enum MboxScanner {
     }
 
     /// Returns [] when cancelled; callers check `isCancelled` again before trusting the result.
-    public static func scan(_ data: Data, progress: ((Double) -> Void)? = nil,
+    /// `progress` gets the fraction done and how many messages were found so far.
+    public static func scan(_ data: Data, progress: ((Double, Int) -> Void)? = nil,
                             isCancelled: () -> Bool = { false }) -> [MessageMeta] {
         data.withUnsafeBytes { raw -> [MessageMeta] in
             let n = raw.count
@@ -124,7 +125,7 @@ public enum MboxScanner {
                 if pos - lastReport > 16 << 20 {
                     if isCancelled() { return [] }
                     lastReport = pos
-                    progress?(Double(pos) / Double(n) * 0.7)
+                    progress?(Double(pos) / Double(n) * 0.7, starts.count)
                 }
             }
             var out: [MessageMeta] = []
@@ -141,10 +142,10 @@ public enum MboxScanner {
                 out.append(meta(id: k, p, msgStart, msgEnd, fromLine: fromLine))
                 if k % 500 == 0 {
                     if isCancelled() { return [] }
-                    progress?(0.7 + 0.3 * Double(k) / Double(starts.count))
+                    progress?(0.7 + 0.3 * Double(k) / Double(starts.count), starts.count)
                 }
             }
-            progress?(1)
+            progress?(1, starts.count)
             return out
         }
     }
@@ -228,7 +229,7 @@ public enum IndexStore {
     }
 
     /// Returns a cached index if the file is unchanged, otherwise scans once and saves the index.
-    public static func loadOrBuild(_ f: MboxFile, progress: ((Double) -> Void)? = nil,
+    public static func loadOrBuild(_ f: MboxFile, progress: ((Double, Int) -> Void)? = nil,
                                    isCancelled: () -> Bool = { false }) throws -> (index: MboxIndex, cached: Bool) {
         let path = f.url.resolvingSymlinksInPath().path
         let stamp = try fileStamp(f.url)

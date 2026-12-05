@@ -95,9 +95,7 @@ struct ContentView: View {
     @ViewBuilder var detail: some View {
         @Bindable var model = model
         if model.indexing {
-            ProgressView(value: model.progress) { Text("Indexing mailbox…") }
-                .frame(width: 320)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            IndexingView()
         } else if model.file == nil {
             EmptyWindow()
         } else {
@@ -387,6 +385,26 @@ struct SplitHandle: View {
             .accessibilityLabel(vertical ? "List height" : "List width")
             .accessibilityValue("\(Int(size)) points")
             .accessibilityAdjustableAction { d in size = max(160, size + (d == .increment ? 40 : -40)) }
+    }
+}
+
+/// First open of a mailbox: which one, how far, how many found, and a way out.
+struct IndexingView: View {
+    @Environment(AppModel.self) var model
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Indexing “\(model.indexingName)”").font(.title3.weight(.semibold))
+                .lineLimit(1).truncationMode(.middle)
+            ProgressView(value: model.progress)
+                .accessibilityValue("\(Int(model.progress * 100)) percent")
+            Text("\(model.indexingFound.formatted()) messages found").monospacedDigit().foregroundStyle(.secondary)
+            Text("Only needed the first time. Next time this mailbox opens instantly.")
+                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Button("Cancel") { model.close() }.keyboardShortcut(.cancelAction)
+        }
+        .frame(width: 380)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
