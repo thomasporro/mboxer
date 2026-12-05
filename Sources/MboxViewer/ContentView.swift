@@ -56,7 +56,10 @@ struct ContentView: View {
 
     var messageList: some View {
         Group {
-            if twoLineRows { MessageList() } else { MessageTable() }
+            // No results: replace the table (headers too) instead of drawing over it.
+            if model.filtered.isEmpty, !model.searchText.isEmpty, !(model.bodySearching && model.bodyIndexProgress == nil) {
+                NoResults()
+            } else if twoLineRows { MessageList() } else { MessageTable() }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
@@ -72,18 +75,6 @@ struct ContentView: View {
             .background(.background)
         }
         .safeAreaInset(edge: .bottom) { StatusBar() }   // rows scroll under the floating glass bar
-        .overlay {
-            if model.filtered.isEmpty, !model.searchText.isEmpty, !model.bodySearching {
-                ContentUnavailableView {
-                    Label("No Results", systemImage: "magnifyingglass")
-                } description: {
-                    Text("No messages match “\(model.searchText)”.")
-                } actions: {
-                    Button("Clear Search") { model.searchText = "" }
-                    Button("Search Options…") { model.showSearchOptions = true }
-                }
-            }
-        }
         .paneCard()
     }
 
@@ -385,6 +376,26 @@ struct SplitHandle: View {
             .accessibilityLabel(vertical ? "List height" : "List width")
             .accessibilityValue("\(Int(size)) points")
             .accessibilityAdjustableAction { d in size = max(160, size + (d == .increment ? 40 : -40)) }
+    }
+}
+
+/// A search with no rows; says when message text isn't searchable yet.
+struct NoResults: View {
+    @Environment(AppModel.self) var model
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("No Results", systemImage: "magnifyingglass")
+        } description: {
+            Text("No messages match “\(model.searchText)”.")
+            if let p = model.bodyIndexProgress {
+                Text("Message text is still being indexed (\(Int(p * 100))%). Matches in message text will appear when it finishes.")
+            }
+        } actions: {
+            Button("Clear Search") { model.searchText = "" }
+            Button("Search Options…") { model.showSearchOptions = true }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
