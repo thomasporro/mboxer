@@ -18,7 +18,9 @@ enum Snapshot {
         let wanted = ProcessInfo.processInfo.environment["MBOXVIEWER_SNAPSHOT_PAGES"].flatMap { $0.isEmpty ? nil : $0 }?.split(separator: ",").map(String.init) ?? allPages
         let savedGroup = model.groupThreads   // restored at the end: snapshots must not change the user's settings
         for _ in 0 ..< 100 where model.file == nil && fixture != nil { try? await Task.sleep(for: .milliseconds(100)) }   // launch open
-        mainWindow?.setContentSize(NSSize(width: 1300, height: 860))
+        // MBOXVIEWER_WINDOW=900x520 snapshots a smaller window (cramped panes).
+        let size = ProcessInfo.processInfo.environment["MBOXVIEWER_WINDOW"]?.split(separator: "x").compactMap { Double($0) }
+        mainWindow?.setContentSize(size?.count == 2 ? NSSize(width: size![0], height: size![1]) : NSSize(width: 1300, height: 860))
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         for (mode, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {

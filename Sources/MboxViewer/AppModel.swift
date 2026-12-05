@@ -197,7 +197,7 @@ final class AppModel {
                 selection = [row.id]
                 var tries = 0
                 while shownItems.isEmpty && tries < 100 { try? await Task.sleep(for: .milliseconds(100)); tries += 1 }
-                do { try await PDFExport.write(shownItems, to: URL(fileURLWithPath: path)); Snapshot.log("EXPORT_PDF \(shownItems.count) emails \(path)") }
+                do { try await PDFExport.write(shownItems, mailbox: mailboxName, to: URL(fileURLWithPath: path)); Snapshot.log("EXPORT_PDF \(shownItems.count) emails \(path)") }
                 catch { Snapshot.log("EXPORT_PDF failed: \(error)") }
                 NSApp.terminate(nil)
             }
@@ -426,11 +426,24 @@ final class AppModel {
         return [ConversationItem(meta: m, msg: msg)]
     }
 
+    /// The open mailbox's file name, without .mbox.
+    var mailboxName: String { file?.url.deletingPathExtension().lastPathComponent ?? "" }
+
     /// Exports what the reader shows: the newest email or the whole conversation, as one PDF or as .eml files.
     func exportShown(conversation whole: Bool, pdf: Bool) {
         let all = shownItems
-        guard let file, let newest = all.last, exportProgress == nil else { return }
-        let items = whole ? all : [newest]
+        guard let newest = all.last else { return }
+        export(whole ? all : [newest], pdf: pdf)
+    }
+
+    /// Exports one message of the reader (by message id) as a PDF or an .eml file.
+    func exportMessage(_ id: Int, pdf: Bool) {
+        if let it = shownItems.first(where: { $0.id == id }) { export([it], pdf: pdf) }
+    }
+
+    /// Saves `items` as one PDF (save panel) or as .eml files (folder panel), then shows them in Finder.
+    func export(_ items: [ConversationItem], pdf: Bool) {
+        guard let file, let newest = items.last, exportProgress == nil else { return }
         if !pdf {
             Task { if let dir = await chooseFolder(prompt: "Export") { export(file, items.map(\.meta), to: dir) } }
             return
@@ -443,7 +456,7 @@ final class AppModel {
             guard let url = await runSheet(panel) else { return }
             exportProgress = (0, 1)
             do {
-                try await PDFExport.write(items, to: url)
+                try await PDFExport.write(items, mailbox: mailboxName, to: url)
                 NSWorkspace.shared.activateFileViewerSelecting([url])
                 info = "Exported \(url.lastPathComponent)"
             } catch {

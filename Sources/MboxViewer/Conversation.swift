@@ -14,7 +14,6 @@ enum ConversationHTML {
     struct Options {
         var preferPlain = false   // show the plain-text version when an email has both
         var opaque = false        // Reduce Transparency
-        var print = false         // PDF export: every card open, light colours, no backdrop or animation
     }
     // Dark bodies and sender pictures are applied by HTMLView with a script, so changing them never reloads the page.
 
@@ -27,16 +26,16 @@ enum ConversationHTML {
             if !hues.contains(h) { hues.append(h) }
         }
         var out = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:\">"
-            + css(topInset: topInset, hues: hues, opaque: options.opaque) + Quote.css + (options.print ? printCSS : "")
+            + css(topInset: topInset, hues: hues, opaque: options.opaque) + Quote.css
         out += "<div class=\"mbv-page\">"
-        if options.print, let s = items.last?.msg.header("Subject") { out += "<h1 class=\"mbv-subject\">\(esc(s))</h1>" }
         for k in items.indices.reversed() {   // newest on top, opened; k stays the index into items (attachment links)
-            out += card(items[k], index: k, open: options.print || k == items.count - 1, options: options)
+            out += card(items[k], index: k, open: k == items.count - 1, exportButton: items.count > 1, options: options)
         }
         return out + "</div>"
     }
 
-    static func card(_ it: ConversationItem, index k: Int, open: Bool, options: Options) -> String {
+    /// `exportButton`: a per-email Export button, in conversations only (a single email has the header's).
+    static func card(_ it: ConversationItem, index k: Int, open: Bool, exportButton: Bool, options: Options) -> String {
         let m = it.meta
         let forward = Quote.isForward(m.subject)
         var body: String
@@ -75,6 +74,7 @@ enum ConversationHTML {
         <span class="mbv-av" data-addr="\(esc(addr.lowercased()))" aria-hidden="true" style="background:\(bg)">\(esc(initials))</span>
         <span class="mbv-who"><b>\(esc(m.sender))</b> <span class="mbv-addr">\(esc(addr == m.sender ? "" : addr))</span></span>
         <span class="mbv-date">\(esc(m.date.map { Fmt.medium.string(from: $0) } ?? ""))</span>
+        \(exportButton ? "<a class=\"mbv-exp\" href=\"mboxviewer-export:\(k)\" title=\"Export this message as a PDF or email file\" aria-label=\"Export message from \(esc(m.sender))\">\(exportIcon)</a>" : "")
         <span class="mbv-snip">\(esc(snippet(it.msg)))</span>
         </summary>
         \(rcpts.isEmpty ? "" : "<div class=\"mbv-rcpts\">\(rcpts)</div>")
@@ -83,6 +83,9 @@ enum ConversationHTML {
         </details>
         """
     }
+
+    /// A document with a down arrow: the same idea as the toolbar's Export symbol (arrow.down.doc).
+    static let exportIcon = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4 1.5h5.5L13 5v9.5H4z\"/><path d=\"M9.5 1.5V5H13\"/><path d=\"M8.5 7.5v5M6.5 10.5l2 2 2-2\"/></svg>"
 
     /// "To  Anna, Bruno, Carla and 12 others ▸": click to see every name with its address.
     static func recipients(_ label: String, _ raw: String?) -> String {
@@ -142,20 +145,6 @@ enum ConversationHTML {
         return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.85
     }
 
-    /// PDF export: paper colours whatever the appearance, flat cards that may break across pages.
-    static let printCSS = """
-    <style>
-    :root{color-scheme:light!important;--card:#f5f5f7;--edge:#d2d2d7;--text:#1d1d1f;--dim:#5e5e63;--chip:#fff;--chip-edge:rgba(0,0,0,.12)}
-    .mbv-page{opacity:1!important;animation:none!important;background:none!important;padding:0!important;min-height:0}
-    .mbv-card{box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;overflow:visible!important}
-    .mbv-card,.mbv-card *{animation:none!important}
-    .mbv-head{break-after:avoid}
-    .mbv-subject{font:600 18px/1.3 -apple-system,sans-serif;color:#1d1d1f;margin:0 0 12px}
-    .mbv-snip{display:none}
-    .mbv-dl,.mbv-l,.mbv-names::after{display:none!important}   /* toggles and chevrons do nothing on paper */
-    </style>
-    """
-
     static func css(topInset: Int, hues: [Double], opaque: Bool) -> String {
         let h = (hues + [0.58, 0.83, 0.12]).prefix(3).map { Int($0 * 360) }
         // Reduce Transparency: solid cards, no blur.
@@ -190,7 +179,12 @@ enum ConversationHTML {
         .mbv-who b{color:var(--text)!important}
         .mbv-addr,.mbv-date,.mbv-snip{color:var(--dim)!important}
         .mbv-date{white-space:nowrap;font-size:12px}
-        .mbv-snip{grid-column:2/4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+        .mbv-head:has(.mbv-exp){grid-template-columns:32px minmax(0,1fr) auto auto}   /* conversations: a column for Export */
+        .mbv-exp{display:inline-flex;width:24px;height:24px;margin:-4px -8px -4px -4px;border-radius:50%;align-items:center;justify-content:center;color:var(--dim)!important}
+        .mbv-exp:hover{background:var(--hover);color:var(--text)!important}
+        .mbv-exp:focus-visible{outline:3px solid var(--focus)!important}
+        .mbv-exp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}   /* grid: ok icon stroke width */
+        .mbv-snip{grid-column:2/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
         .mbv-card[open] .mbv-snip{display:none}
         .mbv-body{margin:0 8px 8px;padding:12px 16px;background:#fff;color:#222;border-radius:16px;overflow-x:auto}
         .mbv-body pre{white-space:pre-wrap;font:inherit;margin:0}
@@ -376,9 +370,17 @@ struct ConversationView: View {
     /// mboxviewer-open:<card>/<attachment> previews, mboxviewer-save:… saves.
     func openLink(_ url: URL) {
         let parts = url.absoluteString.split(separator: ":").last?.split(separator: "/").compactMap { Int($0) } ?? []
+        if url.scheme == "mboxviewer-export", let k = parts.first, items.indices.contains(k) {
+            let id = items[k].id
+            ActionMenu.popUp([("Export as PDF…", { model.exportMessage(id, pdf: true) }),
+                              ("Export as Email File (.eml)…", { model.exportMessage(id, pdf: false) })],
+                             enabled: model.exportProgress == nil)
+            return
+        }
         guard parts.count == 2, items.indices.contains(parts[0]),
               items[parts[0]].msg.attachments.indices.contains(parts[1]) else { return }
         let part = items[parts[0]].msg.attachments[parts[1]]
         if url.scheme == "mboxviewer-save" { model.save(part) } else { model.preview(part) }
     }
+
 }
