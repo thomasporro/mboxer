@@ -167,3 +167,9 @@ import Testing
     #expect(SearchForm(q).query() == q)
     #expect(SearchForm(q).from == "Anna Rossi" && SearchForm(q).attachment)
 }
+
+@Test func scanStopsWhenCancelled() {
+    let data = Data("From a@x Mon Jan  1 00:00:00 2024\nSubject: a\n\nx\nFrom b@x Mon Jan  1 00:00:00 2024\nSubject: b\n\ny\n".utf8)
+    #expect(MboxScanner.scan(data).count == 2)
+    #expect(MboxScanner.scan(data, isCancelled: { true }).isEmpty)
+}
