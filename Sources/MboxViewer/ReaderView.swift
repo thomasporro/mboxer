@@ -15,6 +15,10 @@ struct HTMLView: NSViewRepresentable {
     var transparent = false
     /// Top padding of the page (room for a floating header), applied without reloading.
     var topInset: CGFloat? = nil
+    /// Sender pictures (lowercased address -> data URI) swapped in for the initials, without reloading.
+    var avatars: [String: String] = [:]
+    /// Recolour simple email bodies for Dark Mode, without reloading.
+    var darkBodies = false
 
     // WebKit content-rule regexes don't support "|", so one rule per scheme.
     private static let blockRemote = """
@@ -54,6 +58,13 @@ struct HTMLView: NSViewRepresentable {
             context.coordinator.applyInset(view)
         }
         view.setValue(!transparent, forKey: "drawsBackground")
+        let c = context.coordinator
+        if c.avatars != avatars || c.darkBodies != darkBodies {
+            c.avatars = avatars
+            c.darkBodies = darkBodies
+            c.applyExtras(view)
+        }
+        guard !html.isEmpty else { return }   // page still being built: keep showing the previous one
         // The CSP from MIME.safeHTML allows only data: images; widen it to https images on request.
         let html = remoteImages ? html.replacingOccurrences(of: "img-src data:", with: "img-src data: https:") : html
         guard context.coordinator.loaded != html else { return }
@@ -72,6 +83,18 @@ struct HTMLView: NSViewRepresentable {
         var onLink: ((URL) -> Void)?
         var scrollToOpenCard = false
         var topInset: CGFloat?
+        var avatars: [String: String] = [:]
+        var darkBodies = false
+
+        /// Dark bodies and sender pictures, applied to the loaded page (and again after each load).
+        func applyExtras(_ webView: WKWebView) {
+            let map = (try? JSONSerialization.data(withJSONObject: avatars)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+            webView.evaluateJavaScript("""
+                (function(m,d){var p=document.querySelector('.mbv-page');if(p)p.classList.toggle('mbv-darkmode',d);
+                document.querySelectorAll('span.mbv-av[data-addr]').forEach(function(e){var u=m[e.dataset.addr];if(!u)return;
+                var i=document.createElement('img');i.className='mbv-av';i.alt='';i.setAttribute('aria-hidden','true');i.src=u;e.replaceWith(i);});})(\(map),\(darkBodies))
+                """)
+        }
 
         // App-side scripts; the page's own JavaScript stays disabled.
         func applyInset(_ webView: WKWebView) {
@@ -82,6 +105,7 @@ struct HTMLView: NSViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            applyExtras(webView)   // before the inset reveals the page, so Dark Mode never flashes white
             applyInset(webView)
             if scrollToOpenCard {
                 webView.evaluateJavaScript("document.querySelector('.mbv-card[open]')?.scrollIntoView()")

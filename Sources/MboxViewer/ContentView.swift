@@ -565,19 +565,31 @@ struct StatusBar: View {
 
 struct Reader: View {
     @Environment(AppModel.self) var model
+    @State private var shown: [ConversationItem]?   // last loaded page: kept while the next one parses, so the web view is reused
+    @State private var slow = false                 // loading for over 150 ms: show a spinner
+
+    /// The email or conversation to show, nil while it is still being parsed.
+    var current: [ConversationItem]? {
+        if !model.threadMessages.isEmpty { return model.conversation }
+        guard let id = model.readingID, let m = model.meta(id), let msg = model.reading else { return nil }
+        return [ConversationItem(meta: m, msg: msg)]
+    }
 
     var body: some View {
-        if model.selection.count == 1, !model.threadMessages.isEmpty {
-            if let items = model.conversation {
-                ConversationView(items: items)
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        if model.selection.count == 1 {
+            let current = current
+            ZStack {
+                if let items = current ?? shown { ConversationView(items: items).opacity(current == nil ? 0.4 : 1) }
+                if current == nil && (slow || shown == nil) { ProgressView() }
             }
-        } else if model.selection.count == 1, let id = model.readingID, let m = model.meta(id) {
-            if let msg = model.reading {
-                ConversationView(items: [ConversationItem(meta: m, msg: msg)])
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onChange(of: current?.map(\.id)) { _, ids in if ids != nil { shown = current } }
+            .onAppear { shown = current }
+            .task(id: current == nil) {
+                slow = false
+                guard current == nil else { return }
+                try? await Task.sleep(for: .milliseconds(150))
+                if !Task.isCancelled { slow = true }
             }
         } else {
             ContentUnavailableView(model.selection.isEmpty ? "No Message Selected" : "\(model.selection.count) Messages Selected",

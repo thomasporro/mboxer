@@ -60,7 +60,7 @@ Acceptance:
 - [unit] Conversation HTML built off main thread, cached by (ids, options); `HTMLView` reloads on version change, not string compare.
 - [manual] Hold ↓ for 20 messages: one WKWebView reused, spinner only after 150 ms.
 - [manual] Avatar arrival or theme change does not reset scroll or open/closed cards (applied via JS).
-Status: todo
+Status: done
 
 ### S-008 Snippets and avatars load without redrawing every row
 As the user, I scroll fast in two-line mode and rows stay smooth.
