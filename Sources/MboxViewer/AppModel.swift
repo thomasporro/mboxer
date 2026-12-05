@@ -63,6 +63,14 @@ final class AppModel {
     @ObservationIgnored private var filterTask: Task<Void, Never>?
     @ObservationIgnored private var sortTask: Task<Void, Never>?   // the open in progress; a newer open or close() cancels it
     private static let lastMailboxKey = "lastMailboxPath"
+    private static let recentKey = "recentMailboxes"
+    /// Paths of mailboxes opened before, newest first (snapshot mode starts empty and saves nothing).
+    private(set) var recentPaths: [String] = Snapshot.dir == nil
+        ? UserDefaults.standard.stringArray(forKey: recentKey) ?? UserDefaults.standard.string(forKey: lastMailboxKey).map { [$0] } ?? []
+        : []
+    var recentMailboxes: [URL] {
+        recentPaths.filter { FileManager.default.fileExists(atPath: $0) }.prefix(5).map { URL(fileURLWithPath: $0) }
+    }
 
     func meta(_ id: Int) -> MessageMeta? { byID.indices.contains(id) ? byID[id] : nil }
     func threadCount(_ m: MessageMeta) -> Int { threadIDs[m.thread]?.count ?? 1 }
@@ -138,7 +146,11 @@ final class AppModel {
         file = f
         snippets.file = f
         indexing = false
-        if Snapshot.dir == nil { UserDefaults.standard.set(f.url.path, forKey: Self.lastMailboxKey) }   // snapshots use a fixture
+        recentPaths = [f.url.path] + recentPaths.filter { $0 != f.url.path }.prefix(9)
+        if Snapshot.dir == nil {   // snapshots use a fixture
+            UserDefaults.standard.set(f.url.path, forKey: Self.lastMailboxKey)
+            UserDefaults.standard.set(recentPaths, forKey: Self.recentKey)
+        }
         refilter()
         startBodyIndex(f, idx.messages)
         // Test hook: MBOXVIEWER_SELECT=<row> selects that row after opening.
