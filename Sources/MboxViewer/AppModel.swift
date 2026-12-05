@@ -1,0 +1,364 @@
+import AppKit
+import MboxCore
+import SwiftUI
+
+struct LabelCount: Identifiable, Hashable {
+    let name: String
+    let count: Int
+    var id: String { name }
+}
+
+extension MessageMeta {
+    var sortDate: Date { date ?? .distantPast }
+}
+
+final class CancelFlag: @unchecked Sendable {
+    var cancelled = false
+}
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published private(set) var file: MboxFile?
+    @Published private(set) var messages: [MessageMeta] = []   // in sortOrder
+    @Published private(set) var filtered: [MessageMeta] = []
+    @Published private(set) var labelCounts: [LabelCount] = []
+    @Published private(set) var failedCount = 0
+    @Published private(set) var indexing = false
+    @Published private(set) var progress = 0.0
+    @Published private(set) var info = ""
+    @Published private(set) var bodySearching = false
+    @Published private(set) var bodyIndexProgress: Double?      // non-nil while the body index builds
+    @Published private(set) var exportProgress: (done: Int, total: Int)?
+    @Published var errorMessage: String?
+    @Published var previewURL: URL?
+    @Published var sortOrder = [KeyPathComparator(\MessageMeta.sortDate, order: .reverse)] {
+        didSet { messages.sort(using: sortOrder); refilter() }
+    }
+    @Published var selection = Set<Int>() { didSet { if selection != oldValue { loadReader() } } }
+    @Published var selectedLabel = "" { didSet { refilter() } }   // "" = all messages
+    @Published var searchText = "" { didSet { scheduleBodySearch(); refilter() } }
+    /// Gmail-style "search options" panel under the search field.
+    @Published var showSearchOptions = false
+    /// Parsed message shown in the reader. Kept here, not in view state, because the split view
+    /// recreates its children and would reset (and endlessly restart) a view-owned load.
+    @Published private(set) var reading: ParsedMessage?
+    @Published private(set) var readingID: Int?
+    /// Message whose remote images the user chose to load (opt-in, one message at a time).
+    @Published var remoteImagesID: Int?
+    /// All emails of the selected conversation, oldest first (grouping on, thread with several messages).
+    @Published private(set) var conversation: [ConversationItem]?
+    let snippets = SnippetStore()
+    @Published var groupThreads = UserDefaults.standard.bool(forKey: "groupThreads") {
+        didSet { UserDefaults.standard.set(groupThreads, forKey: "groupThreads"); refilter(); loadReader() }
+    }
+    /// Messages of the selected conversation, newest first (empty unless grouping and the thread has several).
+    @Published private(set) var threadMessages: [MessageMeta] = []
+    private var threadIDs: [String: [Int]] = [:]
+
+    private var byID: [MessageMeta] = []
+    private var fields: [SearchFields] = []
+    private var textHits: [String: Set<Int>] = [:]   // body-index hits per search word, kept while typing
+    private var bodyIndex: BodyIndex?
+    private var bodyIndexFlag: CancelFlag?
+    private var bodySearchTask: Task<Void, Never>?
+    private var exportFlag: CancelFlag?
+    private static let lastMailboxKey = "lastMailboxPath"
+
+    func meta(_ id: Int) -> MessageMeta? { byID.indices.contains(id) ? byID[id] : nil }
+    func threadCount(_ m: MessageMeta) -> Int { threadIDs[m.thread]?.count ?? 1 }
+
+    // MARK: opening
+
+    func openPanel() {
+        let panel = NSOpenPanel()
+        panel.message = "Choose an mbox file"
+        panel.canChooseDirectories = false
+        if panel.runModal() == .OK, let url = panel.url { open(url) }
+    }
+
+    func openLast() {
+        guard let p = UserDefaults.standard.string(forKey: Self.lastMailboxKey), FileManager.default.fileExists(atPath: p) else { return }
+        open(URL(fileURLWithPath: p))
+    }
+
+    func open(_ url: URL) {
+        bodyIndexFlag?.cancelled = true
+        bodySearchTask?.cancel()
+        file = nil; messages = []; filtered = []; labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
+        selectedLabel = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; bodySearching = false
+        indexing = true; progress = 0; info = ""
+        Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                let t0 = Date()
+                let f = try MboxFile(url: url)
+                let (idx, cached) = try IndexStore.loadOrBuild(f) { p in
+                    Task { @MainActor in self?.progress = p }
+                }
+                let fields = idx.messages.map(SearchFields.init)
+                let secs = Date().timeIntervalSince(t0)
+                await self?.finishOpen(f, idx, fields: fields, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs))
+            } catch {
+                await self?.fail("Could not open \(url.lastPathComponent): \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private func fail(_ msg: String) {
+        indexing = false
+        errorMessage = msg
+    }
+
+    private func finishOpen(_ f: MboxFile, _ idx: MboxIndex, fields: [SearchFields], info: String) {
+        byID = idx.messages
+        threadIDs = Dictionary(grouping: idx.messages.map(\.id), by: { idx.messages[$0].thread })
+        self.fields = fields
+        messages = idx.messages.sorted(using: sortOrder)
+        failedCount = idx.failedCount
+        var counts: [String: Int] = [:]
+        for m in idx.messages { for l in m.labels { counts[l, default: 0] += 1 } }
+        labelCounts = counts.map { LabelCount(name: $0.key, count: $0.value) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        self.info = info
+        file = f
+        snippets.file = f
+        indexing = false
+        UserDefaults.standard.set(f.url.path, forKey: Self.lastMailboxKey)
+        refilter()
+        startBodyIndex(f, idx.messages)
+        // Test hook: MBOXVIEWER_SELECT=<row> selects that row after opening.
+        if let s = ProcessInfo.processInfo.environment["MBOXVIEWER_SELECT"], let i = Int(s), filtered.indices.contains(i) {
+            selection = [filtered[i].id]
+        }
+        // Test hook: MBOXVIEWER_SEARCH=<query> searches at launch.
+        if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH"] { searchText = q }
+        if ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH_OPTIONS"] != nil {
+            Task { try? await Task.sleep(for: .seconds(1)); showSearchOptions = true }
+        }
+    }
+
+    private func refilter() {
+        let query = SearchQuery(searchText)
+        let label = selectedLabel, hits = textHits, fields = fields
+        let matches = messages.filter { m in
+            (label.isEmpty || m.labels.contains(label))
+                && (query.isEmpty || query.matches(fields[m.id]) { hits[$0]?.contains(m.id) == true })
+        }
+        guard groupThreads else { filtered = matches; return }
+        // One row per conversation: its newest matching message, kept in the current sort order.
+        var newest: [String: MessageMeta] = [:]
+        for m in matches where (newest[m.thread]?.sortDate ?? .distantPast) <= m.sortDate { newest[m.thread] = m }
+        filtered = matches.filter { newest[$0.thread]?.id == $0.id }
+    }
+
+    // MARK: reader
+
+    private func loadReader() {
+        guard selection.count == 1, let id = selection.first, let m = meta(id), let file else {
+            threadMessages = []
+            conversation = nil
+            readingID = nil
+            reading = nil
+            return
+        }
+        if groupThreads, let ids = threadIDs[m.thread], ids.count > 1 {
+            let metas = ids.compactMap(meta).sorted { $0.sortDate < $1.sortDate }
+            guard metas.map(\.id) != threadMessages.map(\.id) else { return }
+            threadMessages = metas
+            conversation = nil
+            readingID = nil
+            reading = nil
+            Task.detached(priority: .userInitiated) { [weak self] in
+                let items = metas.map { ConversationItem(meta: $0, msg: ParsedMessage(data: file.rawMessage($0))) }
+                await self?.finishConversation(items)
+            }
+        } else {
+            threadMessages = []
+            conversation = nil
+            read(id)
+        }
+    }
+
+    private func finishConversation(_ items: [ConversationItem]) {
+        guard items.map(\.id) == threadMessages.map(\.id) else { return }  // selection moved on
+        conversation = items
+    }
+
+    /// Shows one message in the reader (also used to switch between messages of a conversation).
+    func read(_ id: Int) {
+        guard readingID != id, let m = meta(id), let file else { return }
+        readingID = id
+        reading = nil
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let parsed = ParsedMessage(data: file.rawMessage(m))
+            await self?.finishRead(id, parsed)
+        }
+    }
+
+    private func finishRead(_ id: Int, _ parsed: ParsedMessage) {
+        guard readingID == id else { return }  // selection moved on
+        reading = parsed
+    }
+
+    // MARK: body search
+
+    private func startBodyIndex(_ f: MboxFile, _ metas: [MessageMeta]) {
+        let flag = CancelFlag()
+        bodyIndexFlag = flag
+        bodyIndexProgress = 0
+        Task.detached(priority: .utility) { [weak self] in
+            let idx = BodyIndex.load(for: f, expectedCount: metas.count)
+                ?? (try? BodyIndex.build(f, metas, progress: { p in
+                    Task { @MainActor in
+                        guard let self, !flag.cancelled, self.bodyIndexProgress != nil else { return }
+                        self.bodyIndexProgress = p
+                    }
+                }, isCancelled: { flag.cancelled }))
+            await self?.finishBodyIndex(idx, flag)
+        }
+    }
+
+    private func finishBodyIndex(_ idx: BodyIndex?, _ flag: CancelFlag) {
+        guard !flag.cancelled else { return }
+        bodyIndex = idx
+        bodyIndexProgress = nil
+        if idx == nil { errorMessage = "Could not build the body search index." }
+        scheduleBodySearch()
+        refilter()
+    }
+
+    /// Body search runs as you type once the body index is ready (debounced).
+    private func scheduleBodySearch() {
+        bodySearchTask?.cancel()
+        let terms = SearchQuery(searchText).textTerms
+        textHits = textHits.filter { terms.contains($0.key) }
+        let missing = terms.filter { textHits[$0] == nil }
+        guard !missing.isEmpty else { bodySearching = false; return }
+        guard let index = bodyIndex else { bodySearching = bodyIndexProgress != nil; return }  // resumes when ready
+        bodySearching = true
+        bodySearchTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(200))
+            if Task.isCancelled { return }
+            let found = await Task.detached(priority: .userInitiated) { missing.map { ($0, index.matches($0)) } }.value
+            guard let self, !Task.isCancelled else { return }
+            for (t, h) in found { self.textHits[t] = h }
+            self.bodySearching = false
+            self.refilter()
+        }
+    }
+
+    // MARK: export
+
+    func exportSelected() {
+        // In conversation mode a selected row stands for its whole thread.
+        let ids = groupThreads ? Set(selection.flatMap { id in meta(id).flatMap { threadIDs[$0.thread] } ?? [id] }) : selection
+        let metas = messages.filter { ids.contains($0.id) }
+        guard let file, !metas.isEmpty, exportProgress == nil, let dir = chooseFolder(prompt: "Export") else { return }
+        let flag = CancelFlag()
+        exportFlag = flag
+        exportProgress = (0, metas.count)
+        Task.detached(priority: .userInitiated) { [weak self] in
+            var urls: [URL] = []
+            var failure: Error?
+            for (i, m) in metas.enumerated() {
+                if flag.cancelled { break }
+                do { urls += try Exporter.export(file, [m], to: dir) } catch { failure = error; break }
+                if i % 20 == 0 { await self?.setExportProgress(i + 1, metas.count) }
+            }
+            await self?.finishExport(urls, dir: dir, failure: failure)
+        }
+    }
+
+    func cancelExport() { exportFlag?.cancelled = true }
+
+    private func setExportProgress(_ done: Int, _ total: Int) {
+        if exportProgress != nil { exportProgress = (done, total) }
+    }
+
+    private func finishExport(_ urls: [URL], dir: URL, failure: Error?) {
+        exportProgress = nil
+        exportFlag = nil
+        if let failure {
+            errorMessage = "Export stopped after \(urls.count) messages: \(failure.localizedDescription)"
+        }
+        if urls.count > 0 && urls.count <= 200 {
+            NSWorkspace.shared.activateFileViewerSelecting(urls)
+        } else if !urls.isEmpty {
+            NSWorkspace.shared.open(dir)
+        }
+        info = "Exported \(urls.count) .eml file\(urls.count == 1 ? "" : "s")"
+    }
+
+    // MARK: attachments
+
+    private static var previewDir: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("MboxViewer-Preview", isDirectory: true)
+    }
+
+    /// Quick Look needs a file: decode into a private temp folder, cleared on next preview and at quit.
+    func preview(_ part: MimePart) {
+        clearPreviews()
+        let dir = Self.previewDir.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
+                                                    attributes: [.posixPermissions: 0o700])
+            previewURL = try Exporter.saveAttachments([part], to: dir).first
+        } catch {
+            errorMessage = "Preview failed: \(error.localizedDescription)"
+        }
+    }
+
+    func clearPreviews() {
+        try? FileManager.default.removeItem(at: Self.previewDir)
+    }
+
+    func save(_ part: MimePart) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = part.displayName
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try part.decodedData().write(to: url, options: .atomic) } catch { errorMessage = error.localizedDescription }
+    }
+
+    func saveAll(_ parts: [MimePart]) {
+        guard let dir = chooseFolder(prompt: "Save") else { return }
+        do {
+            NSWorkspace.shared.activateFileViewerSelecting(try Exporter.saveAttachments(parts, to: dir))
+        } catch { errorMessage = error.localizedDescription }
+    }
+}
+
+func chooseFolder(prompt: String) -> URL? {
+    let panel = NSOpenPanel()
+    panel.canChooseFiles = false
+    panel.canChooseDirectories = true
+    panel.canCreateDirectories = true
+    panel.prompt = prompt
+    return panel.runModal() == .OK ? panel.url : nil
+}
+
+
+/// First words of each message's text for two-line rows, parsed off the main thread on demand.
+@MainActor
+final class SnippetStore: ObservableObject {
+    @Published private(set) var cache: [Int: String] = [:]
+    private var pending = Set<Int>()
+    var file: MboxFile? {
+        didSet { cache = [:]; pending = [] }
+    }
+
+    func snippet(_ m: MessageMeta) -> String? {
+        if let s = cache[m.id] { return s }
+        guard let file, !pending.contains(m.id) else { return nil }
+        pending.insert(m.id)
+        Task.detached(priority: .utility) { [weak self] in
+            let text = ParsedMessage(data: file.rawMessage(m), forDisplay: false).searchText
+            let words = text.split(whereSeparator: \.isWhitespace).prefix(40).joined(separator: " ")
+            await self?.store(m.id, String(words.prefix(200)), file)
+        }
+        return nil
+    }
+
+    private func store(_ id: Int, _ s: String, _ f: MboxFile) {
+        guard f === file else { return }   // mailbox changed meanwhile
+        cache[id] = s
+    }
+}
