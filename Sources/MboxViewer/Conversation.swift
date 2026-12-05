@@ -65,11 +65,12 @@ enum ConversationHTML {
                 + "<span aria-hidden=\"true\">📎</span><span class=\"mbv-name\">\(name)</span><span class=\"mbv-size\">\(size)</span></a>"
                 + "<a class=\"mbv-dl\" href=\"mboxviewer-save:\(k)/\(j)\" title=\"Save \(name)…\" aria-label=\"Save \(name)\">↓</a></span>"
         }.joined()
-        let hue = Int(stableHue(addr) * 360)
+        let c = AvatarColor.rgb(hue: stableHue(addr))
+        let bg = "rgb(\(Int(c.r * 255)),\(Int(c.g * 255)),\(Int(c.b * 255)))"
         return """
         <details class="mbv-card"\(open ? " open" : "")>
         <summary class="mbv-head">
-        <span class="mbv-av" data-addr="\(esc(addr.lowercased()))" aria-hidden="true" style="background:linear-gradient(160deg,hsl(\(hue),55%,48%),hsl(\(hue),60%,34%))">\(esc(initials))</span>
+        <span class="mbv-av" data-addr="\(esc(addr.lowercased()))" aria-hidden="true" style="background:\(bg)">\(esc(initials))</span>
         <span class="mbv-who"><b>\(esc(m.sender))</b> <span class="mbv-addr">\(esc(addr == m.sender ? "" : addr))</span></span>
         <span class="mbv-date">\(esc(m.date.map { Fmt.medium.string(from: $0) } ?? ""))</span>
         <span class="mbv-snip">\(esc(snippet(it.msg)))</span>
@@ -226,7 +227,7 @@ struct ConversationView: View {
     let items: [ConversationItem]
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
     @AppStorage("preferPlainText") private var preferPlain = false
-    @AppStorage("darkSimpleEmails") private var darkSimpleEmails = false
+    @AppStorage("darkSimpleEmails") private var darkSimpleEmails = true
     @AppStorage("loadAvatars") private var loadAvatars = false
     @ObservedObject private var avatarStore = AvatarStore.shared
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
