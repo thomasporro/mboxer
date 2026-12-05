@@ -206,17 +206,6 @@ extension View {
         }
     }
 
-    /// One continuous toolbar: without its own background the list/reader divider shows through it.
-    @ViewBuilder func unifiedToolbar() -> some View {
-        // Opaque: a translucent bar would still tint differently over the list and over the reader.
-        let bar = Color(nsColor: .windowBackgroundColor)
-        if #available(macOS 15, *) {
-            toolbarBackground(bar, for: .windowToolbar).toolbarBackgroundVisibility(.visible, for: .windowToolbar)
-        } else {
-            toolbarBackground(bar, for: .windowToolbar)
-        }
-    }
-
     /// Liquid Glass button (bordered before macOS 26); prominent = tinted with the accent colour.
     @ViewBuilder func glassButton(prominent: Bool = false) -> some View {
         if #available(macOS 26, *) {
@@ -247,10 +236,6 @@ extension View {
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 0.5))
-    }
-
-    @ViewBuilder func hiddenToolbarTitle() -> some View {
-        if #available(macOS 15, *) { toolbar(removing: .title) } else { self }
     }
 
     /// A Liquid Glass rounded panel (material fallback before macOS 26).

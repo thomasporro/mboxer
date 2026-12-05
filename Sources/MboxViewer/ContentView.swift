@@ -9,6 +9,7 @@ struct ContentView: View {
     @AppStorage("groupThreads") private var groupThreads = false
     @AppStorage("listWidth") private var listWidth = 460.0
     @AppStorage("listHeight") private var listHeight = 300.0
+    @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
     @Environment(\.openSettings) private var openSettings
     @State private var dropping = false   // a file is dragged over the window
 
@@ -21,7 +22,7 @@ struct ContentView: View {
             detail
         }
         .navigationTitle(model.file.map { $0.url.deletingPathExtension().lastPathComponent } ?? "MboxViewer")
-        .hiddenToolbarTitle()   // Outlook-style: centred search instead; the mailbox name heads the list
+        .toolbar { toolbarItems }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first(where: \.isFileURL) else { return false }
             model.open(url)
@@ -91,7 +92,6 @@ struct ContentView: View {
             EmptyWindow()
         } else {
             VStack(spacing: 6) {
-            CommandBar()
             // Own split instead of HSplitView/VSplitView: those resize the list to fit whatever email is opened.
             GeometryReader { geo in
                 if readerOnRight {
@@ -110,17 +110,14 @@ struct ContentView: View {
             }
             }
             .padding([.horizontal, .bottom], 8)
-            // System search field (Liquid Glass, ⌘F, Esc), centred like Outlook; the query syntax is Gmail's.
-            .searchable(text: $model.searchText, placement: .toolbarPrincipal, prompt: "Search mail")
+            // System search field (⌘F, Esc) at the trailing end of the toolbar, as in Mail; the query syntax is Gmail's.
+            .searchable(text: $model.searchText, prompt: "Search")
         }
     }
 }
 
-/// Actions for the selection, under the title bar (Outlook-style command bar).
-struct CommandBar: View {
-    @Environment(AppModel.self) var model
-    @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
-
+/// Window toolbar: actions for the mailbox and the selected message (S-020).
+extension ContentView {
     /// What the reader shows: the whole conversation or the single email.
     var shown: [ParsedMessage] {
         guard model.selection.count == 1 else { return [] }
@@ -129,31 +126,25 @@ struct CommandBar: View {
     }
     var newestID: Int? { model.threadMessages.isEmpty ? model.readingID : model.conversation?.last?.id }
 
-    var body: some View {
-        HStack(spacing: 8) {
+    @ToolbarContentBuilder var toolbarItems: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
             Button { model.openPanel() } label: { Label("Open Mailbox…", systemImage: "tray.and.arrow.down") }
-                .glassButton(prominent: true)
-                .help("Open another .mbox file")
-            HStack(spacing: 6) {
-                Button { model.exportSelected() } label: { Label("Export .eml", systemImage: "square.and.arrow.up") }
+                .help("Open an .mbox file (⌘O)")
+        }
+        if model.file != nil {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button { model.exportSelected() } label: { Label("Export…", systemImage: "square.and.arrow.up") }
                     .disabled(model.selection.isEmpty || model.exportProgress != nil)
                     .help("Save the selected messages as .eml files")
                 let atts = shown.flatMap(\.attachments)
-                Button { model.saveAll(atts) } label: { Label("Save Attachments", systemImage: "paperclip") }
+                Button { model.saveAll(atts) } label: { Label("Save Attachments…", systemImage: "paperclip") }
                     .disabled(atts.isEmpty)
-                    .help(atts.isEmpty ? "No attachments" : "Save \(atts.count) attachment\(atts.count == 1 ? "" : "s")…")
-                Button { model.remoteImagesID = newestID } label: { Label("Load Images", systemImage: "photo") }
+                    .help(atts.isEmpty ? "This message has no attachments" : "Save \(atts.count) attachment\(atts.count == 1 ? "" : "s") to a folder")
+                Button { model.remoteImagesID = newestID } label: { Label("Load Remote Images", systemImage: "photo") }
                     .disabled(alwaysLoadRemoteImages || newestID == nil || model.remoteImagesID == newestID)
-                    .help("Load remote images for this email; the sender can see that you opened it")
+                    .help("Load this message's pictures from the internet; the sender can see that you opened it")
             }
-            .glassButton()
-            .labelStyle(.titleAndIcon)
-            .glassGroup(spacing: 6)
-            Spacer()
         }
-        .controlSize(.large)
-        .padding(.horizontal, 2)
-        .padding(.vertical, 2)
     }
 }
 

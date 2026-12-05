@@ -146,7 +146,13 @@ As the user, Open, Export, Save Attachments and Load Images sit in the toolbar, 
 Screens: list, reader
 Acceptance:
 - [snap] Toolbar items with SF Symbols and labels; window title = mailbox name; custom glass bar removed; dead `unifiedToolbar()` deleted.
-Status: todo
+UX:
+- Flow: toolbar button, or the same command in the menu bar (S-022) -> action on the selected message(s)
+- Surface: window toolbar (actions on the whole window's selection); search field at the trailing end as in Mail
+- States: Export… disabled with no selection or while exporting; Save Attachments… disabled when the message has none; Load Remote Images disabled once loaded
+- Words: "Open Mailbox…", "Export…", "Save Attachments…", "Load Remote Images"; title = mailbox name, "MboxViewer" when none
+- Access: icon-only items carry their Label title for VoiceOver and a verb-first tooltip
+Status: done
 
 ### S-021 Unread, starred and attachments are visible in rows
 As the user, I see unread mail in bold and a star and paperclip where they apply.
