@@ -19,6 +19,15 @@ struct HTMLView: NSViewRepresentable {
     var avatars: [String: String] = [:]
     /// Recolour simple email bodies for Dark Mode, without reloading.
     var darkBodies = false
+    /// The URL of the link under the pointer, nil when it leaves (shown so people see where a link really goes).
+    var onHoverLink: ((String?) -> Void)? = nil
+
+    /// Runs in WebKit's isolated client world, so it works while the page's own JavaScript stays disabled.
+    private static let hoverScript = """
+    document.addEventListener('mouseover',function(e){var a=e.target.closest&&e.target.closest('a[href]');
+    var h=a&&!/^mboxviewer-/.test(a.href)?a.href:'';window.webkit.messageHandlers.hoverLink.postMessage(h)},true);
+    document.documentElement.addEventListener('mouseleave',function(){window.webkit.messageHandlers.hoverLink.postMessage('')});
+    """
 
     // WebKit content-rule regexes don't support "|", so one rule per scheme.
     private static let blockRemote = """
@@ -45,6 +54,9 @@ struct HTMLView: NSViewRepresentable {
         let cfg = WKWebViewConfiguration()
         cfg.defaultWebpagePreferences.allowsContentJavaScript = false
         cfg.websiteDataStore = .nonPersistent()
+        cfg.userContentController.add(context.coordinator, contentWorld: .defaultClient, name: "hoverLink")
+        cfg.userContentController.addUserScript(WKUserScript(source: Self.hoverScript, injectionTime: .atDocumentEnd,
+                                                             forMainFrameOnly: true, in: .defaultClient))
         let view = WKWebView(frame: .zero, configuration: cfg)
         view.navigationDelegate = context.coordinator
         view.pageZoom = ReaderWeb.zoom
@@ -54,6 +66,7 @@ struct HTMLView: NSViewRepresentable {
 
     func updateNSView(_ view: WKWebView, context: Context) {
         context.coordinator.onLink = onLink
+        context.coordinator.onHoverLink = onHoverLink
         context.coordinator.scrollToOpenCard = scrollToOpenCard
         if let topInset, context.coordinator.topInset != topInset {
             context.coordinator.topInset = topInset
@@ -80,9 +93,15 @@ struct HTMLView: NSViewRepresentable {
         }
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var loaded: String?
         var onLink: ((URL) -> Void)?
+        var onHoverLink: ((String?) -> Void)?
+
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            let s = message.body as? String ?? ""
+            onHoverLink?(s.isEmpty ? nil : s)
+        }
         var scrollToOpenCard = false
         var topInset: CGFloat?
         var avatars: [String: String] = [:]

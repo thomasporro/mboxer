@@ -232,7 +232,13 @@ As the user, hovering a link in an email shows its real URL at the bottom of the
 Screens: reader
 Acceptance:
 - [manual] Hover shows URL overlay; right-click offers Copy Link.
-Status: todo
+UX:
+- Surface: small capsule at the bottom-left of the reader while the pointer is over a link (as in Safari's status bar)
+- States: hidden when not over a link; internal attachment links never shown
+- Words: the full URL, truncated in the middle
+- Access: hidden from VoiceOver (it reads the link itself); Copy Link is WebKit's own link menu
+- Self-check: an injected link + mouseover showed the URL with page JavaScript still disabled (user script runs in WebKit's client world)
+Status: done
 
 ## Later
 - Binary index cache instead of JSON; key by size+mtime+head hash so moved files reuse the index.
