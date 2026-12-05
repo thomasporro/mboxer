@@ -244,10 +244,7 @@ struct ConversationView: View {
     var remoteImages: Bool { alwaysLoadRemoteImages || model.remoteImagesID == newestID }
     var hasBothFormats: Bool { items.contains { $0.msg.displayHTML != nil && $0.msg.plainText != nil } }
     nonisolated static func remoteImages(in items: [ConversationItem]) -> Bool {
-        items.contains { it in
-            it.msg.displayHTML?.range(of: #"(src|background)\s*=\s*["']?https?:|url\(\s*["']?https?:"#,
-                                      options: [.regularExpression, .caseInsensitive]) != nil
-        }
+        items.contains { $0.msg.hasRemoteImages }
     }
     var ownLabels: [String] { single ? items[0].meta.labels.filter(GmailLabels.isUser) : [] }
 

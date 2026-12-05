@@ -56,6 +56,8 @@ public struct ParsedMessage: @unchecked Sendable {
     public let html: String?
     public let attachments: [MimePart]
     public let displayHTML: String?
+    /// The shown HTML asks for pictures from the internet (blocked until the user loads them).
+    public let hasRemoteImages: Bool
 
     public init(data: Data, forDisplay: Bool = true) {
         root = MIME.parse(data)
@@ -74,6 +76,7 @@ public struct ParsedMessage: @unchecked Sendable {
         let hasImages = att.contains { $0.mimeType.hasPrefix("image/") }
         let source = html ?? (hasImages ? "<pre style=\"white-space:pre-wrap;font:13px -apple-system,sans-serif\">\(MIME.escapeHTML(plainText ?? ""))</pre>" : nil)
         displayHTML = forDisplay ? source.map { MIME.safeHTML($0, inline: att) } : nil
+        hasRemoteImages = displayHTML.map(MIME.hasRemoteImages) ?? false
     }
 
     public func header(_ name: String) -> String? { root.header(name).map(MIME.decodeWords) }
@@ -359,6 +362,10 @@ public enum MIME {
     }
 
     /// Inlines cid: images as data: URLs and prepends a CSP that blocks every remote load and all scripts.
+    public static func hasRemoteImages(_ html: String) -> Bool {
+        html.range(of: #"(src|background)\s*=\s*["']?https?:|url\(\s*["']?https?:"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     public static func escapeHTML(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")

@@ -23,3 +23,9 @@ Symptom: with the reader taking most of the window, a search with no results sho
 Cause: `ContentUnavailableView` drops its image when its height is tight; the list pane is about 300 pt tall by default.
 Fix: `NoResults` is a plain VStack (icon, title, text, buttons) that keeps every part at any height.
 Rule: Empty states inside resizable panes use a fixed layout, not ContentUnavailableView; check them with the pane at its default size.
+
+## Load Remote Images enabled for plain-text mail
+Symptom: the toolbar button and Message › Load Remote Images were enabled on emails with nothing to load.
+Cause: their disabled state checked only the selection and the setting; whether the email asks for remote pictures lived in ConversationView's private state.
+Fix: `ParsedMessage.hasRemoteImages` (computed when parsed, off the main thread); toolbar, menu and banner all use `AppModel.canLoadRemoteImages`.
+Rule: A command's enabled state comes from one model property shared by every place that shows it.

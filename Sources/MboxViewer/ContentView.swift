@@ -134,7 +134,7 @@ extension ContentView {
                     .disabled(atts.isEmpty)
                     .help(atts.isEmpty ? "This message has no attachments" : "Save \(atts.count) attachment\(atts.count == 1 ? "" : "s") to a folder")
                 Button { model.remoteImagesID = model.newestShownID } label: { Label("Load Remote Images", systemImage: "photo") }
-                    .disabled(alwaysLoadRemoteImages || model.newestShownID == nil || model.remoteImagesID == model.newestShownID)
+                    .disabled(!model.canLoadRemoteImages(always: alwaysLoadRemoteImages))
                     .help("Load this message's pictures from the internet; the sender can see that you opened it")
             }
         }
