@@ -8,12 +8,21 @@ struct MessageTable: View {
     var body: some View {
         @Bindable var model = model
         Table(model.filtered, selection: $model.selection, sortOrder: $model.sortOrder) {
-            TableColumn("From", value: \.sender) { m in Text(m.sender).lineLimit(1).help(m.from) }
+            TableColumn("From", value: \.sender) { m in
+                HStack(spacing: 6) {
+                    UnreadDot(on: m.isUnread)
+                    Text(m.sender).fontWeight(m.isUnread ? .semibold : .regular).lineLimit(1).help(m.from)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(m.accessibilitySummary)
+            }
                 .width(min: 100, ideal: 190)
             TableColumn("Subject", value: \.subject) { m in
                 HStack {
-                    Text(m.subject.isEmpty ? "(no subject)" : m.subject).lineLimit(1)
+                    Text(m.subject.isEmpty ? "(no subject)" : m.subject).fontWeight(m.isUnread ? .semibold : .regular).lineLimit(1)
                     ThreadBadge(n: model.groupThreads ? model.threadCount(m) : 1)
+                    Spacer(minLength: 0)
+                    RowMarks(m: m)
                 }
             }
             .width(min: 150, ideal: 480)
@@ -54,9 +63,11 @@ struct MessageRow: View {
             Avatar(name: m.sender, key: m.from)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(m.sender).fontWeight(.semibold).lineLimit(1).help(m.from)
+                    UnreadDot(on: m.isUnread)
+                    Text(m.sender).fontWeight(m.isUnread ? .bold : .semibold).lineLimit(1).help(m.from)
                     ThreadBadge(n: threadCount)
                     Spacer()
+                    RowMarks(m: m)
                     Text(Fmt.smart(m.date)).font(.caption).foregroundStyle(.secondary)
                         .help(m.date.map { Fmt.full.string(from: $0) } ?? "")
                 }
@@ -67,7 +78,47 @@ struct MessageRow: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(m.accessibilitySummary)
         .task(id: m.id) { snippet = await snippets.load(m) }
+    }
+}
+
+/// Blue dot before an unread message (its text is also bold, so color is not the only cue).
+struct UnreadDot: View {
+    let on: Bool
+    var body: some View {
+        Circle().fill(Color.accentColor).frame(width: 7, height: 7)
+            .opacity(on ? 1 : 0)   // keeps names aligned whether or not the dot shows
+            .help(on ? "Unread" : "")
+    }
+}
+
+/// Star and paperclip at the end of a row.
+struct RowMarks: View {
+    let m: MessageMeta
+    var body: some View {
+        HStack(spacing: 4) {
+            if m.isStarred { Image(systemName: "star.fill").foregroundStyle(.yellow).help("Starred") }
+            if !m.attachments.isEmpty {
+                Image(systemName: "paperclip").foregroundStyle(.secondary).help(m.attachments.joined(separator: ", "))
+            }
+        }
+        .imageScale(.small)
+    }
+}
+
+extension MessageMeta {
+    var isUnread: Bool { labels.contains { $0 == "Unread" || $0 == "Non letti" } }
+    var isStarred: Bool { labels.contains { $0 == "Starred" || $0 == "Speciali" } }
+    /// What VoiceOver reads for a row: "Unread, starred, has attachment, from …, subject".
+    var accessibilitySummary: String {
+        var parts: [String] = []
+        if isUnread { parts.append("Unread") }
+        if isStarred { parts.append("starred") }
+        if !attachments.isEmpty { parts.append("has attachment") }
+        parts.append("from \(sender)")
+        parts.append(subject.isEmpty ? "no subject" : subject)
+        return parts.joined(separator: ", ")
     }
 }
 

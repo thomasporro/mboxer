@@ -160,7 +160,12 @@ Screens: list
 Acceptance:
 - [snap] Fixture has one unread, one starred, one with attachment; each shows.
 - [self] VoiceOver label reads "Unread, starred, has attachment, from …".
-Status: todo
+UX:
+- Surface: inline in each row (table and two-line list)
+- States: unread = accent dot + semibold sender and subject; starred = yellow star; attachment = paperclip with file names as help
+- Words: help "Unread", "Starred"; VoiceOver "Unread, starred, has attachment, from <sender>, <subject>"
+- Access: unread is shown by weight and a dot, not color alone; the dot keeps its space so names stay aligned
+Status: done
 
 ### S-022 Message menu with keyboard commands
 As the user, I use Message › Next/Previous, Quick Look (Space), Save Attachments, Load Remote Images, and View › Conversations / Two-line rows / Reader position from the menu bar.
