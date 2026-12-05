@@ -127,7 +127,7 @@ struct FilterChips: View {
                 Divider()
             }
             Section("Frequent in This List") {
-                ForEach(topSenders, id: \.addr) { s in
+                ForEach(model.topSenders, id: \.addr) { s in
                     Button("\(s.name) (\(s.count))") { set(["from"], "from:" + s.addr) }
                 }
             }
@@ -166,16 +166,6 @@ struct FilterChips: View {
 
     func set(_ ops: Set<String>, _ token: String?) {
         model.searchText = SearchQuery.replacing(ops, in: model.searchText, with: token)
-    }
-
-    /// Most frequent senders among the rows shown now.
-    var topSenders: [(name: String, addr: String, count: Int)] {
-        var counts: [String: (String, Int)] = [:]
-        for m in model.filtered.prefix(5000) {
-            let a = emailAddress(m.from).lowercased()
-            counts[a] = (m.sender, (counts[a]?.1 ?? 0) + 1)
-        }
-        return counts.sorted { $0.value.1 > $1.value.1 }.prefix(10).map { ($0.value.0, $0.key, $0.value.1) }
     }
 }
 
