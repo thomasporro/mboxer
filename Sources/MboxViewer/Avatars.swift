@@ -12,6 +12,8 @@ import SwiftUI
     private var images: [String: NSImage] = [:]
     private var requested = Set<String>()
     private var logos: [String: Task<URL?, Never>] = [:]   // per domain, so a company is looked up once
+    private var loads: [String: Task<Void, Never>] = [:]
+    private let gate = Gate(6)
     let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("MboxViewer/Avatars", isDirectory: true)
     private let session = URLSession(configuration: .ephemeral)
@@ -21,12 +23,13 @@ import SwiftUI
         "live.it", "msn.com", "yahoo.com", "yahoo.it", "icloud.com", "me.com", "mac.com", "aol.com", "libero.it",
         "virgilio.it", "tiscali.it", "alice.it", "tim.it", "fastwebnet.it", "proton.me", "protonmail.com", "gmx.com", "gmx.de"]
 
-    /// The picture if it is known; otherwise starts looking it up (views observing the store update when it arrives).
-    func image(_ address: String) -> NSImage? {
+    /// For one row: waits for the picture (looked up once per address, 6 at a time). Nil if there is none.
+    func picture(_ address: String) async -> NSImage? {
         let a = address.lowercased()
         if let i = images[a] { return i }
         request(a)
-        return nil
+        await loads[a]?.value
+        return images[a]
     }
 
     func dataURI(_ address: String) -> String? {
@@ -39,18 +42,22 @@ import SwiftUI
     /// Forgets every picture (and "none found"), on disk and in memory.
     func clearCache() {
         try? FileManager.default.removeItem(at: dir)
-        images = [:]; png = [:]; requested = []; logos = [:]
+        images = [:]; png = [:]; requested = []; logos = [:]; loads = [:]
     }
 
     private func request(_ a: String) {
         guard a.contains("@"), requested.insert(a).inserted else { return }
-        Task { await load(a) }
+        loads[a] = Task {
+            await gate.enter()
+            await load(a)
+            gate.leave()
+        }
     }
 
     private func load(_ a: String) async {
         let key = SHA256.hash(data: Data(a.utf8)).map { String(format: "%02x", $0) }.joined()
         let file = dir.appendingPathComponent(key + ".png"), miss = dir.appendingPathComponent(key + ".none")
-        if let d = try? Data(contentsOf: file) { return set(a, d) }
+        if let d = await Task.detached(operation: { try? Data(contentsOf: file) }).value { return set(a, d) }
         if let t = (try? FileManager.default.attributesOfItem(atPath: miss.path))?[.modificationDate] as? Date,
            t.timeIntervalSinceNow > -30 * 86400 { return }   // looked up in the last 30 days, nothing found
         var (data, definitive) = await fetch(URL(string: "https://gravatar.com/avatar/\(key)?d=404&s=128")!)
@@ -61,7 +68,8 @@ import SwiftUI
             }
         }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        guard let data, let img = NSImage(data: data), let out = img.squarePNG(side: 128) else {
+        let out = await Task.detached { data.flatMap(NSImage.init(data:))?.squarePNG(side: 128) }.value   // decode and draw off the main thread
+        guard let out else {
             if definitive { try? Data().write(to: miss) }   // offline: try again next time
             return
         }

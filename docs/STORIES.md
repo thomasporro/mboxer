@@ -68,7 +68,7 @@ Depends: S-004
 Acceptance:
 - [unit] Snippet/avatar loads start from row `.task(id:)`, cancel when off screen, max 6 at once, decoding off main thread.
 - [unit] Store publishes per key (or batched ≤ every 100 ms).
-Status: todo
+Status: done
 
 ## M2 Clear states
 

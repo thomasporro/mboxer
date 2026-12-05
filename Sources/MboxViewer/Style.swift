@@ -114,7 +114,7 @@ struct Avatar: View {
     let key: String
     var size: CGFloat = 30
     @AppStorage("loadAvatars") private var loadAvatars = false
-    @ObservedObject private var store = AvatarStore.shared
+    @State private var picture: NSImage?
 
     init(name: String, key: String, size: CGFloat = 30) {
         self.name = name
@@ -125,13 +125,22 @@ struct Avatar: View {
     var initials: String { initialsOf(name) }
 
     var body: some View {
-        if loadAvatars, let img = store.image(emailAddress(key)) {
-            Image(nsImage: img).resizable().scaledToFill()
-                .frame(width: size, height: size)
-                .clipShape(Circle())
-                .accessibilityHidden(true)
-        } else {
-            initialsCircle
+        Group {
+            if loadAvatars, let img = picture {
+                Image(nsImage: img).resizable().scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+                    .accessibilityHidden(true)
+            } else {
+                initialsCircle
+            }
+        }
+        .task(id: loadAvatars ? key : "") {
+            picture = nil
+            guard loadAvatars else { return }
+            try? await Task.sleep(for: .milliseconds(150))   // rows scrolled past quickly never ask
+            if Task.isCancelled { return }
+            picture = await AvatarStore.shared.picture(emailAddress(key))
         }
     }
 
