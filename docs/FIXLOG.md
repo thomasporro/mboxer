@@ -29,3 +29,10 @@ Symptom: the toolbar button and Message › Load Remote Images were enabled on e
 Cause: their disabled state checked only the selection and the setting; whether the email asks for remote pictures lived in ConversationView's private state.
 Fix: `ParsedMessage.hasRemoteImages` (computed when parsed, off the main thread); toolbar and menu use `AppModel.canLoadRemoteImages`, the reader banner reads the same flag.
 Rule: A command's enabled state comes from one model property shared by every place that shows it.
+
+## Snapshots showed filter chips without icons and with dimmed text
+Symptom: in snapshots, "Has attachment", "Starred" and "Important" chips had no icon (light) and all chip labels looked disabled (dark).
+Cause: without Screen Recording permission snapshot mode draws the view tree (`cacheDisplay`), which can't render content inside
+Liquid Glass. The same chips drawn without glass showed every icon and label, so the app itself was fine.
+Fix: `Snapshot.flatGlass`: when screen capture isn't allowed, glass helpers draw the pre-macOS 26 material look in snapshot mode.
+Rule: Before calling a snapshot defect real, check how the PNG was made; a fallback capture must not draw what it can't render.
