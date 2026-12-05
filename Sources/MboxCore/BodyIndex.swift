@@ -18,8 +18,8 @@ public final class BodyIndex: @unchecked Sendable {
         self.offsets = offsets
     }
 
-    static func url(for f: MboxFile) -> URL {
-        IndexStore.cacheURL(for: f.url.resolvingSymlinksInPath().path).deletingPathExtension().appendingPathExtension("body")
+    static func url(for f: MboxFile) throws -> URL {
+        try IndexStore.baseURL(IndexStore.stamp(f)).appendingPathExtension("body")
     }
 
     /// The saved index, if it matches this file's size, mtime and message count.
@@ -41,7 +41,7 @@ public final class BodyIndex: @unchecked Sendable {
     public static func build(_ f: MboxFile, _ metas: [MessageMeta], progress: ((Double) -> Void)? = nil,
                              isCancelled: @escaping @Sendable () -> Bool = { false }) throws -> BodyIndex? {
         let stamp = try IndexStore.fileStamp(f.url)
-        let final = url(for: f)
+        let final = try url(for: f)
         let tmp = final.appendingPathExtension("tmp")
         try FileManager.default.createDirectory(at: IndexStore.directory, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: tmp.path, contents: nil)
