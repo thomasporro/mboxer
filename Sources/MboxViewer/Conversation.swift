@@ -196,16 +196,19 @@ enum ConversationHTML {
         .mbv-name{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
         .mbv-size{color:var(--dim)!important}
         .mbv-dl{display:inline-flex!important;width:26px;height:26px;border-radius:50%;align-items:center;justify-content:center;font-size:14px!important}
-        .mbv-rcpts{padding:0 16px 8px 62px;font-size:12px;color:var(--dim)}
-        .mbv-rcpt{margin:1px 0}
-        .mbv-rcpt>summary{cursor:pointer;color:var(--dim)!important;border-radius:6px;padding:1px 2px;list-style:none;
-        display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:6px}
+        .mbv-rcpts{margin-top:-8px;padding:0 16px 10px 56px;font-size:12px;line-height:18px;color:var(--dim)}
+        .mbv-rcpt>summary{cursor:pointer;color:var(--dim)!important;border-radius:6px;padding:1px 6px;list-style:none;
+        display:grid;grid-template-columns:28px minmax(0,1fr);width:fit-content;max-width:100%;box-sizing:border-box}
         .mbv-rcpt>summary::-webkit-details-marker{display:none}
-        .mbv-rcpt>summary .mbv-names::after{content:"  ▸";color:var(--dim)}
-        .mbv-rcpt[open]>summary .mbv-names::after{content:"  ▾"}
-        .mbv-rcpt>.mbv-full{margin-left:36px}
+        .mbv-rcpt>summary:hover{background:var(--chip)}
+        .mbv-rcpt>summary .mbv-names{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+        .mbv-rcpt>summary .mbv-names::after{content:"";display:inline-block;width:4px;height:4px;margin:0 2px 2px 7px;
+        border-right:1.5px solid var(--dim);border-bottom:1.5px solid var(--dim);transform:rotate(-45deg);transition:transform .15s}
+        .mbv-rcpt[open]>summary .mbv-names::after{transform:rotate(45deg)}
+        @media (prefers-reduced-motion:reduce){.mbv-rcpt>summary .mbv-names::after{transition:none}}
+        .mbv-rcpt>.mbv-full{margin-left:34px}
         .mbv-rcpt>summary:focus-visible{outline:3px solid var(--focus)!important}
-        .mbv-k{font-weight:600;text-align:right;color:var(--dim)!important}
+        .mbv-k{font-weight:500;color:var(--dim)!important}
         .mbv-names{color:var(--text)!important}
         .mbv-more{text-decoration:underline;text-underline-offset:2px}
         .mbv-full{margin:4px 0 6px 0;padding:8px 12px;list-style:none;border-radius:12px;background:var(--chip);border:1px solid var(--chip-edge);
