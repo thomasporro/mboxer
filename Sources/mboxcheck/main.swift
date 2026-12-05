@@ -110,4 +110,3 @@ if args.contains("--bench-parse") {
     time("decode attachments") { for a in atts { _ = a.decodedData() } }
     time("parsed for display") { for m in big { _ = ParsedMessage(data: f.rawMessage(m)) } }
 }
-if args.contains("--tmp") { tmpBench(idx.messages) }

@@ -345,7 +345,7 @@ UX:
 - States: nothing typed after the prefix → the 8 people with the most messages; no match → no list; picked → list closes
 - Words: row "Anna Rossi" over "anna@example.com · 42 messages"; a person without a name shows only the address
 - Access: arrows, Return, Escape from the system list; VoiceOver reads "Anna Rossi, anna@example.com, 42 messages"
-Status: in progress
+Status: done (manual checks pending)
 
 ## Later
 - (empty)
