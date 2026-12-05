@@ -59,19 +59,24 @@ struct SearchOptions: View {
                 Toggle("Has attachment", isOn: $form.attachment)
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)   // the popover's Liquid Glass shows through, not a grey slab
             HStack {
                 Button("Clear") { form = SearchForm(); label = "" }
+                    .glassButton()
                 Spacer()
                 Button("Cancel") { model.showSearchOptions = false }
                     .keyboardShortcut(.cancelAction)
+                    .glassButton()
                 Button("Search") {
                     model.selectedLabel = label
                     model.searchText = form.query()
                     model.showSearchOptions = false
                 }
                 .keyboardShortcut(.defaultAction)
+                .glassButton(prominent: true)
             }
-            .padding([.horizontal, .bottom], 16)
+            .controlSize(.large)
+            .padding([.horizontal, .bottom], Space.lg)
         }
         .frame(width: 460)
         .onAppear {

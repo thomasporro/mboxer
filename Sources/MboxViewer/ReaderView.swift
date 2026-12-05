@@ -21,6 +21,8 @@ struct HTMLView: NSViewRepresentable {
     var darkBodies = false
     /// The URL of the link under the pointer, nil when it leaves (shown so people see where a link really goes).
     var onHoverLink: ((String?) -> Void)? = nil
+    /// Called once WebKit has laid out a loaded page (the reader hides its loading skeleton).
+    var onLoaded: (() -> Void)? = nil
 
     /// Runs in WebKit's isolated client world, so it works while the page's own JavaScript stays disabled.
     private static let hoverScript = """
@@ -67,6 +69,7 @@ struct HTMLView: NSViewRepresentable {
     func updateNSView(_ view: WKWebView, context: Context) {
         context.coordinator.onLink = onLink
         context.coordinator.onHoverLink = onHoverLink
+        context.coordinator.onLoaded = onLoaded
         context.coordinator.scrollToOpenCard = scrollToOpenCard
         if let topInset, context.coordinator.topInset != topInset {
             context.coordinator.topInset = topInset
@@ -97,6 +100,7 @@ struct HTMLView: NSViewRepresentable {
         var loaded: String?
         var onLink: ((URL) -> Void)?
         var onHoverLink: ((String?) -> Void)?
+        var onLoaded: (() -> Void)?
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             let s = message.body as? String ?? ""
@@ -128,6 +132,7 @@ struct HTMLView: NSViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             applyExtras(webView)   // before the inset reveals the page, so Dark Mode never flashes white
             applyInset(webView)
+            onLoaded?()
             if scrollToOpenCard {
                 webView.evaluateJavaScript("document.querySelector('.mbv-card[open]')?.scrollIntoView()")
             }
