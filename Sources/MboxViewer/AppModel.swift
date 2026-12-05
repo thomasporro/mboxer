@@ -22,6 +22,8 @@ final class AppModel {
     private(set) var failedCount = 0
     private(set) var indexing = false
     private(set) var progress = 0.0
+    private(set) var indexingFound = 0      // messages found so far while indexing
+    private(set) var indexingName = ""      // mailbox being opened
     private(set) var info = ""
     private(set) var bodySearching = false
     private(set) var bodyIndexProgress: Double?      // non-nil while the body index builds
@@ -99,20 +101,27 @@ final class AppModel {
         bodySearchTask?.cancel()
         file = nil; messages = []; filtered = []; labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; bodySearching = false
-        indexing = false; progress = 0; info = ""; failedCount = 0
+        indexing = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
+    }
+
+    /// Snapshot mode only: the indexing screen part way through.
+    func previewIndexing() {
+        close()
+        indexing = true; indexingName = "All mail Including Spam and Trash"; progress = 0.42; indexingFound = 8_912
     }
 
     func open(_ url: URL) {
         close()
         indexing = true
+        indexingName = url.deletingPathExtension().lastPathComponent
         let flag = CancelFlag()
         openFlag = flag
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 let t0 = Date()
                 let f = try MboxFile(url: url)
-                let (idx, cached) = try IndexStore.loadOrBuild(f, progress: { p in
-                    Task { @MainActor in if self?.openFlag === flag { self?.progress = p } }
+                let (idx, cached) = try IndexStore.loadOrBuild(f, progress: { p, n in
+                    Task { @MainActor in if let self, self.openFlag === flag { self.progress = p; self.indexingFound = n } }
                 }, isCancelled: { flag.cancelled })
                 let fields = idx.messages.map(SearchFields.init)
                 let secs = Date().timeIntervalSince(t0)

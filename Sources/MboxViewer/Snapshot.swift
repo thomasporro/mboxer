@@ -6,7 +6,7 @@ import AppKit
 enum Snapshot {
     static let dir = ProcessInfo.processInfo.environment["MBOXVIEWER_SNAPSHOT"]
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
-    static let allPages = ["empty", "list", "reader", "conversation", "search-none", "multi", "settings"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search-none", "multi", "settings"]
 
     static func run(_ model: AppModel, dir: String, fixture: URL?) async {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -19,8 +19,9 @@ enum Snapshot {
         for (mode, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             NSApp.appearance = NSAppearance(named: look)
             for page in allPages where wanted.contains(page) {
-                if page == "empty" { model.close() } else if model.file == nil, let fixture { model.open(fixture) }
-                while model.indexing { try? await Task.sleep(for: .milliseconds(100)) }
+                if page == "empty" { model.close() } else if page == "indexing" { model.previewIndexing() }
+                else if model.file == nil, let fixture { model.open(fixture) }
+                while model.indexing && page != "indexing" { try? await Task.sleep(for: .milliseconds(100)) }
                 model.groupThreads = page == "conversation"
                 model.searchText = page == "search-none" ? "zzqx-no-match" : ""
                 await model.filtersSettled()
@@ -38,6 +39,7 @@ enum Snapshot {
                 let window = page == "settings" ? settings : main
                 if let window { capture(window, "\(dir)/\(page)-\(mode).png") } else { log("SNAPSHOT \(page)-\(mode): no window") }
                 settings?.close()
+                if page == "indexing" { model.close() }
             }
         }
         model.groupThreads = savedGroup
