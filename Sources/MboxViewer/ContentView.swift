@@ -75,6 +75,7 @@ struct ContentView: View {
             }
             .background(.background)
         }
+        .onKeyPress(.space) { model.quickLookSelected(); return .handled }   // Space previews, as in Finder and Mail
         .safeAreaInset(edge: .bottom) { StatusBar() }   // rows scroll under the floating glass bar
         .paneCard()
     }
@@ -118,14 +119,6 @@ struct ContentView: View {
 
 /// Window toolbar: actions for the mailbox and the selected message (S-020).
 extension ContentView {
-    /// What the reader shows: the whole conversation or the single email.
-    var shown: [ParsedMessage] {
-        guard model.selection.count == 1 else { return [] }
-        if !model.threadMessages.isEmpty { return model.conversation?.map(\.msg) ?? [] }
-        return model.reading.map { [$0] } ?? []
-    }
-    var newestID: Int? { model.threadMessages.isEmpty ? model.readingID : model.conversation?.last?.id }
-
     @ToolbarContentBuilder var toolbarItems: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
             Button { model.openPanel() } label: { Label("Open Mailbox…", systemImage: "tray.and.arrow.down") }
@@ -136,12 +129,12 @@ extension ContentView {
                 Button { model.exportSelected() } label: { Label("Export…", systemImage: "square.and.arrow.up") }
                     .disabled(model.selection.isEmpty || model.exportProgress != nil)
                     .help("Save the selected messages as .eml files")
-                let atts = shown.flatMap(\.attachments)
+                let atts = model.shownMessages.flatMap(\.attachments)
                 Button { model.saveAll(atts) } label: { Label("Save Attachments…", systemImage: "paperclip") }
                     .disabled(atts.isEmpty)
                     .help(atts.isEmpty ? "This message has no attachments" : "Save \(atts.count) attachment\(atts.count == 1 ? "" : "s") to a folder")
-                Button { model.remoteImagesID = newestID } label: { Label("Load Remote Images", systemImage: "photo") }
-                    .disabled(alwaysLoadRemoteImages || newestID == nil || model.remoteImagesID == newestID)
+                Button { model.remoteImagesID = model.newestShownID } label: { Label("Load Remote Images", systemImage: "photo") }
+                    .disabled(alwaysLoadRemoteImages || model.newestShownID == nil || model.remoteImagesID == model.newestShownID)
                     .help("Load this message's pictures from the internet; the sender can see that you opened it")
             }
         }

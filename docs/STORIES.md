@@ -171,7 +171,13 @@ Status: done
 As the user, I use Message › Next/Previous, Quick Look (Space), Save Attachments, Load Remote Images, and View › Conversations / Two-line rows / Reader position from the menu bar.
 Acceptance:
 - [manual] Each command works and shows its shortcut; File › Open Recent lists past mailboxes.
-Status: todo
+UX:
+- Flow: menu bar or shortcut -> acts on the selected message, same as the toolbar
+- Surface: menu bar (File, View, Message)
+- Words/shortcuts: File › "Open Mailbox…" ⌘O, "Open Recent" ›, "Export…" ⇧⌘E, "Save Attachments…" ⇧⌘A; View › "Show Conversations" ⌥⌘T, "Show Message Preview" ⌥⌘P, "Reader Below" / "Reader on Right"; Message › "Next Message" ⌥⌘↓, "Previous Message" ⌥⌘↑, "Quick Look" ⌘Y (Space in the list), "Load Remote Images" ⇧⌘I
+- States: items disabled when they have nothing to act on
+- Access: every command reachable from the keyboard; Space only acts when the list has focus, so it still types in the search field
+Status: done
 
 ### S-023 Find, zoom and print inside a message
 As the user, I press ⌥⌘F to find text in the open email, ⌘+/⌘− to zoom, ⌘P to print.
