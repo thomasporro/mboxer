@@ -347,7 +347,7 @@ UX:
 - Access: arrows, Return, Escape from the system list; VoiceOver reads "Anna Rossi, anna@example.com, 42 messages"
 Status: done (manual checks pending)
 
-### S-037 Export a message or a conversation, as PDF or email file
+### S-038 Export a message or a conversation, as PDF or email file
 As the user, I save what I'm reading as a PDF I can read or print anywhere, or as the original .eml for Mail,
 and with a conversation open I choose the newest message or the whole conversation.
 Screens: reader, toolbar
@@ -360,6 +360,41 @@ UX:
 - Surface: a menu, no sheet; File › Export as PDF… (⌥⌘E) and Export as Email Files (.eml)… (⇧⌘E)
 - Words: "Export"; help says what each format is for
 Status: done
+
+### S-039 The PDF reads like a printed email
+As the user, the exported PDF looks like a document I can file or hand to someone: a clear header, each email's
+From/To/Cc/Date, its attachments, the full text, and numbered pages.
+Screens: PDF export
+Acceptance:
+- [auto] `MBOXVIEWER_EXPORT_PDF` output has the document header, one labelled header block per email, and "Page 1 of N".
+- [manual] A long email spans pages without cutting a line or a header block in half.
+UX:
+- Layout: document header (subject; "Conversation · 3 messages" or "Message"; mailbox; "Exported 5 December 2026"),
+  hairline, then emails oldest first; per email labelled rows From, To, Cc, Bcc, Date (Subject only when it differs),
+  Attachments (name, size), hairline, body; quoted history kept; no toggles, chevrons, avatars or glass
+- Pages: A4, half-inch margins; footer "Subject — Page N of M"; a header block never splits and keeps its first lines
+- Words: labels "From", "To", "Cc", "Bcc", "Date", "Subject", "Attachments" (same as the reader)
+- Access: real text in the PDF (selectable, searchable), black on white, 10 pt minimum
+Status: todo
+
+### S-040 Export any one message of a conversation
+As the user, with a conversation open, I export just the message I want, not only the newest.
+Screens: reader, toolbar
+Acceptance:
+- [manual] Each email in the reader has an Export button by its date: Export as PDF…, Export as Email File (.eml)….
+- [manual] Toolbar Export, conversation open: "Whole Conversation (N Messages)" with PDF… and Email Files (.eml)…;
+  "One Message" with PDF and Email File (.eml) submenus listing every message, newest first.
+- [snap] `conversation` shows the Export button on every card.
+UX:
+- Flow: reader card Export button → menu at the button → PDF… opens the save panel / .eml… the folder panel → Finder
+  shows the file; or toolbar Export → One Message → PDF → "Anna Rossi · 1 Dec 2026, 08:05"
+- Surface: menu (a few choices tied to one control); no sheet, no new window
+- States: button disabled while an export runs; only one message → the menu has no One Message section
+- Words: "Export as PDF…", "Export as Email File (.eml)…"; menu rows "<Sender> · <date>", newest marked "(Newest)";
+  tooltip "Export this message as a PDF or email file"
+- Access: the card button is a link with aria-label "Export message from <Sender>"; the toolbar path works by
+  keyboard (menu navigation); no hover-only action
+Status: todo
 
 ## Later
 - (empty)
