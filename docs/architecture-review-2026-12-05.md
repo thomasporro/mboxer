@@ -44,3 +44,11 @@ Message filtering as a pure function in MboxCore.
 
 ContentView.swift grew to 684 lines (EmptyWindow, IndexingView, NoResults added). The "Split ContentView.swift by feature" card stays
 Worth exploring and is first in line when M3 reworks the toolbar and menus. No new Strong candidates.
+
+## Check-in at end of M3
+
+ContentView.swift split done (2071774): ContentView 270, SearchViews 200, ListViews ~190, StateViews 77 lines.
+AppModel.swift is now ~520 lines (message commands, Quick Look, attachment saving). Under the 600-line trigger; if M4 adds
+more commands, move "message commands" + "export" + "attachments" into an AppModel+Actions.swift extension (pure move).
+ReaderWeb is a static weak reference to the one reader web view: fine with one window; revisit if the app gets multiple windows.
+No Strong candidates.

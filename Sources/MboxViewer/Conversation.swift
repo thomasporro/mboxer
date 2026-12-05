@@ -235,6 +235,7 @@ struct ConversationView: View {
     @State private var headerHeight: CGFloat = 0
     @State private var page = ""            // built off the main thread once per PageKey
     @State private var hasRemoteImages = false
+    @State private var hoverLink: String?   // where the link under the pointer goes (S-027)
 
     struct PageKey: Hashable { let ids: [Int]; let preferPlain: Bool; let opaque: Bool }
 
@@ -258,7 +259,18 @@ struct ConversationView: View {
             HTMLView(html: page, remoteImages: remoteImages, onLink: { url in openLink(url) },
                      transparent: true,
                      topInset: headerHeight > 0 ? headerHeight + 12 : nil,
-                     avatars: avatarURIs, darkBodies: darkSimpleEmails && colorScheme == .dark)
+                     avatars: avatarURIs, darkBodies: darkSimpleEmails && colorScheme == .dark,
+                     onHoverLink: { hoverLink = $0 })
+                .overlay(alignment: .bottomLeading) {
+                    if let hoverLink {
+                        Text(hoverLink).font(.caption).lineLimit(1).truncationMode(.middle)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .glassCapsule()
+                            .padding(10)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)   // VoiceOver already reads the link
+                    }
+                }
                 .task(id: key) {
                     let items = items, options = ConversationHTML.Options(preferPlain: key.preferPlain, opaque: key.opaque)
                     let built = await Task.detached(priority: .userInitiated) {
@@ -272,7 +284,7 @@ struct ConversationView: View {
                     Text(items.last?.msg.header("Subject") ?? "(no subject)").font(.title3.bold())
                         .lineLimit(2).textSelection(.enabled)
                     Spacer()
-                    Button { model.exportSelected() } label: { Label("Export .eml", systemImage: "square.and.arrow.up") }
+                    Button { model.exportSelected() } label: { Label("Export…", systemImage: "square.and.arrow.up") }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
                         .help(single ? "Save this message as an .eml file" : "Save the conversation as .eml files")
