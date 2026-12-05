@@ -47,6 +47,8 @@ struct HTMLView: NSViewRepresentable {
         cfg.websiteDataStore = .nonPersistent()
         let view = WKWebView(frame: .zero, configuration: cfg)
         view.navigationDelegate = context.coordinator
+        view.pageZoom = ReaderWeb.zoom
+        ReaderWeb.view = view
         return view
     }
 
@@ -126,5 +128,68 @@ struct HTMLView: NSViewRepresentable {
             }
             decisionHandler(.allow)
         }
+    }
+}
+
+/// The reader's web view, for menu commands: Find, zoom and Print (S-023). There is one reader per window.
+@MainActor
+enum ReaderWeb {
+    static weak var view: WKWebView?
+    /// Page zoom; kept for the session, applied to every message.
+    static var zoom = 1.0 { didSet { view?.pageZoom = zoom } }
+
+    static func zoom(by step: Double) { zoom = step == 0 ? 1 : min(max(zoom + step, 0.5), 3) }
+
+    /// Selects and scrolls to the next match; calls back whether there was one.
+    static func find(_ text: String, backwards: Bool = false, found: ((Bool) -> Void)? = nil) {
+        guard let view, !text.isEmpty else { return }
+        let c = WKFindConfiguration()
+        c.backwards = backwards
+        c.wraps = true
+        view.find(text, configuration: c) { found?($0.matchFound) }
+    }
+
+    static func print() {
+        guard let view, let window = view.window else { return }
+        let op = view.printOperation(with: .shared)
+        op.view?.frame = view.bounds   // WKWebView prints a blank page without a frame
+        op.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+    }
+}
+
+/// Find in Message: a small bar over the reader (⌥⌘F); Return finds the next match, Escape closes it.
+struct FindBar: View {
+    @Environment(AppModel.self) var model
+    @FocusState private var focused: Bool
+    @State private var missing = false
+
+    var body: some View {
+        @Bindable var model = model
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField("Find in Message", text: $model.findText)
+                .textFieldStyle(.plain)
+                .frame(width: 200)
+                .focused($focused)
+                .onSubmit { go(false) }
+            if missing { Text("Not Found").font(.caption).foregroundStyle(.secondary) }
+            Button { go(true) } label: { Label("Previous Match", systemImage: "chevron.left") }
+                .help("Find the previous match (⇧⌘G)")
+            Button { go(false) } label: { Label("Next Match", systemImage: "chevron.right") }
+                .help("Find the next match (⌘G)")
+            Button("Done") { model.showFind = false }
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .glassCapsule()
+        .onAppear { focused = true }
+        .onExitCommand { model.showFind = false }
+        .onChange(of: model.findText) { go(false) }
+    }
+
+    func go(_ back: Bool) {
+        if model.findText.isEmpty { missing = false; return }
+        ReaderWeb.find(model.findText, backwards: back) { missing = !$0 }
     }
 }

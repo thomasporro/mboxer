@@ -37,6 +37,9 @@ final class AppModel {
     var selection = Set<Int>() { didSet { if selection != oldValue { loadReader() } } }
     var selectedLabel = "" { didSet { refilter() } }   // "" = all messages
     var searchText = "" { didSet { scheduleBodySearch(); refilter(debounce: true) } }
+    /// Find in Message bar over the reader, and its text (kept between messages).
+    var showFind = false
+    var findText = ""
     /// Gmail-style "search options" panel under the search field.
     var showSearchOptions = false
     /// Parsed message shown in the reader. Kept here, not in view state, because the split view

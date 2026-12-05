@@ -218,7 +218,23 @@ struct AppCommands: Commands {
                 .keyboardShortcut("a", modifiers: [.command, .shift])
                 .disabled(model.shownMessages.allSatisfy { $0.attachments.isEmpty })
         }
+        CommandGroup(replacing: .printItem) {
+            Button("Print…") { ReaderWeb.print() }.keyboardShortcut("p").disabled(model.selection.count != 1)
+        }
+        CommandGroup(after: .textEditing) {
+            Button("Find in Message…") { model.showFind = true }
+                .keyboardShortcut("f", modifiers: [.command, .option])
+                .disabled(model.selection.count != 1)
+            Button("Find Next") { ReaderWeb.find(model.findText) }.keyboardShortcut("g")
+                .disabled(model.findText.isEmpty || model.selection.count != 1)
+            Button("Find Previous") { ReaderWeb.find(model.findText, backwards: true) }.keyboardShortcut("g", modifiers: [.command, .shift])
+                .disabled(model.findText.isEmpty || model.selection.count != 1)
+        }
         CommandGroup(before: .sidebar) {
+            Button("Actual Size") { ReaderWeb.zoom(by: 0) }.keyboardShortcut("0")
+            Button("Zoom In") { ReaderWeb.zoom(by: 0.1) }.keyboardShortcut("+")
+            Button("Zoom Out") { ReaderWeb.zoom(by: -0.1) }.keyboardShortcut("-")
+            Divider()
             Toggle("Show Conversations", isOn: $groupThreads).keyboardShortcut("t", modifiers: [.command, .option])
             Toggle("Show Message Preview", isOn: $twoLineRows).keyboardShortcut("p", modifiers: [.command, .option])
             Picker("Reader", selection: $readerOnRight) {
