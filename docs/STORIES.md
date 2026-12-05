@@ -279,7 +279,7 @@ As the user, I open the From chip on a big mailbox and it appears at once.
 Screens: list
 Acceptance:
 - [unit] Top senders computed off the main thread when the filtered rows change, not on every redraw; pure function in MboxCore with a test.
-Status: todo
+Status: done
 
 ### S-032 See which messages are unreadable
 As the user, I click "N unreadable" in the status bar and the list shows those messages.

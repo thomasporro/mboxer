@@ -18,6 +18,8 @@ final class AppModel {
     private(set) var file: MboxFile?
     private(set) var messages: [MessageMeta] = []   // in sortOrder
     private(set) var filtered: [MessageMeta] = []
+    /// Most frequent senders in `filtered` (From chip), computed with it off the main thread.
+    private(set) var topSenders: [TopSender] = []
     private(set) var labelCounts: [LabelCount] = []
     private(set) var failedCount = 0
     private(set) var indexing = false
@@ -103,7 +105,7 @@ final class AppModel {
         filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
-        file = nil; messages = []; filtered = []; labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
+        file = nil; messages = []; filtered = []; topSenders = []; labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; bodySearching = false
         indexing = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
@@ -190,11 +192,13 @@ final class AppModel {
                 try? await Task.sleep(for: .milliseconds(100))
                 if Task.isCancelled { return }
             }
-            let rows = await Task.detached(priority: .userInitiated) {
-                MessageFilter.rows(messages, query: query, label: label, hits: hits, fields: fields, oneRowPerThread: group)
+            let (rows, top) = await Task.detached(priority: .userInitiated) {
+                let rows = MessageFilter.rows(messages, query: query, label: label, hits: hits, fields: fields, oneRowPerThread: group)
+                return (rows, MessageFilter.topSenders(rows))
             }.value
             guard let self, !Task.isCancelled else { return }
             self.filtered = rows
+            if top != self.topSenders { self.topSenders = top }
             let shown = Set(rows.map(\.id))
             if !self.selection.isSubset(of: shown) { self.selection = self.selection.intersection(shown) }   // reader never shows a hidden row
         }

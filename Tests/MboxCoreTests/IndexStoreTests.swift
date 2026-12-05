@@ -28,3 +28,13 @@ import Testing
     #expect(moved.index.messages == first.index.messages)
     #expect(moved.index.path.hasSuffix("renamed.mbox"))
 }
+
+@Test func topSendersByAddress() {
+    func m(_ id: Int, _ from: String, _ sender: String) -> MessageMeta {
+        MessageMeta(id: id, offset: 0, length: 0, date: nil, from: from, subject: "", labels: [], failed: false, sender: sender)
+    }
+    let rows = [m(0, "Anna <A@x.it>", "Anna"), m(1, "a@x.it", "a@x.it"), m(2, "Bruno <b@x.it>", "Bruno"), m(3, "c@x.it", "c@x.it")]
+    let top = MessageFilter.topSenders(rows, limit: 2)
+    #expect(top.map(\.addr) == ["a@x.it", "b@x.it"])
+    #expect(top[0].count == 2)
+}
