@@ -125,9 +125,8 @@ public enum MboxScanner {
                     progress?(Double(pos) / Double(n) * 0.7, starts.count)
                 }
             }
-            var out: [MessageMeta] = []
-            out.reserveCapacity(starts.count)
-            for (k, s) in starts.enumerated() {
+            func metaAt(_ k: Int) -> MessageMeta {
+                let s = starts[k]
                 let lineEnd = memchr(p + s, 10, n - s).map { offset(p, $0) } ?? n
                 var fromLineEnd = lineEnd
                 if fromLineEnd > s, p[fromLineEnd - 1] == 13 { fromLineEnd -= 1 }
@@ -136,14 +135,22 @@ public enum MboxScanner {
                 var msgEnd = k + 1 < starts.count ? starts[k + 1] - 1 : n   // drop the separator's newline
                 if k + 1 < starts.count, msgEnd > msgStart, p[msgEnd - 1] == 13 { msgEnd -= 1 }
                 msgEnd = max(msgEnd, msgStart)
-                out.append(meta(id: k, p, msgStart, msgEnd, fromLine: fromLine))
-                if k % 500 == 0 {
-                    if isCancelled() { return [] }
-                    progress?(0.7 + 0.3 * Double(k) / Double(starts.count), starts.count)
-                }
+                return meta(id: k, p, msgStart, msgEnd, fromLine: fromLine)
             }
-            progress?(1, starts.count)
-            return out
+            // Headers and attachment names per message, on all cores, in chunks so cancel and progress stay responsive.
+            var out = [MessageMeta?](repeating: nil, count: starts.count)
+            var done = 0
+            while done < starts.count {
+                if isCancelled() { return [] }
+                let chunk = min(1024, starts.count - done), base = done
+                out.withUnsafeMutableBufferPointer { buf in
+                    let b = buf
+                    DispatchQueue.concurrentPerform(iterations: chunk) { b[base + $0] = metaAt(base + $0) }
+                }
+                done += chunk
+                progress?(0.7 + 0.3 * Double(done) / Double(starts.count), starts.count)
+            }
+            return out.map { $0! }
         }
     }
 
