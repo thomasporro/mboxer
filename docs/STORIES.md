@@ -44,7 +44,7 @@ Acceptance:
 - [unit] Header filtering runs off the main thread, debounced ~100 ms, newest query wins (generation token).
 - [manual] Type "fattura" on 21k messages: no dropped keystrokes; results within 300 ms.
 - [self] Selection drops ids no longer in the filtered list (reader clears).
-Status: todo
+Status: done
 
 ### S-006 Sorting does not freeze the window
 As the user, I change sort to Sender and the window keeps responding.
