@@ -1,0 +1,77 @@
+import MboxCore
+import QuickLook
+import SwiftUI
+
+/// A search with no rows; says when message text isn't searchable yet.
+struct NoResults: View {
+    @Environment(AppModel.self) var model
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("No Results", systemImage: "magnifyingglass")
+        } description: {
+            Text("No messages match “\(model.searchText)”.")
+            if let p = model.bodyIndexProgress {
+                Text("Message text is still being indexed (\(Int(p * 100))%). Matches in message text will appear when it finishes.")
+            }
+        } actions: {
+            Button("Clear Search") { model.searchText = "" }
+            Button("Search Options…") { model.showSearchOptions = true }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// First open of a mailbox: which one, how far, how many found, and a way out.
+struct IndexingView: View {
+    @Environment(AppModel.self) var model
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Indexing “\(model.indexingName)”").font(.title3.weight(.semibold))
+                .lineLimit(1).truncationMode(.middle)
+            ProgressView(value: model.progress)
+                .accessibilityValue("\(Int(model.progress * 100)) percent")
+            Text("\(model.indexingFound.formatted()) messages found").monospacedDigit().foregroundStyle(.secondary)
+            Text("Only needed the first time. Next time this mailbox opens instantly.")
+                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Button("Cancel") { model.close() }.keyboardShortcut(.cancelAction)
+        }
+        .frame(width: 380)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// No mailbox open: what the app is for, and the ways to open one.
+struct EmptyWindow: View {
+    @Environment(AppModel.self) var model
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("No Mailbox Open", systemImage: "tray")
+        } description: {
+            Text("Open a Gmail Takeout .mbox file, or drop one here. MboxViewer only reads it and never changes it.")
+        } actions: {
+            VStack(spacing: 16) {
+                Button("Open Mailbox…") { model.openPanel() }
+                    .keyboardShortcut(.defaultAction)
+                    .controlSize(.large)
+                let recents = model.recentMailboxes
+                if !recents.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Recent Mailboxes").font(.headline).foregroundStyle(.secondary)
+                        ForEach(recents, id: \.self) { url in
+                            Button { model.open(url) } label: {
+                                Label(url.deletingPathExtension().lastPathComponent, systemImage: "tray.full")
+                                    .lineLimit(1).truncationMode(.middle)
+                            }
+                            .buttonStyle(.link)
+                            .help(url.deletingLastPathComponent().path)
+                        }
+                    }
+                    .frame(maxWidth: 360, alignment: .leading)
+                }
+            }
+        }
+    }
+}

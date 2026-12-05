@@ -25,7 +25,7 @@ Plan: 1 commit (move + tests).
 
 Files: Sources/MboxViewer/ContentView.swift (601 lines: window, search options, filter chips, command bar, split handle, sidebar, table, rows, sort menu, status bar, reader).
 Signal: file over 600 lines.
-Proposal: SearchViews.swift (SearchOptions, FilterChips, Chip), ListViews.swift (MessageTable, MessageList, MessageRow, SortMenu, StatusBar), keep ContentView/Sidebar/Reader.
+Done 2026-12-05 (start of M3). Proposal: SearchViews.swift (SearchOptions, FilterChips, Chip), ListViews.swift (MessageTable, MessageList, MessageRow, SortMenu, StatusBar), keep ContentView/Sidebar/Reader.
 Do it when M3 (toolbar, menus) next touches these views, so the move and the change don't fight.
 
 ## Test hooks in the app target  [Speculative]
