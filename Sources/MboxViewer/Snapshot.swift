@@ -5,6 +5,9 @@ import AppKit
 @MainActor
 enum Snapshot {
     static let dir = ProcessInfo.processInfo.environment["MBOXVIEWER_SNAPSHOT"]
+    /// Without Screen Recording, snapshots fall back to drawing the view tree, which loses content inside Liquid Glass
+    /// (icons vanish, text dims). Draw the pre-macOS 26 material look instead, so the PNGs show what is really there.
+    static let flatGlass = dir != nil && !CGPreflightScreenCaptureAccess()
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
     static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search-none", "multi", "settings", "find"]
 

@@ -196,9 +196,9 @@ func fileIcon(_ name: String) -> NSImage {
 }
 
 extension View {
-    /// Liquid Glass on macOS 26 and later; a material bar on older systems.
+    /// Liquid Glass on macOS 26 and later; a material bar on older systems (and in snapshots that can't draw glass).
     @ViewBuilder func glassCapsule() -> some View {
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), !Snapshot.flatGlass {
             glassEffect(.regular, in: Capsule())
         } else {
             background(.bar, in: Capsule())
@@ -207,7 +207,7 @@ extension View {
 
     /// Liquid Glass button (bordered before macOS 26); prominent = tinted with the accent colour.
     @ViewBuilder func glassButton(prominent: Bool = false) -> some View {
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), !Snapshot.flatGlass {
             if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
         } else {
             if prominent { buttonStyle(.borderedProminent).buttonBorderShape(.capsule) } else { buttonStyle(.bordered).buttonBorderShape(.capsule) }
@@ -216,12 +216,12 @@ extension View {
 
     /// Glass shapes close together blend and morph as a group (macOS 26).
     @ViewBuilder func glassGroup(spacing: CGFloat) -> some View {
-        if #available(macOS 26, *) { GlassEffectContainer(spacing: spacing) { self } } else { self }
+        if #available(macOS 26, *), !Snapshot.flatGlass { GlassEffectContainer(spacing: spacing) { self } } else { self }
     }
 
     /// Filter chip: interactive glass capsule, tinted when the filter is on.
     @ViewBuilder func glassChip(active: Bool) -> some View {
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), !Snapshot.flatGlass {
             glassEffect(active ? .regular.tint(.accentColor.opacity(0.35)).interactive() : .regular.interactive(), in: Capsule())
         } else {
             background(active ? Color.accentColor.opacity(0.15) : Color.clear, in: Capsule())
@@ -239,7 +239,7 @@ extension View {
 
     /// A Liquid Glass rounded panel (material fallback before macOS 26).
     @ViewBuilder func glassPanel() -> some View {
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), !Snapshot.flatGlass {
             glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20))
         } else {
             background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
