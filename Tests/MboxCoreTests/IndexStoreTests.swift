@@ -74,3 +74,35 @@ import Testing
     }
     #expect(MboxSearch.contains(MboxSearch.normalize("Ciao 👍🏽"), "👍"))   // finds skin-tone variants too
 }
+
+@Test func peopleSuggestionsAndNameSearch() throws {
+    let f = try MboxFile(url: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../Fixtures/sample.mbox"))
+    let ms = MboxScanner.scan(f.data)
+    let people = People(ms)
+    // from: matches name or address, senders only, most messages first.
+    #expect(Set(people.suggest("", role: .sender).prefix(2).map { $0.address }) == ["anna@example.com", "me@example.com"])
+    #expect(people.suggest("ross", role: .sender).map { $0.address } == ["anna@example.com"])
+    #expect(people.suggest("example.net", role: .sender).map { $0.address } == ["luca@example.net"])
+    #expect(people.suggest("sara", role: .sender).isEmpty)                      // Sara only received
+    #expect(people.suggest("sara", role: .recipient).map { $0.name } == ["Sara Verdi"])  // Cc counts as recipient
+    // @ matches names only.
+    #expect(people.suggest("example.net", role: .anyone, byName: true).isEmpty)
+    #expect(people.suggest("ross", role: .anyone, byName: true).map { $0.name } == ["Anna Rossi"])
+
+    // Completing the word being typed keeps the rest of the query.
+    let anna = try #require(people.all.first { $0.address == "anna@example.com" })
+    #expect(PeopleCompletion("fattura -from:an")?.completed(with: anna) == "fattura -from:anna@example.com ")
+    #expect(PeopleCompletion("@ros")?.completed(with: anna) == "@\"Anna Rossi\" ")
+    #expect(PeopleCompletion("CC:a")?.role == .recipient)
+    #expect(PeopleCompletion("from:anna ") == nil)   // after a space: no suggestions
+    #expect(PeopleCompletion("fattura") == nil)
+
+    // @name searches names, not addresses.
+    let fields = SearchFields.all(ms)
+    func count(_ q: String) -> Int { MessageFilter.rows(ms, query: SearchQuery(q), label: "", hits: [:], fields: fields, oneRowPerThread: false).count }
+    #expect(count("@\"Anna Rossi\"") == count("@rossi"))
+    #expect(count("@rossi") == 3)                     // 2 from Anna, 1 to Anna
+    #expect(count("@example") == 0)                   // only in addresses
+    #expect(count("@verdi") == 1)
+    #expect(count("-@rossi") == ms.count - 3)
+}

@@ -47,3 +47,10 @@ Fix: `AppModel.rowsVersion` changes with each new result set and the list is reb
 the header-only refilter is skipped while a text search is pending; text-search debounce 200 → 100 ms. Measured with
 `MBOXVIEWER_TYPE_TEST` (PerfProbe): typing stalls ~10–30 ms, results settle ~230 ms after the last key.
 Rule: Measure typing with the probe before and after any change to filtering or the message list; big lists are replaced, not diffed.
+
+## An empty strip ran down the right edge of the reader
+Symptom: a darker band, about 10 pt wide, along the reader's right edge beside the cards.
+Cause: the page forced a classic scrollbar (`html{overflow-y:scroll}` plus `::-webkit-scrollbar` styles). Its gutter always took
+10 px, and the page's gradient background didn't paint under it.
+Fix: dropped the scrollbar styles, so WebKit uses macOS overlay scrollers; the page padding is 12 px on both sides.
+Rule: Never style `::-webkit-scrollbar` in the reader page; overlay scrollers take no width and follow the user's setting.

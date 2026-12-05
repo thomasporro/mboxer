@@ -23,6 +23,8 @@ final class AppModel {
     private(set) var rowsVersion = 0
     /// Most frequent senders in `filtered` (From chip), computed with it off the main thread.
     private(set) var topSenders: [TopSender] = []
+    /// Everyone in the mailbox, for the suggestions under Search.
+    private(set) var people = People()
     private(set) var labelCounts: [LabelCount] = []
     private(set) var failedCount = 0
     private(set) var indexing = false
@@ -108,7 +110,7 @@ final class AppModel {
         filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
-        file = nil; messages = []; filtered = []; topSenders = []; labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
+        file = nil; messages = []; filtered = []; topSenders = []; people = People(); labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; bodySearching = false
         indexing = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
@@ -134,9 +136,10 @@ final class AppModel {
                     Task { @MainActor in if let self, self.openFlag === flag { self.progress = p; self.indexingFound = n } }
                 }, isCancelled: { flag.cancelled })
                 let fields = SearchFields.all(idx.messages)
+                let people = People(idx.messages)
                 let sorted = idx.messages.sorted(using: order)
                 let secs = Date().timeIntervalSince(t0)
-                await self?.finishOpen(f, idx, sorted: sorted, order: order, fields: fields, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs), flag)
+                await self?.finishOpen(f, idx, sorted: sorted, order: order, fields: fields, people: people, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs), flag)
             } catch {
                 await self?.fail(error.localizedDescription, flag)
             }
@@ -151,7 +154,7 @@ final class AppModel {
     }
 
     private func finishOpen(_ f: MboxFile, _ idx: MboxIndex, sorted: [MessageMeta], order: [KeyPathComparator<MessageMeta>],
-                            fields: [SearchFields], info: String, _ flag: CancelFlag) {
+                            fields: [SearchFields], people: People, info: String, _ flag: CancelFlag) {
         guard openFlag === flag, !flag.cancelled else { return }   // superseded by a newer open or close
         guard !idx.messages.isEmpty else {
             return fail("“\(f.url.lastPathComponent)” contains no messages. Choose an .mbox file, such as one from Google Takeout.", flag)
@@ -160,6 +163,7 @@ final class AppModel {
         byID = idx.messages
         threadIDs = Dictionary(grouping: idx.messages.map(\.id), by: { idx.messages[$0].thread })
         self.fields = fields
+        self.people = people
         messages = order == sortOrder ? sorted : idx.messages.sorted(using: sortOrder)   // re-sort only if changed meanwhile
         failedCount = idx.failedCount
         var counts: [String: Int] = [:]

@@ -331,6 +331,22 @@ UX:
 - Access: System Settings › Accessibility › Display › Reduce Motion → fades only, no number rolls or progress easing
 Status: done
 
+### S-037 Pick people while searching
+As the user, when I type `from:`, `to:` or `@` in Search, I pick the person from a list instead of remembering their address.
+Acceptance:
+- [unit] `from:an` suggests senders whose name or address contains "an", most messages first, at most 8; `to:` suggests recipients (To, Cc, Bcc).
+- [unit] `@ross` suggests people by name only (an address match alone doesn't count); picking gives `@"Anna Rossi"`.
+- [unit] Query `@rossi` keeps messages where a sender's or recipient's name contains "rossi"; their addresses are ignored.
+- [unit] Picking keeps the rest of the query and a leading `-`: `fattura -from:an` → `fattura -from:anna@example.com `.
+- [manual] ↓/↑ move through the list, Return or click picks, typing goes on; Escape closes the list.
+UX:
+- Flow: type `from:`, `to:`, `cc:`, `bcc:` or `@` in Search → people list under the field narrows as you type → ↓ and Return (or click) picks → the word becomes `from:anna@example.com ` and you keep typing; Escape closes the list
+- Surface: search suggestions under the Search field (inline: it changes the one value on screen, the query; a sheet would stop typing)
+- States: nothing typed after the prefix → the 8 people with the most messages; no match → no list; picked → list closes
+- Words: row "Anna Rossi" over "anna@example.com · 42 messages"; a person without a name shows only the address
+- Access: arrows, Return, Escape from the system list; VoiceOver reads "Anna Rossi, anna@example.com, 42 messages"
+Status: in progress
+
 ## Later
 - (empty)
 
