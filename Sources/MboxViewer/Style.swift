@@ -267,7 +267,7 @@ extension View {
                 Divider()
                 Button("Save Attachments…") { model.saveAttachments(of: ids) }
                     .disabled(metas.allSatisfy { $0.attachments.isEmpty } && !model.groupThreads)
-                Button(one ? "Export \(noun)…" : "Export \(metas.count) \(noun)s…") { model.exportSelected(ids) }
+                Button(one ? "Export \(noun) as Email File…" : "Export \(metas.count) \(noun)s as Email Files…") { model.exportSelected(ids) }
                     .disabled(model.exportProgress != nil)
             }
         }
