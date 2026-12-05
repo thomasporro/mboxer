@@ -1,0 +1,199 @@
+import MboxCore
+import QuickLook
+import SwiftUI
+
+/// Gmail's search options panel: fills the query from fields (and the fields from the current query).
+struct SearchOptions: View {
+    @Environment(AppModel.self) var model
+    @State private var form = SearchForm()
+    @State private var label = ""
+
+    static let within: [(String, Int)] = [("Any time", 0), ("1 day", 1), ("3 days", 3), ("1 week", 7), ("2 weeks", 14),
+                                          ("1 month", 30), ("2 months", 61), ("6 months", 183), ("1 year", 365)]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                TextField("From", text: $form.from, prompt: Text("Name or address"))
+                TextField("To", text: $form.to, prompt: Text("Name or address (also Cc, Bcc)"))
+                TextField("Subject", text: $form.subject)
+                TextField("Has the words", text: $form.words)
+                TextField("Doesn't have", text: $form.without)
+                LabeledContent("Size") {
+                    HStack(spacing: 6) {
+                        Picker("Size", selection: $form.sizeLarger) {
+                            Text("greater than").tag(true)
+                            Text("less than").tag(false)
+                        }
+                        .labelsHidden().fixedSize()
+                        TextField("Size", value: $form.size, format: .number, prompt: Text("any"))
+                            .labelsHidden().frame(width: 60).multilineTextAlignment(.trailing)
+                        Picker("Unit", selection: $form.sizeUnit) {
+                            Text("MB").tag("M")
+                            Text("KB").tag("K")
+                            Text("bytes").tag("")
+                        }
+                        .labelsHidden().fixedSize()
+                    }
+                }
+                LabeledContent("Date within") {
+                    HStack(spacing: 6) {
+                        Picker("Date within", selection: $form.withinDays) {
+                            ForEach(Self.within, id: \.1) { Text($0.0).tag($0.1) }
+                        }
+                        .labelsHidden().fixedSize()
+                        if form.withinDays > 0 {
+                            Text("of").foregroundStyle(.secondary)
+                            DatePicker("Date", selection: $form.date, displayedComponents: .date)
+                                .labelsHidden().datePickerStyle(.field)
+                        }
+                    }
+                }
+                Picker("Search in", selection: $label) {
+                    Text("All Mail").tag("")
+                    Divider()
+                    ForEach(model.labelCounts) { l in
+                        Text(GmailLabels.isCategory(l.name) ? GmailLabels.categoryName(l.name) : l.name).tag(l.name)
+                    }
+                }
+                Toggle("Has attachment", isOn: $form.attachment)
+            }
+            .formStyle(.grouped)
+            HStack {
+                Button("Clear") { form = SearchForm(); label = "" }
+                Spacer()
+                Button("Cancel") { model.showSearchOptions = false }
+                    .keyboardShortcut(.cancelAction)
+                Button("Search") {
+                    model.selectedLabel = label
+                    model.searchText = form.query()
+                    model.showSearchOptions = false
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+            .padding([.horizontal, .bottom], 16)
+        }
+        .frame(width: 460)
+        .onAppear {
+            form = SearchForm(model.searchText)
+            label = model.selectedLabel
+        }
+    }
+}
+
+/// Gmail-style quick filters under the list title; each edits the search query, so they combine with typed operators.
+struct FilterChips: View {
+    @Environment(AppModel.self) var model
+
+    static let timeOps: Set<String> = ["after", "before", "older", "newer", "older_than", "newer_than"]
+    static let times: [(String, String)] = [("Last 7 days", "newer_than:7d"), ("Last 30 days", "newer_than:30d"),
+                                            ("Last year", "newer_than:1y"), ("Older than a week", "older_than:7d"),
+                                            ("Older than a month", "older_than:1m"), ("Older than 6 months", "older_than:6m"),
+                                            ("Older than a year", "older_than:1y")]
+
+    var tokens: [String] { SearchQuery.tokens(model.searchText) }
+    func value(_ op: String) -> String? {
+        tokens.lazy.map(SearchQuery.split).first { !$0.negated && $0.op == op }?.value
+    }
+
+    var body: some View {
+        @Bindable var model = model
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                senderChip
+                timeChip
+                toggle("Has attachment", "paperclip", "has:attachment")
+                toggle("Unread", "envelope.badge", "is:unread")
+                toggle("Starred", "star", "is:starred")
+                toggle("Important", "flag", "is:important")
+                Button { model.showSearchOptions = true } label: { Label("Search Options", systemImage: "slider.horizontal.3") }
+                    .buttonStyle(.plain)
+                    .chip(active: false)
+                    .help("Gmail's search options: from, to, subject, words, size, dates, label")
+                    .popover(isPresented: $model.showSearchOptions, arrowEdge: .bottom) { SearchOptions() }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
+            .glassGroup(spacing: 6)
+        }
+        .padding(.bottom, 4)
+    }
+
+    var senderChip: some View {
+        let current = value("from")
+        return Menu {
+            if current != nil {
+                Button("Any Sender") { set(["from"], nil) }
+                Divider()
+            }
+            Section("Frequent in This List") {
+                ForEach(topSenders, id: \.addr) { s in
+                    Button("\(s.name) (\(s.count))") { set(["from"], "from:" + s.addr) }
+                }
+            }
+        } label: {
+            Text(current.map { "From: \($0)" } ?? "From")
+        }
+        .chip(active: current != nil)
+    }
+
+    var timeChip: some View {
+        let current = tokens.first { SearchQuery.split($0).op.map(Self.timeOps.contains) ?? false }
+        let name = current.map { c in Self.times.first { $0.1 == c }?.0 ?? "Custom dates" }
+        return Menu {
+            Button("Any Time") { set(Self.timeOps, nil) }
+            Divider()
+            ForEach(Self.times, id: \.1) { t in
+                Toggle(t.0, isOn: Binding(get: { current == t.1 }, set: { _ in set(Self.timeOps, t.1) }))
+            }
+            Divider()
+            Button("Custom Range…") { model.showSearchOptions = true }
+        } label: {
+            Text(name ?? "Any Time")
+        }
+        .chip(active: current != nil)
+    }
+
+    func toggle(_ title: String, _ icon: String, _ token: String) -> some View {
+        let on = SearchQuery.contains(token, in: model.searchText)
+        return Button { model.searchText = SearchQuery.toggling(token, in: model.searchText) } label: {
+            Label(title, systemImage: on ? "checkmark" : icon)
+        }
+        .buttonStyle(.plain)
+        .chip(active: on)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    func set(_ ops: Set<String>, _ token: String?) {
+        model.searchText = SearchQuery.replacing(ops, in: model.searchText, with: token)
+    }
+
+    /// Most frequent senders among the rows shown now.
+    var topSenders: [(name: String, addr: String, count: Int)] {
+        var counts: [String: (String, Int)] = [:]
+        for m in model.filtered.prefix(5000) {
+            let a = emailAddress(m.from).lowercased()
+            counts[a] = (m.sender, (counts[a]?.1 ?? 0) + 1)
+        }
+        return counts.sorted { $0.value.1 > $1.value.1 }.prefix(10).map { ($0.value.0, $0.key, $0.value.1) }
+    }
+}
+
+private struct Chip: ViewModifier {
+    let active: Bool
+    func body(content: Content) -> some View {
+        content
+            .font(.callout)
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .padding(.horizontal, 11)
+            .padding(.vertical, 5)
+            .foregroundStyle(active ? Color.accentColor : Color.primary)
+            .contentShape(Capsule())
+            .glassChip(active: active)
+    }
+}
+
+extension View {
+    func chip(active: Bool) -> some View { modifier(Chip(active: active)) }
+}
