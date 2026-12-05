@@ -169,9 +169,12 @@ struct StatusBar: View {
         HStack(spacing: 12) {
             Text(model.groupThreads ? "\(model.filtered.count) conversations" : "\(model.filtered.count) of \(model.messages.count) messages")
             if model.failedCount > 0 {
-                Label("\(model.failedCount) unreadable", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-                    .help("\(model.failedCount) messages couldn't be read; their headers are damaged.")
+                Button { model.selectedLabel = ""; model.searchText = "is:unreadable" } label: {
+                    Label("\(model.failedCount) unreadable", systemImage: "exclamationmark.triangle.fill")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.orange)
+                .help("Show the \(model.failedCount) messages whose headers couldn't be read")
             }
             if let p = model.bodyIndexProgress {
                 ProgressView(value: p).frame(width: 80)
