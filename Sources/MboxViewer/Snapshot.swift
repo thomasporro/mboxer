@@ -70,6 +70,12 @@ enum Snapshot {
         // No Screen Recording permission: draw the view hierarchy (no glass, no web content).
         guard let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return log("SNAPSHOT \(path): failed") }
         v.cacheDisplay(in: v.bounds, to: rep)
+        // The window's own background isn't part of the view tree: paint it behind, or dark pages come out transparent (white).
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        w.effectiveAppearance.performAsCurrentDrawingAppearance { NSColor.windowBackgroundColor.set() }
+        NSRect(origin: .zero, size: rep.size).fill(using: .destinationOver)
+        NSGraphicsContext.restoreGraphicsState()
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
         log("SNAPSHOT \(path) (fallback: no Screen Recording permission)")
     }
