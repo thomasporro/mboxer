@@ -38,3 +38,12 @@ Fix: `Snapshot.flatGlass`: when screen capture isn't allowed, glass helpers draw
 Also: the fallback left the window background transparent, so dark empty/indexing pages showed white text on white; it now paints
 the window background behind the capture.
 Rule: Before calling a snapshot defect real, check how the PNG was made; a fallback capture must not draw what it can't render.
+
+## Typing in Search froze the list for up to 0.3 s
+Symptom: on a 21k-message mailbox, each key in Search stalled the main thread up to 288 ms; results settled 681 ms after the last key.
+Cause: SwiftUI's `Table` diffed every new result set against the old one row by row on the main thread; each pause also refiltered
+twice (header hits, then again when message-text hits landed).
+Fix: `AppModel.rowsVersion` changes with each new result set and the list is rebuilt via `.id` (a fresh table only builds visible rows);
+the header-only refilter is skipped while a text search is pending; text-search debounce 200 → 100 ms. Measured with
+`MBOXVIEWER_TYPE_TEST` (PerfProbe): typing stalls ~10–30 ms, results settle ~230 ms after the last key.
+Rule: Measure typing with the probe before and after any change to filtering or the message list; big lists are replaced, not diffed.
