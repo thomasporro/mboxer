@@ -61,3 +61,21 @@ Cause: the fill was on `.mbv-head` (the `<summary>`), but the recipients live ou
 Fix: the header's hover fill shows only on collapsed cards, where the header is all there is; open cards keep the pointer cursor
 and the To/Cc rows keep their own hover.
 Rule: A hover fill must cover a whole visual group; if the group spans two elements, don't fill either.
+
+## Clicking All Messages in the sidebar did nothing
+Symptom: after picking a label, clicking All Messages kept the label's list; All Messages never showed as selected.
+Cause: the sidebar List selects rows by their `ForEach` id. All Messages was the only static row (`.tag("")`), so it could not
+be selected at all: a click was ignored, and setting the model to "" left nothing highlighted.
+Fix: All Messages is a `ForEach` row with a sentinel id (`Sidebar.all`), mapped to `selectedLabel == ""`.
+`MBOXVIEWER_LABEL=<label>` opens on a label for snapshots.
+Rule: Every selectable sidebar row comes from a `ForEach` whose id is the selection value; never rely on `.tag` on a static row.
+
+## Export looked like Share and seemed to save only the headers
+Symptom: the toolbar's export button read as Share; exported messages seemed to hold only the subject and To/Cc.
+Cause: the button used the Share glyph (`square.and.arrow.up`) but saved .eml files. The .eml files held the complete raw
+message; the system's preview of .eml files shows little beyond the headers, so the export looked empty.
+Fix: an Export menu with a document icon (`arrow.down.doc`), offering PDF (rendered like the reader, every email and quote
+open) and .eml; with a conversation open it offers the newest message or the whole conversation.
+Rule: `square.and.arrow.up` means Share; a button that saves files uses a document or download symbol.
+Rule: WKWebView never lays out or paints outside a window, and its print operation renders blank pages offscreen;
+make PDFs with `pdf(configuration:)` in an off-screen window, then paginate.

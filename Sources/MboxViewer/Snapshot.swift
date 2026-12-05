@@ -9,7 +9,9 @@ enum Snapshot {
     /// (icons vanish, text dims). Draw the pre-macOS 26 material look instead, so the PNGs show what is really there.
     static let flatGlass = dir != nil && !CGPreflightScreenCaptureAccess()
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search-none", "multi", "settings", "find"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search-none", "multi", "settings", "find", "search-options", "loading"]
+    /// The "loading" page shows the reader's skeleton instead of the email.
+    static var forceLoading = false
 
     static func run(_ model: AppModel, dir: String, fixture: URL?) async {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -28,23 +30,28 @@ enum Snapshot {
                 model.groupThreads = page == "conversation"
                 model.searchText = page == "search-none" ? "zzqx-no-match" : ""
                 model.showFind = page == "find"
+                forceLoading = page == "loading"
                 model.findText = page == "find" ? "sabato" : ""
                 await model.filtersSettled()
                 let ids = model.filtered.map(\.id)
                 switch page {
                 case "reader": model.selection = Set(model.filtered.first { !$0.attachments.isEmpty }.map { [$0.id] } ?? [])   // To, Cc and attachments
+                case "loading": model.selection = Set(ids.prefix(1))
                 case "find": model.selection = Set(ids.prefix(1))
                 case "conversation": model.selection = Set(model.filtered.first { model.threadCount($0) > 1 }.map { [$0.id] } ?? [])
                 case "multi": model.selection = Set(ids.prefix(3))
                 default: model.selection = []
                 }
                 if page == "settings" { NotificationCenter.default.post(name: openSettings, object: nil) }
+                model.showSearchOptions = page == "search-options"
                 try? await Task.sleep(for: .milliseconds(1500))   // let lists, web views and glass settle
                 let main = mainWindow
                 let settings = NSApp.windows.first { $0.isVisible && $0 !== main && $0.frame.width > 200 }
-                let window = page == "settings" ? settings : main
+                let popover = NSApp.windows.first { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }
+                let window = page == "settings" ? settings : page == "search-options" ? popover : main
                 if let window { capture(window, "\(dir)/\(page)-\(mode).png") } else { log("SNAPSHOT \(page)-\(mode): no window") }
                 settings?.close()
+                model.showSearchOptions = false
                 if page == "indexing" { model.close() }
             }
         }

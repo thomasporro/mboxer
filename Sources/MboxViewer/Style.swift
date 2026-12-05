@@ -288,7 +288,7 @@ enum MessageMenu {
         out.append(.button("Save Attachments…", enabled: !(metas.allSatisfy { $0.attachments.isEmpty } && !model.groupThreads)) {
             model.saveAttachments(of: ids)
         })
-        out.append(.button(one ? "Export \(noun)…" : "Export \(metas.count) \(noun)s…", enabled: model.exportProgress == nil) {
+        out.append(.button(one ? "Export \(noun) as Email File…" : "Export \(metas.count) \(noun)s as Email Files…", enabled: model.exportProgress == nil) {
             model.exportSelected(ids)
         })
         return out
