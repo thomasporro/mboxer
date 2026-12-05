@@ -189,3 +189,24 @@ private struct Chip: ViewModifier {
 extension View {
     func chip(active: Bool) -> some View { modifier(Chip(active: active)) }
 }
+
+/// People under the Search field while typing `from:`, `to:`, `cc:`, `bcc:` or `@`; picking one fills in the word.
+struct PeopleSuggestions: View {
+    @Environment(AppModel.self) var model
+
+    var body: some View {
+        if let c = PeopleCompletion(model.searchText) {
+            ForEach(model.people.suggest(c.typed, role: c.role, byName: c.byName)) { p in
+                let n = c.role == .sender ? p.sent : c.role == .recipient ? p.received : p.sent + p.received
+                let detail = "\(n) \(n == 1 ? "message" : "messages")"
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(p.name.isEmpty ? p.address : p.name).lineLimit(1)
+                    Text(p.name.isEmpty ? detail : "\(p.address) · \(detail)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .searchCompletion(c.completed(with: p))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(p.name.isEmpty ? "\(p.address), \(detail)" : "\(p.name), \(p.address), \(detail)")
+            }
+        }
+    }
+}

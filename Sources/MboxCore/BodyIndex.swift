@@ -124,6 +124,11 @@ extension Exporter {
 extension MIME {
     /// Display names from an address-list header ("A <a@x>, \"B, C\" <b@x>, d@x" -> ["A", "B, C", "d@x"]).
     public static func displayNames(_ list: String) -> [String] {
+        addresses(list).map { $0.name.isEmpty ? $0.address : $0.name }
+    }
+
+    /// Name and address of each entry ("A <a@x>, d@x" -> [("A", "a@x"), ("", "d@x")]).
+    public static func addresses(_ list: String) -> [(name: String, address: String)] {
         var items: [String] = [], cur = "", quoted = false, angle = false
         for ch in list {
             if ch == "\"" { quoted.toggle() }
@@ -137,9 +142,9 @@ extension MIME {
             if t.isEmpty { return nil }
             if let lt = t.firstIndex(of: "<") {
                 let name = decodeWords(String(t[..<lt])).trimmingCharacters(in: CharacterSet(charactersIn: "\"' \t"))
-                return name.isEmpty ? t[lt...].trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) : name
+                return (name, t[lt...].trimmingCharacters(in: CharacterSet(charactersIn: "<> ")))
             }
-            return decodeWords(t)
+            return ("", decodeWords(t))
         }
     }
 }

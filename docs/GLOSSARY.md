@@ -19,3 +19,6 @@
 | Starred | A message with Gmail's star (label Starred / Speciali) | flagged, favorite |
 | Unreadable message | A message whose headers could not be read | failed to parse, corrupt |
 | Recent Mailboxes | Mailboxes opened before, newest first | History |
+| Person | Someone who sent or received messages in the mailbox: a name and an address | contact, people, user |
+| Suggestion | A person offered under Search while you type `from:`, `to:` or `@` | autocomplete, completion, hint |
+| @name | Search by a person's name only, as sender or recipient; addresses are ignored | mention, handle |

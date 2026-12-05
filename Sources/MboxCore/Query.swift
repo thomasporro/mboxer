@@ -4,7 +4,7 @@ import Foundation
 /// "exact phrase", -exclude, OR, and the operators from: to: cc: bcc: subject: label: category: in: is:
 /// is:unreadable has:attachment filename: larger: smaller: size: after: before: older: newer: older_than: newer_than:.
 public struct SearchQuery: Sendable {
-    public enum Field: Sendable { case text, from, to, subject, label, category, filename, attachment, unreadable, larger, smaller, after, before }
+    public enum Field: Sendable { case text, from, to, subject, name, label, category, filename, attachment, unreadable, larger, smaller, after, before }
 
     public struct Term: Sendable {
         public var field: Field
@@ -75,6 +75,7 @@ public struct SearchQuery: Sendable {
     public static func split(_ token: String) -> (negated: Bool, op: String?, value: String) {
         var t = Substring(token), neg = false
         if t.hasPrefix("-"), t.count > 1 { neg = true; t = t.dropFirst() }
+        if t.hasPrefix("@") { return (neg, "@", t.dropFirst().replacingOccurrences(of: "\"", with: "")) }   // @name
         if let c = t.firstIndex(of: ":"), !t[..<c].contains("\""), operators.contains(t[..<c].lowercased()) {
             return (neg, t[..<c].lowercased(), t[t.index(after: c)...].replacingOccurrences(of: "\"", with: ""))
         }
@@ -110,6 +111,7 @@ public struct SearchQuery: Sendable {
         switch op {
         case nil: return Term(field: .text, value: v)
         case "from": return Term(field: .from, value: v)
+        case "@": return Term(field: .name, value: v)
         case "to", "cc", "bcc", "deliveredto": return Term(field: .to, value: v)
         case "subject": return Term(field: .subject, value: v)
         case "filename": return Term(field: .filename, value: v)
@@ -184,6 +186,7 @@ extension SearchQuery.Term {
         case .from: has(f.from)
         case .to: has(f.to)
         case .subject: has(f.subject)
+        case .name: has(f.names)
         case .filename: has(f.files)
         case .attachment: f.hasAttachment
         case .unreadable: f.failed
@@ -202,6 +205,8 @@ extension SearchQuery.Term {
 /// A message's searchable header data, folded once when the mailbox opens.
 public struct SearchFields: Sendable {
     public let from, to, subject, files: String
+    /// Sender and recipient names, never addresses, one per line, for @name.
+    public let names: String
     public let labels, categories: [String]
     public let size: Int
     public let date: Date?
@@ -223,6 +228,7 @@ public struct SearchFields: Sendable {
         to = MboxSearch.normalize(m.to)
         subject = MboxSearch.normalize(m.subject)
         files = MboxSearch.normalize(m.attachments.joined(separator: "\n"))
+        names = MIME.addresses(m.from + ", " + m.to).map { MboxSearch.normalize($0.name) }.joined(separator: "\n")
         labels = m.labels.map(SearchQuery.labelKey)
         categories = m.labels.compactMap(SearchQuery.categoryName).map(SearchQuery.labelKey)
         size = m.length
