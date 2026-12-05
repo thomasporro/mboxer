@@ -56,6 +56,7 @@ enum Snapshot {
 
     static func capture(_ w: NSWindow, _ path: String) {
         w.makeKeyAndOrderFront(nil)
+        GridProbes.shared.write(to: path.replacingOccurrences(of: ".png", with: "-layout.json"), window: w.contentView?.bounds.size ?? .zero)
         try? FileManager.default.removeItem(atPath: path)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")

@@ -28,17 +28,18 @@ struct ContentView: View {
             model.open(url)
             return true
         } isTargeted: { dropping = $0 }
+        .overlay { if GridOverlay.enabled { GridOverlay() } }   // MBOXVIEWER_GRID=1: grid, areas and probes
         .overlay {
             if dropping {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.accentColor, lineWidth: 3)
+                    .strokeBorder(Color.accentColor, lineWidth: 3)   // grid: ok stroke width
                     .overlay {
                         Label("Drop to Open", systemImage: "tray.and.arrow.down")
                             .font(.title3.weight(.semibold))
-                            .padding(.horizontal, 18).padding(.vertical, 10)
+                            .padding(.horizontal, Space.xl).padding(.vertical, Space.md)
                             .glassCapsule()
                     }
-                    .padding(6)
+                    .padding(Space.sm)
                     .allowsHitTesting(false)
             }
         }
@@ -63,20 +64,22 @@ struct ContentView: View {
             } else if twoLineRows { MessageList() } else { MessageTable() }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Space.sm) {
                 HStack {
                     Text(model.searchText.isEmpty ? mailboxName : "Search results in \(mailboxName)").font(.headline).lineLimit(1)
                     Spacer()
                     SortMenu().menuStyle(.borderlessButton).fixedSize()
                 }
-                .padding(.horizontal, 12)
-                .padding(.top, 8)
-                FilterChips()
+                .padding(.horizontal, Space.md)
+                .padding(.top, Space.sm)
+                .gridProbe("title", area: "list")
+                FilterChips().gridProbe("chips", area: "list")
             }
             .background(.background)
         }
         .onKeyPress(.space) { model.quickLook(); return .handled }   // Space previews, as in Finder and Mail
         .safeAreaInset(edge: .bottom) { StatusBar() }   // rows scroll under the floating glass bar
+        .gridArea("list", inset: 0)
         .paneCard()
     }
 
@@ -92,7 +95,7 @@ struct ContentView: View {
         } else if model.file == nil {
             EmptyWindow()
         } else {
-            VStack(spacing: 6) {
+            VStack(spacing: Space.sm) {
             // Own split instead of HSplitView/VSplitView: those resize the list to fit whatever email is opened.
             GeometryReader { geo in
                 if readerOnRight {
@@ -104,13 +107,16 @@ struct ContentView: View {
                 } else {
                     VStack(spacing: 0) {
                         messageList.frame(height: min(max(listHeight, 160), max(geo.size.height - 200, 160)))
+                            .gridProbe("list pane", area: "panes")
                         SplitHandle(size: $listHeight, vertical: true)
                         Reader().frame(maxWidth: .infinity, maxHeight: .infinity).paneCard()
+                            .gridProbe("reader pane", area: "panes")
                     }
                 }
             }
             }
-            .padding([.horizontal, .bottom], 8)
+            .padding([.horizontal, .bottom], Space.sm)
+            .gridArea("panes", inset: Space.sm)
             // System search field (⌘F, Esc) at the trailing end of the toolbar, as in Mail; the query syntax is Gmail's.
             .searchable(text: $model.searchText, prompt: "Search")
         }
@@ -237,7 +243,7 @@ struct Reader: View {
                 if current == nil && (slow || shown == nil) { ProgressView() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: .bottom) { if model.showFind { FindBar().padding(14) } }
+            .overlay(alignment: .bottom) { if model.showFind { FindBar().padding(Space.md) } }
             .onChange(of: current?.map(\.id)) { _, ids in if ids != nil { shown = current } }
             .onAppear { shown = current }
             .task(id: current == nil) {

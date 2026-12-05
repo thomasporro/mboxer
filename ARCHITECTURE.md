@@ -11,5 +11,8 @@ Two targets plus a CLI, dependencies point one way: MboxViewer → MboxCore, mbo
   (CancelFlag or the newest Task). Views: `ContentView` (window, list, sidebar, status), `Conversation` (reader page HTML),
   `ReaderView` (WKWebView wrapper; dark bodies and pictures applied by script), `Avatars` (sender pictures), `Style`.
 - **Snapshot mode** (`Snapshot.swift`, `scripts/snap.sh`): renders every page from `Tests/Fixtures/sample.mbox`.
+- **Grid** (`Grid.swift`, `tools/grid-lint.sh`, `tools/check-layout.swift`): spacing comes from `Space` (4 pt steps);
+  snapshots write `<page>-<mode>-layout.json` from `.gridProbe`s; `MBOXVIEWER_GRID=1` draws the grid. The reader page is HTML,
+  so its card CSS follows the same steps by hand (comment in `ConversationHTML.css`).
 
 Rules: table/list cells take plain values, never the environment model (docs/FIXLOG.md).
