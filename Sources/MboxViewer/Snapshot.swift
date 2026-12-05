@@ -6,7 +6,7 @@ import AppKit
 enum Snapshot {
     static let dir = ProcessInfo.processInfo.environment["MBOXVIEWER_SNAPSHOT"]
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search-none", "multi", "settings"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search-none", "multi", "settings", "find"]
 
     static func run(_ model: AppModel, dir: String, fixture: URL?) async {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -24,10 +24,12 @@ enum Snapshot {
                 while model.indexing && page != "indexing" { try? await Task.sleep(for: .milliseconds(100)) }
                 model.groupThreads = page == "conversation"
                 model.searchText = page == "search-none" ? "zzqx-no-match" : ""
+                model.showFind = page == "find"
+                model.findText = page == "find" ? "sabato" : ""
                 await model.filtersSettled()
                 let ids = model.filtered.map(\.id)
                 switch page {
-                case "reader": model.selection = Set(ids.prefix(1))
+                case "reader", "find": model.selection = Set(ids.prefix(1))
                 case "conversation": model.selection = Set(model.filtered.first { model.threadCount($0) > 1 }.map { [$0.id] } ?? [])
                 case "multi": model.selection = Set(ids.prefix(3))
                 default: model.selection = []
