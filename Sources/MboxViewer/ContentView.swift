@@ -247,8 +247,19 @@ struct Reader: View {
                 if !Task.isCancelled { slow = true }
             }
         } else {
-            ContentUnavailableView(model.selection.isEmpty ? "No Message Selected" : "\(model.selection.count) Messages Selected",
-                                   systemImage: "envelope")
+            let n = model.selection.count
+            ContentUnavailableView {
+                Label(n == 0 ? "No Message Selected" : "\(n) \(model.groupThreads ? "Conversations" : "Messages") Selected", systemImage: n == 0 ? "envelope" : "envelope.stack")
+            } actions: {
+                if n > 1 {
+                    HStack {
+                        Button("Export…") { model.exportSelected() }.disabled(model.exportProgress != nil)
+                        Button("Save Attachments…") { model.saveAttachments(of: model.selection) }
+                            .disabled(!model.groupThreads && model.selection.compactMap(model.meta).allSatisfy { $0.attachments.isEmpty })
+                    }
+                    .fixedSize()
+                }
+            }
         }
     }
 }

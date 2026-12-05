@@ -210,7 +210,11 @@ As the user, with several messages selected, the detail shows "N Messages Select
 Screens: multi
 Acceptance:
 - [snap] Two buttons under the count.
-Status: todo
+UX:
+- Surface: the reader's empty state (inline; no sheet)
+- Words: "<N> Messages Selected" ("Conversations" in conversation mode), buttons "Export…" and "Save Attachments…"
+- States: Save Attachments… disabled when no selected message has attachments
+Status: done
 
 ### S-026 Dark Mode reads comfortably
 As the user in Dark Mode, plain-text emails show on a dark background by default.
