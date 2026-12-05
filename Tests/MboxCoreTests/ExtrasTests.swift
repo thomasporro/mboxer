@@ -173,3 +173,20 @@ import Testing
     #expect(MboxScanner.scan(data).count == 2)
     #expect(MboxScanner.scan(data, isCancelled: { true }).isEmpty)
 }
+
+@Test func messageFilterRows() throws {
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Fixtures/sample.mbox")
+    let metas = MboxScanner.scan(try Data(contentsOf: url)).sorted { $0.sortDate > $1.sortDate }
+    let fields = metas.sorted { $0.id < $1.id }.map(SearchFields.init)
+    func rows(_ q: String, label: String = "", threads: Bool = false) -> [String] {
+        MessageFilter.rows(metas, query: SearchQuery(q), label: label, hits: [:], fields: fields, oneRowPerThread: threads).map(\.subject)
+    }
+    #expect(rows("").count == 10)
+    #expect(rows("", label: "Lavoro") == ["[mbox-viewer] Build passed", "Fattura novembre"])
+    #expect(rows("from:anna") == ["Re: Preventivo cucina", "Preventivo cucina"])
+    #expect(rows("zzqx-no-match").isEmpty)
+    // The three "Preventivo cucina" emails become one row: the newest.
+    #expect(rows("cucina", threads: true) == ["Re: Preventivo cucina"])
+    #expect(rows("", threads: true).count == 8)
+}

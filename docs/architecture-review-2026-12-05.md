@@ -1,0 +1,41 @@
+# Architecture review, 2026-12-05 (end of M1)
+
+Hot spots: AppModel.swift (440 lines, touched by every M1 story), ContentView.swift (601 lines).
+Fix log: 3 entries, all in AppModel/views (environment in table cells, context-menu ids, stale background results).
+
+## Message filtering as a pure function in MboxCore  [Strong]
+
+Files: Sources/MboxViewer/AppModel.swift (`AppModel.filter`, `MessageMeta.sortDate`)
+Signal: pure logic inside a @MainActor store; tests cannot reach it (the app target has no test target).
+Problem: label filter, query match and one-row-per-conversation grouping decide what the user sees, and none of it is tested.
+S-005 moved it into a nonisolated static func, so it already takes plain values.
+Proposal:
+```swift
+public enum MessageFilter {
+    public static func rows(_ messages: [MessageMeta], query: SearchQuery, label: String,
+                            hits: [String: Set<Int>], fields: [SearchFields], oneRowPerThread: Bool) -> [MessageMeta]
+}
+extension MessageMeta { public var sortDate: Date }
+```
+Benefits: locality (the list's content rule lives in one tested place); MboxCoreTests covers labels, queries and grouping.
+Proof of same behavior: same code moved verbatim; snapshots of list, conversation, search-none unchanged; new unit tests.
+Plan: 1 commit (move + tests).
+
+## Split ContentView.swift by feature  [Worth exploring]
+
+Files: Sources/MboxViewer/ContentView.swift (601 lines: window, search options, filter chips, command bar, split handle, sidebar, table, rows, sort menu, status bar, reader).
+Signal: file over 600 lines.
+Proposal: SearchViews.swift (SearchOptions, FilterChips, Chip), ListViews.swift (MessageTable, MessageList, MessageRow, SortMenu, StatusBar), keep ContentView/Sidebar/Reader.
+Do it when M3 (toolbar, menus) next touches these views, so the move and the change don't fight.
+
+## Test hooks in the app target  [Speculative]
+
+Files: AppModel.swift, ContentView.swift, MboxViewerApp.swift, Snapshot.swift (MBOXVIEWER_* env vars).
+They are small and read once; a debug bridge would cost more than they do today.
+
+## Top recommendation
+Message filtering as a pure function in MboxCore.
+
+## Considered, not recommended
+- Splitting AppModel into OpenModel/ReaderModel/ExportModel: the parts share selection and the open file; splitting now adds plumbing without locality gains.
+- A protocol over MboxFile for tests: the fixture mbox already makes real files cheap.
