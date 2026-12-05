@@ -68,6 +68,13 @@ enum GmailLabels {
     static func isUser(_ l: String) -> Bool { systemRank(l) == nil && !isCategory(l) }
 }
 
+/// Up to two initials of a name, "?" if it has no letters.
+func initialsOf(_ name: String) -> String {
+    let words = name.split { !$0.isLetter }.prefix(2)
+    let s = words.compactMap(\.first).map { String($0).uppercased() }.joined()
+    return s.isEmpty ? "?" : s
+}
+
 /// Stable colour per string (labels, senders); String.hashValue changes every launch.
 func stableHue(_ s: String) -> Double {
     var h: UInt64 = 0xcbf29ce484222325
@@ -115,11 +122,7 @@ struct Avatar: View {
         self.size = size
     }
 
-    var initials: String {
-        let words = name.split { !$0.isLetter }.prefix(2)
-        let s = words.compactMap(\.first).map { String($0).uppercased() }.joined()
-        return s.isEmpty ? "?" : s
-    }
+    var initials: String { initialsOf(name) }
 
     var body: some View {
         if loadAvatars, let img = store.image(emailAddress(key)) {
