@@ -85,7 +85,7 @@ enum PrintHTML {
     .p-doc p{margin:0;color:#5e5e63;font-size:11px}
     .p-msg{margin:0 0 28px}
     .p-msg+.p-msg{border-top:1px solid #c7c7cc;padding-top:20px}
-    .p-head{border-collapse:collapse;width:100%;margin:0 0 12px;font-size:11px;line-height:1.5}
+    .p-head{border-collapse:collapse;width:100%;margin:0 0 12px;font-size:11px;line-height:16px}
     .p-head th{text-align:right;vertical-align:top;color:#5e5e63;font-weight:500;width:72px;padding:0 12px 0 0;white-space:nowrap}
     .p-head td{color:#1d1d1f;overflow-wrap:anywhere}
     .p-head tr:first-child td{font-weight:600}
