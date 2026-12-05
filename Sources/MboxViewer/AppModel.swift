@@ -37,7 +37,7 @@ final class AppModel {
     }
     var selection = Set<Int>() { didSet { if selection != oldValue { loadReader() } } }
     var selectedLabel = "" { didSet { refilter() } }   // "" = all messages
-    var searchText = "" { didSet { scheduleBodySearch(); refilter() } }
+    var searchText = "" { didSet { scheduleBodySearch(); refilter(debounce: true) } }
     /// Gmail-style "search options" panel under the search field.
     var showSearchOptions = false
     /// Parsed message shown in the reader. Kept here, not in view state, because the split view
@@ -63,7 +63,8 @@ final class AppModel {
     @ObservationIgnored private var bodyIndexFlag: CancelFlag?
     @ObservationIgnored private var bodySearchTask: Task<Void, Never>?
     @ObservationIgnored private var exportFlag: CancelFlag?
-    @ObservationIgnored private var openFlag: CancelFlag?   // the open in progress; a newer open or close() cancels it
+    @ObservationIgnored private var openFlag: CancelFlag?
+    @ObservationIgnored private var filterTask: Task<Void, Never>?   // the open in progress; a newer open or close() cancels it
     private static let lastMailboxKey = "lastMailboxPath"
 
     func meta(_ id: Int) -> MessageMeta? { byID.indices.contains(id) ? byID[id] : nil }
@@ -142,8 +143,8 @@ final class AppModel {
         refilter()
         startBodyIndex(f, idx.messages)
         // Test hook: MBOXVIEWER_SELECT=<row> selects that row after opening.
-        if let s = ProcessInfo.processInfo.environment["MBOXVIEWER_SELECT"], let i = Int(s), filtered.indices.contains(i) {
-            selection = [filtered[i].id]
+        if let s = ProcessInfo.processInfo.environment["MBOXVIEWER_SELECT"], let i = Int(s) {
+            Task { await filtersSettled(); if filtered.indices.contains(i) { selection = [filtered[i].id] } }
         }
         // Test hook: MBOXVIEWER_SEARCH=<query> searches at launch.
         if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH"] { searchText = q }
@@ -152,18 +153,40 @@ final class AppModel {
         }
     }
 
-    private func refilter() {
+    /// Filters off the main thread; the newest call wins. `debounce` waits for a pause in typing.
+    private func refilter(debounce: Bool = false) {
+        filterTask?.cancel()
         let query = SearchQuery(searchText)
-        let label = selectedLabel, hits = textHits, fields = fields
+        let label = selectedLabel, hits = textHits, fields = fields, messages = messages, group = groupThreads
+        filterTask = Task { [weak self] in
+            if debounce {
+                try? await Task.sleep(for: .milliseconds(100))
+                if Task.isCancelled { return }
+            }
+            let rows = await Task.detached(priority: .userInitiated) {
+                Self.filter(messages, query: query, label: label, hits: hits, fields: fields, group: group)
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            self.filtered = rows
+            let shown = Set(rows.map(\.id))
+            if !self.selection.isSubset(of: shown) { self.selection = self.selection.intersection(shown) }   // reader never shows a hidden row
+        }
+    }
+
+    /// Waits for the latest refilter (tests and snapshots).
+    func filtersSettled() async { await filterTask?.value }
+
+    nonisolated static func filter(_ messages: [MessageMeta], query: SearchQuery, label: String, hits: [String: Set<Int>],
+                                   fields: [SearchFields], group: Bool) -> [MessageMeta] {
         let matches = messages.filter { m in
             (label.isEmpty || m.labels.contains(label))
                 && (query.isEmpty || query.matches(fields[m.id]) { hits[$0]?.contains(m.id) == true })
         }
-        guard groupThreads else { filtered = matches; return }
+        guard group else { return matches }
         // One row per conversation: its newest matching message, kept in the current sort order.
         var newest: [String: MessageMeta] = [:]
         for m in matches where (newest[m.thread]?.sortDate ?? .distantPast) <= m.sortDate { newest[m.thread] = m }
-        filtered = matches.filter { newest[$0.thread]?.id == $0.id }
+        return matches.filter { newest[$0.thread]?.id == $0.id }
     }
 
     // MARK: reader

@@ -23,6 +23,7 @@ enum Snapshot {
                 while model.indexing { try? await Task.sleep(for: .milliseconds(100)) }
                 model.groupThreads = page == "conversation"
                 model.searchText = page == "search-none" ? "zzqx-no-match" : ""
+                await model.filtersSettled()
                 let ids = model.filtered.map(\.id)
                 switch page {
                 case "reader": model.selection = Set(ids.prefix(1))
