@@ -90,13 +90,6 @@ func avatarColor(_ s: String) -> Color {
     return Color(red: c.r, green: c.g, blue: c.b)
 }
 
-/// The address inside "Name <addr>", or the whole value.
-func emailAddress(_ raw: String) -> String {
-    guard let a = raw.firstIndex(of: "<"), let b = raw[a...].firstIndex(of: ">") else {
-        return raw.trimmingCharacters(in: .whitespaces)
-    }
-    return String(raw[raw.index(after: a) ..< b])
-}
 
 /// Each recipient of an address header as (display name, address).
 func addressEntries(_ raw: String) -> [(name: String, addr: String)] {
