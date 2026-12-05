@@ -62,3 +62,15 @@ import Testing
     #expect(MIME.base64(Data("aGVsbG8".utf8)) == Data("hello".utf8))            // padding missing: repaired
     #expect(MIME.base64(Data("aGVsbG8=x".utf8)).starts(with: Data("hello".utf8)))  // stray tail
 }
+
+@Test func byteSearchMatchesLetterSearch() {
+    let e = "e\u{301}"   // é typed as e + combining accent
+    let cases = [("Fattura città", "citta"), ("Fattura citta", "città"), ("Fattura CITTÀ", "città"), ("caf\(e)", "café"),
+                 ("café", "caf\(e)"), ("Perchè", "perché"), ("Straße", "strasse"), ("Ñandú", "nandu"), ("ﬁle", "file"),
+                 ("Ｆａｔｔｕｒａ", "fattura"), ("€ 100", "€"), ("œuvre", "oeuvre"), ("l’ordine", "l'ordine"), ("Ærø", "ærø")]
+    for (text, word) in cases {
+        let t = MboxSearch.normalize(text), w = MboxSearch.normalize(word)
+        #expect(MboxSearch.contains(t, w) == t.contains(w), "\(word) in \(text)")
+    }
+    #expect(MboxSearch.contains(MboxSearch.normalize("Ciao 👍🏽"), "👍"))   // finds skin-tone variants too
+}

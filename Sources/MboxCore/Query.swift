@@ -178,12 +178,13 @@ public struct SearchQuery: Sendable {
 
 extension SearchQuery.Term {
     func matches(_ f: SearchFields, _ body: (String) -> Bool) -> Bool {
-        switch field {
-        case .text: f.from.contains(value) || f.to.contains(value) || f.subject.contains(value) || f.files.contains(value) || body(value)
-        case .from: f.from.contains(value)
-        case .to: f.to.contains(value)
-        case .subject: f.subject.contains(value)
-        case .filename: f.files.contains(value)
+        func has(_ field: String) -> Bool { MboxSearch.contains(field, value) }
+        return switch field {
+        case .text: has(f.from) || has(f.to) || has(f.subject) || has(f.files) || body(value)
+        case .from: has(f.from)
+        case .to: has(f.to)
+        case .subject: has(f.subject)
+        case .filename: has(f.files)
         case .attachment: f.hasAttachment
         case .unreadable: f.failed
         case .label:

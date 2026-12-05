@@ -85,15 +85,20 @@ public final class BodyIndex: @unchecked Sendable {
     public func matches(_ normalizedQuery: String) -> Set<Int> {
         let needle = Array(normalizedQuery.utf8)
         guard !needle.isEmpty else { return [] }
-        return data.withUnsafeBytes { raw -> Set<Int> in
-            guard let p = raw.baseAddress else { return [] }
-            var out = Set<Int>()
-            for i in 0 ..< count {
-                let s = offsets[i], len = offsets[i + 1] - s
-                if len >= needle.count, memmem(p + s, len, needle, needle.count) != nil { out.insert(i) }
+        var hit = [Bool](repeating: false, count: count)
+        data.withUnsafeBytes { raw in
+            guard let p = raw.baseAddress else { return }
+            hit.withUnsafeMutableBufferPointer { buf in
+                let b = buf, n = count, chunk = 512
+                DispatchQueue.concurrentPerform(iterations: (n + chunk - 1) / chunk) { c in   // all cores
+                    for i in c * chunk ..< min((c + 1) * chunk, n) {
+                        let s = offsets[i], len = offsets[i + 1] - s
+                        b[i] = len >= needle.count && memmem(p + s, len, needle, needle.count) != nil
+                    }
+                }
             }
-            return out
         }
+        return Set(hit.indices.filter { hit[$0] })
     }
 }
 
