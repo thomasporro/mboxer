@@ -78,7 +78,13 @@ Screens: empty
 Acceptance:
 - [snap] Sidebar shows no "All Messages 0"; detail shows Open… button and Open Recent list.
 - [manual] Dragging a file over the window highlights the drop area.
-Status: todo
+UX:
+- Flow: launch with no mailbox, or after Cancel while indexing -> "Open Mailbox…" (⌘O), a Recent Mailboxes row, or drop a file -> indexing
+- Surface: empty state in the window (no modal); sidebar shows nothing until a mailbox is open
+- States: drop target highlights (accent outline + "Drop to Open") while a file is dragged over the window
+- Words: "No Mailbox Open" / "Open a Gmail Takeout .mbox file, or drop one here. MboxViewer only reads it and never changes it." / "Open Mailbox…" / "Recent Mailboxes"
+- Access: Open Mailbox… is the default button (Return); recent rows are buttons with the file name, folder as help
+Status: done
 
 ### S-011 Indexing shows name, count and Cancel
 As the user, during the first scan I see which file, how many messages so far, and can cancel.
@@ -87,6 +93,12 @@ Depends: S-003
 Acceptance:
 - [snap] "Indexing <name> — N messages found" with a progress bar and Cancel.
 - [manual] Cancel returns to the empty window; progress moves at least every 16 MB.
+UX:
+- Flow: open a mailbox -> indexing screen -> list appears; Cancel or Escape -> empty window
+- Surface: in the window, replacing the list (no sheet: nothing else to do meanwhile)
+- States: bar with percent; count updates as messages are found; cached mailboxes skip this screen
+- Words: "Indexing “<name>”" / "<N> messages found" / "Only needed the first time. Next time this mailbox opens instantly." / "Cancel"
+- Access: progress has accessibility value "<percent> percent"; Escape = Cancel
 Status: todo
 
 ### S-012 A search with no matches says so
@@ -94,6 +106,12 @@ As the user, a search with no hits shows "No Results", and tells me while body s
 Screens: search-none
 Acceptance:
 - [snap] "No Results for “xyz”"; while body index builds, subtitle "Searching message text when indexing finishes (N%)".
+UX:
+- Flow: type a search -> no rows -> "Clear Search" or "Search Options…"
+- Surface: replaces the empty table (headers hidden), not an overlay on top of them
+- States: while message text is still indexing, add "Message text is still being indexed (<N>%). Matches in message text will appear when it finishes."
+- Words: "No Results" / "No messages match “<query>”." / "Clear Search" / "Search Options…"
+- Access: buttons reachable with Tab
 Status: todo
 
 ### S-013 A file that isn't an mbox gets a clear error
@@ -102,13 +120,23 @@ Acceptance:
 - [unit] 0 messages found → specific error, not an empty list.
 - [manual] Open panel lists .mbox files (others greyed unless Options allow).
 - [self] Body-index failure shows in the status bar, not a modal alert.
+UX:
+- Flow: open a file with no messages -> alert -> OK -> empty window (or previous state)
+- Surface: alert (the action the person just took failed and needs a new choice)
+- Words: title "Couldn't Open Mailbox"; message "“<name>” contains no messages. Choose an .mbox file, such as one from Google Takeout."; other failures: "Couldn't Open Mailbox" + the system reason. Body-index failure: status bar "Message text search unavailable", no alert.
+- Access: OK is the default button
 Status: todo
 
 ### S-014 Status bar shows only useful counts
-As the user, I see "N failed to parse" only when N > 0, and clicking it lists them.
+As the user, I see the unreadable-message count only when there are some.
 Screens: list
 Acceptance:
 - [snap] No "0 failed" text on the fixture.
+UX:
+- Surface: status bar capsule under the list
+- States: unreadable count only when > 0, orange with an exclamation icon (not color alone)
+- Words: "<N> unreadable" with help "<N> messages couldn't be read; their headers are damaged."
+- Dropped: clicking to list them (needs a new search operator; later)
 Status: todo
 
 ## M3 Native Mac feel

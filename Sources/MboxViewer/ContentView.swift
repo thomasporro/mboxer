@@ -10,6 +10,7 @@ struct ContentView: View {
     @AppStorage("listWidth") private var listWidth = 460.0
     @AppStorage("listHeight") private var listHeight = 300.0
     @Environment(\.openSettings) private var openSettings
+    @State private var dropping = false   // a file is dragged over the window
 
     var body: some View {
         @Bindable var model = model
@@ -25,6 +26,20 @@ struct ContentView: View {
             guard let url = urls.first(where: \.isFileURL) else { return false }
             model.open(url)
             return true
+        } isTargeted: { dropping = $0 }
+        .overlay {
+            if dropping {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.accentColor, lineWidth: 3)
+                    .overlay {
+                        Label("Drop to Open", systemImage: "tray.and.arrow.down")
+                            .font(.title3.weight(.semibold))
+                            .padding(.horizontal, 18).padding(.vertical, 10)
+                            .glassCapsule()
+                    }
+                    .padding(6)
+                    .allowsHitTesting(false)
+            }
         }
         .alert("Error", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") {}
@@ -84,13 +99,7 @@ struct ContentView: View {
                 .frame(width: 320)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if model.file == nil {
-            ContentUnavailableView {
-                Label("No Mailbox", systemImage: "tray")
-            } description: {
-                Text("Open an .mbox file or drop one here. The file is only read, never changed.")
-            } actions: {
-                Button("Open…") { model.openPanel() }
-            }
+            EmptyWindow()
         } else {
             VStack(spacing: 6) {
             CommandBar()
@@ -381,10 +390,52 @@ struct SplitHandle: View {
     }
 }
 
-struct Sidebar: View {
+/// No mailbox open: what the app is for, and the ways to open one.
+struct EmptyWindow: View {
     @Environment(AppModel.self) var model
 
     var body: some View {
+        ContentUnavailableView {
+            Label("No Mailbox Open", systemImage: "tray")
+        } description: {
+            Text("Open a Gmail Takeout .mbox file, or drop one here. MboxViewer only reads it and never changes it.")
+        } actions: {
+            VStack(spacing: 16) {
+                Button("Open Mailbox…") { model.openPanel() }
+                    .keyboardShortcut(.defaultAction)
+                    .controlSize(.large)
+                let recents = model.recentMailboxes
+                if !recents.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Recent Mailboxes").font(.headline).foregroundStyle(.secondary)
+                        ForEach(recents, id: \.self) { url in
+                            Button { model.open(url) } label: {
+                                Label(url.deletingPathExtension().lastPathComponent, systemImage: "tray.full")
+                                    .lineLimit(1).truncationMode(.middle)
+                            }
+                            .buttonStyle(.link)
+                            .help(url.deletingLastPathComponent().path)
+                        }
+                    }
+                    .frame(maxWidth: 360, alignment: .leading)
+                }
+            }
+        }
+    }
+}
+
+struct Sidebar: View {
+    @Environment(AppModel.self) var model
+
+    @ViewBuilder var body: some View {
+        if model.file == nil {
+            List {}   // nothing to list until a mailbox is open
+        } else {
+            labels
+        }
+    }
+
+    @ViewBuilder var labels: some View {
         let system = model.labelCounts.filter { GmailLabels.systemRank($0.name) != nil }
             .sorted { GmailLabels.systemRank($0.name)! < GmailLabels.systemRank($1.name)! }
         let categories = model.labelCounts.filter { GmailLabels.isCategory($0.name) }
