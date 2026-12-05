@@ -37,10 +37,11 @@ public final class MboxFile: @unchecked Sendable {
         data = try Data(contentsOf: url, options: .alwaysMapped)
     }
 
-    /// Raw RFC 822 bytes of one message, with mboxrd ">From " quoting undone.
+    /// Raw RFC 822 bytes of one message, with mboxrd ">From " quoting undone. Usually a slice of the map, not a copy,
+    /// so parsed parts (attachments) point into the file and cost no memory while held.
     public func rawMessage(_ m: MessageMeta) -> Data {
         let end = min(m.offset + m.length, data.count)
-        return unescapeFromLines(data.subdata(in: min(m.offset, end) ..< end))
+        return unescapeFromLines(data[min(m.offset, end) ..< end])
     }
 }
 

@@ -59,3 +59,17 @@ import Testing
     #expect(MboxSearch.bodyMatches(f, ms, foldedQuery: "caffe").count == 1)
     #expect(!String(decoding: f.rawMessage(ms[0]), as: UTF8.self).hasSuffix("\r\n\r\n"))
 }
+
+@Test func attachmentBytesPointIntoTheMappedFile() throws {
+    let mbox = "From 1@x Tue Sep 01 14:59:05 +0000 2026\nContent-Type: multipart/mixed; boundary=b\n\n--b\nContent-Type: text/plain\n\nhi\n--b\nContent-Type: application/pdf; name=\"x.pdf\"\nContent-Transfer-Encoding: base64\n\naGVsbG8=\n--b--\n"
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("m-\(UUID()).mbox")
+    try Data(mbox.utf8).write(to: url)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let f = try MboxFile(url: url)
+    let msg = ParsedMessage(data: f.rawMessage(MboxScanner.scan(f.data)[0]))
+    let att = try #require(msg.attachments.first)
+    #expect(att.decodedData() == Data("hello".utf8))
+    #expect(msg.plainText == "hi")
+    let file = f.data.withUnsafeBytes { UInt(bitPattern: $0.baseAddress!) ..< UInt(bitPattern: $0.baseAddress! + $0.count) }
+    #expect(att.body.withUnsafeBytes { file.contains(UInt(bitPattern: $0.baseAddress!)) })   // a slice of the map, not a copy
+}
