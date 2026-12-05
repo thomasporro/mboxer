@@ -21,12 +21,8 @@ public struct MessageMeta: Codable, Identifiable, Hashable, Sendable {
     public var attachments: [String] = []
 }
 
-public struct MboxIndex: Codable, Sendable {
-    public static let currentVersion = 4  // 2: MessageMeta.thread, 3: MessageMeta.sender, 4: to, attachments
-    public var version: Int
+public struct MboxIndex: Sendable {
     public var path: String
-    public var size: Int
-    public var mtime: Double
     public var messages: [MessageMeta]
     public var failedCount: Int { messages.reduce(0) { $0 + ($1.failed ? 1 : 0) } }
 }
@@ -208,42 +204,6 @@ public enum MboxScanner {
             return s[a...b].lowercased()
         }
         return firstID(get("References")) ?? firstID(get("In-Reply-To")) ?? firstID(get("Message-ID")) ?? "#\(id)"
-    }
-}
-
-public enum IndexStore {
-    public static var directory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("MboxViewer/Indexes", isDirectory: true)
-    }
-
-    static func cacheURL(for path: String) -> URL {
-        var h: UInt64 = 0xcbf29ce484222325
-        for b in path.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
-        return directory.appendingPathComponent(String(h, radix: 16) + ".json")
-    }
-
-    static func fileStamp(_ url: URL) throws -> (size: Int, mtime: Double) {
-        let a = try FileManager.default.attributesOfItem(atPath: url.path)
-        return ((a[.size] as? NSNumber)?.intValue ?? 0, (a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)
-    }
-
-    /// Returns a cached index if the file is unchanged, otherwise scans once and saves the index.
-    public static func loadOrBuild(_ f: MboxFile, progress: ((Double, Int) -> Void)? = nil,
-                                   isCancelled: () -> Bool = { false }) throws -> (index: MboxIndex, cached: Bool) {
-        let path = f.url.resolvingSymlinksInPath().path
-        let stamp = try fileStamp(f.url)
-        let cache = cacheURL(for: path)
-        if let d = try? Data(contentsOf: cache), let idx = try? JSONDecoder().decode(MboxIndex.self, from: d),
-           idx.version == MboxIndex.currentVersion, idx.path == path, idx.size == stamp.size, idx.mtime == stamp.mtime {
-            return (idx, true)
-        }
-        let idx = MboxIndex(version: MboxIndex.currentVersion, path: path, size: stamp.size, mtime: stamp.mtime,
-                            messages: MboxScanner.scan(f.data, progress: progress, isCancelled: isCancelled))
-        if isCancelled() { throw CancellationError() }   // never cache a partial scan
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try? JSONEncoder().encode(idx).write(to: cache, options: .atomic)  // a failed cache write only costs a rescan
-        return (idx, false)
     }
 }
 
