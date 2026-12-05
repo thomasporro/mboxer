@@ -27,5 +27,5 @@ Rule: Empty states inside resizable panes use a fixed layout, not ContentUnavail
 ## Load Remote Images enabled for plain-text mail
 Symptom: the toolbar button and Message › Load Remote Images were enabled on emails with nothing to load.
 Cause: their disabled state checked only the selection and the setting; whether the email asks for remote pictures lived in ConversationView's private state.
-Fix: `ParsedMessage.hasRemoteImages` (computed when parsed, off the main thread); toolbar, menu and banner all use `AppModel.canLoadRemoteImages`.
+Fix: `ParsedMessage.hasRemoteImages` (computed when parsed, off the main thread); toolbar and menu use `AppModel.canLoadRemoteImages`, the reader banner reads the same flag.
 Rule: A command's enabled state comes from one model property shared by every place that shows it.

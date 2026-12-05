@@ -52,3 +52,9 @@ AppModel.swift is now ~520 lines (message commands, Quick Look, attachment savin
 more commands, move "message commands" + "export" + "attachments" into an AppModel+Actions.swift extension (pure move).
 ReaderWeb is a static weak reference to the one reader web view: fine with one window; revisit if the app gets multiple windows.
 No Strong candidates.
+
+## Check-in at end of M4
+
+AppModel.swift is 547 lines (under the 600 trigger); the planned AppModel+Actions.swift move can wait. Conversation.swift is 340
+lines, mostly page CSS; moving the CSS string into its own file is the cheapest way under 300 if it grows. IndexStore moved out of
+Mbox.swift into IndexStore.swift. No Strong candidates.
