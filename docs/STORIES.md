@@ -35,7 +35,7 @@ Depends: S-001
 Acceptance:
 - [unit] AppModel uses `@Observable`; progress fields no longer invalidate Table, rows, reader.
 - [manual] Scroll 21k list during body indexing: no hitch over 100 ms (Instruments Hangs).
-Status: todo
+Status: done
 
 ### S-005 Typing in search stays instant
 As the user, I type a query and every key appears at once.

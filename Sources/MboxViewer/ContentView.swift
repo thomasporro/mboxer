@@ -3,7 +3,7 @@ import QuickLook
 import SwiftUI
 
 struct ContentView: View {
-    @EnvironmentObject var model: AppModel
+    @Environment(AppModel.self) var model
     @AppStorage("twoLineRows") private var twoLineRows = false
     @AppStorage("readerOnRight") private var readerOnRight = false
     @AppStorage("groupThreads") private var groupThreads = false
@@ -12,6 +12,7 @@ struct ContentView: View {
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
+        @Bindable var model = model
         NavigationSplitView {
             Sidebar()
                 .navigationSplitViewColumnWidth(min: 180, ideal: 230)
@@ -77,6 +78,7 @@ struct ContentView: View {
     }
 
     @ViewBuilder var detail: some View {
+        @Bindable var model = model
         if model.indexing {
             ProgressView(value: model.progress) { Text("Indexing mailbox…") }
                 .frame(width: 320)
@@ -118,7 +120,7 @@ struct ContentView: View {
 
 /// Gmail's search options panel: fills the query from fields (and the fields from the current query).
 struct SearchOptions: View {
-    @EnvironmentObject var model: AppModel
+    @Environment(AppModel.self) var model
     @State private var form = SearchForm()
     @State private var label = ""
 
@@ -197,7 +199,7 @@ struct SearchOptions: View {
 
 /// Gmail-style quick filters under the list title; each edits the search query, so they combine with typed operators.
 struct FilterChips: View {
-    @EnvironmentObject var model: AppModel
+    @Environment(AppModel.self) var model
 
     static let timeOps: Set<String> = ["after", "before", "older", "newer", "older_than", "newer_than"]
     static let times: [(String, String)] = [("Last 7 days", "newer_than:7d"), ("Last 30 days", "newer_than:30d"),
@@ -211,6 +213,7 @@ struct FilterChips: View {
     }
 
     var body: some View {
+        @Bindable var model = model
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 senderChip
@@ -313,7 +316,7 @@ extension View {
 
 /// Actions for the selection, under the title bar (Outlook-style command bar).
 struct CommandBar: View {
-    @EnvironmentObject var model: AppModel
+    @Environment(AppModel.self) var model
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
 
     /// What the reader shows: the whole conversation or the single email.
@@ -379,7 +382,7 @@ struct SplitHandle: View {
 }
 
 struct Sidebar: View {
-    @EnvironmentObject var model: AppModel
+    @Environment(AppModel.self) var model
 
     var body: some View {
         let system = model.labelCounts.filter { GmailLabels.systemRank($0.name) != nil }
@@ -421,9 +424,10 @@ struct Sidebar: View {
 }
 
 struct MessageTable: View {
-    @EnvironmentObject var model: AppModel
+    @Environment(AppModel.self) var model
 
     var body: some View {
+        @Bindable var model = model
         Table(model.filtered, selection: $model.selection, sortOrder: $model.sortOrder) {
             TableColumn("From", value: \.sender) { m in Text(m.sender).lineLimit(1).help(m.from) }
                 .width(min: 100, ideal: 190)
@@ -448,9 +452,10 @@ struct MessageTable: View {
 
 /// Mail-style two-line rows (option in Settings).
 struct MessageList: View {
-    @EnvironmentObject var model: AppModel
+    @Environment(AppModel.self) var model
 
     var body: some View {
+        @Bindable var model = model
         List(model.filtered, selection: $model.selection) { m in
             MessageRow(m: m, threadCount: model.groupThreads ? model.threadCount(m) : 1, snippets: model.snippets)
         }
@@ -487,7 +492,7 @@ struct MessageRow: View {
 
 /// Sort for two-line rows (the table sorts by its column headers); the button names the current order.
 struct SortMenu: View {
-    @EnvironmentObject var model: AppModel
+    @Environment(AppModel.self) var model
 
     static let options: [(name: String, order: KeyPathComparator<MessageMeta>)] = [
         ("Newest First", KeyPathComparator(\MessageMeta.sortDate, order: .reverse)),
@@ -514,7 +519,7 @@ struct SortMenu: View {
 }
 
 struct StatusBar: View {
-    @EnvironmentObject var model: AppModel
+    @Environment(AppModel.self) var model
 
     var body: some View {
         // Narrow list: show only the count instead of truncating every item.
@@ -559,7 +564,7 @@ struct StatusBar: View {
 }
 
 struct Reader: View {
-    @EnvironmentObject var model: AppModel
+    @Environment(AppModel.self) var model
 
     var body: some View {
         if model.selection.count == 1, !model.threadMessages.isEmpty {

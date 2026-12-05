@@ -225,7 +225,7 @@ enum ConversationHTML {
 
 /// Reader for one email or a conversation: a floating glass header over the scrolling glass cards.
 struct ConversationView: View {
-    @EnvironmentObject var model: AppModel
+    @Environment(AppModel.self) var model
     let items: [ConversationItem]
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
     @AppStorage("preferPlainText") private var preferPlain = false
