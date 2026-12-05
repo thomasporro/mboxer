@@ -165,7 +165,7 @@ enum ConversationHTML {
         -webkit-backdrop-filter:\(blur);backdrop-filter:\(blur);border:1px solid var(--edge);
         box-shadow:0 10px 30px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.25)}
         .mbv-head{list-style:none;cursor:pointer;padding:12px 16px;display:grid;grid-template-columns:32px minmax(0,1fr) auto;column-gap:12px;align-items:center;border-radius:24px}
-        .mbv-head:hover{background:var(--hover)}
+        .mbv-card:not([open])>.mbv-head:hover{background:var(--hover)}   /* open cards: the To/Cc rows below have their own hover */
         .mbv-head:focus-visible,.mbv-card a:focus-visible,.mbv-l:focus-visible{outline:3px solid var(--focus)!important;outline-offset:2px}
         .mbv-head::-webkit-details-marker{display:none}
         .mbv-av{width:32px;height:32px;border-radius:50%;object-fit:cover;display:block;color:#fff!important;font:600 12px/32px -apple-system,sans-serif;text-align:center;

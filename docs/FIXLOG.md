@@ -54,3 +54,10 @@ Cause: the page forced a classic scrollbar (`html{overflow-y:scroll}` plus `::-w
 10 px, and the page's gradient background didn't paint under it.
 Fix: dropped the scrollbar styles, so WebKit uses macOS overlay scrollers; the page padding is 12 px on both sides.
 Rule: Never style `::-webkit-scrollbar` in the reader page; overlay scrollers take no width and follow the user's setting.
+
+## Hovering an open email's header cut through its To and Cc lines
+Symptom: on an open card, the rounded hover fill covered only the sender row and ended across the To/Cc rows under it.
+Cause: the fill was on `.mbv-head` (the `<summary>`), but the recipients live outside the summary, right below it.
+Fix: the header's hover fill shows only on collapsed cards, where the header is all there is; open cards keep the pointer cursor
+and the To/Cc rows keep their own hover.
+Rule: A hover fill must cover a whole visual group; if the group spans two elements, don't fill either.
