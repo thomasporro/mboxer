@@ -4,7 +4,7 @@ import MboxCore
 // Verification CLI. Prints counts and metadata only, never message bodies.
 var args = Array(CommandLine.arguments.dropFirst())
 guard let path = args.first else {
-    print("usage: mboxcheck <file.mbox> [--labels] [--header q] [--body q] [--export <out-dir>] [--label L]")
+    print("usage: mboxcheck <file.mbox> [--labels] [--header q] [--body q] [--export <out-dir>] [--label L] [--bench] [--bench-parse]")
     exit(2)
 }
 func opt(_ name: String) -> String? {
@@ -76,4 +76,37 @@ if let out = opt("--export"), let m = selected.first {
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     let urls = try Exporter.export(f, [m], to: dir)
     print("exported: \(urls[0].path)")
+}
+if args.contains("--bench") {
+    // Timings of the app's hot paths on this mailbox (no content printed).
+    func time<T>(_ name: String, _ f: () -> T) -> T {
+        let t = Date(); let r = f()
+        print(String(format: "%@: %.0f ms", name, Date().timeIntervalSince(t) * 1000))
+        return r
+    }
+    let ms = idx.messages
+    let rescanned = time("scan (no cache)") { MboxScanner.scan(f.data) }
+    print("rescan equals saved index: \(rescanned == ms)")
+    let fields = time("search fields") { SearchFields.all(ms) }
+    let sorted = time("sort by date") { ms.sorted(using: KeyPathComparator(\MessageMeta.sortDate, order: .reverse)) }
+    _ = time("sort by sender") { ms.sorted(using: KeyPathComparator(\MessageMeta.sender)) }
+    _ = time("filter 'fattura'") { MessageFilter.rows(sorted, query: SearchQuery("fattura"), label: "", hits: [:], fields: fields, oneRowPerThread: false) }
+    _ = time("filter conversations") { MessageFilter.rows(sorted, query: SearchQuery(""), label: "", hits: [:], fields: fields, oneRowPerThread: true) }
+    _ = time("top senders") { MessageFilter.topSenders(sorted) }
+    _ = time("thread map") { Dictionary(grouping: ms.map(\.id), by: { ms[$0].thread }) }
+    let bi = time("body index load") { BodyIndex.load(for: f, expectedCount: ms.count) }
+    _ = time("body search 'grazie'") { bi?.matches("grazie") }
+    let big = ms.sorted { $0.length > $1.length }.prefix(20)
+    _ = time("parse 20 largest for display") { big.map { ParsedMessage(data: f.rawMessage($0)) }.count }
+}
+if args.contains("--bench-parse") {
+    let big = idx.messages.sorted { $0.length > $1.length }.prefix(20)
+    func time(_ name: String, _ f: () -> Void) { let t = Date(); f(); print(String(format: "%@: %.0f ms", name, Date().timeIntervalSince(t) * 1000)) }
+    print("total MB: \(big.reduce(0) { $0 + $1.length } >> 20)")
+    time("rawMessage") { for m in big { _ = f.rawMessage(m).count } }
+    time("MIME.parse") { for m in big { _ = MIME.parse(f.rawMessage(m)) } }
+    time("parsed, not for display") { for m in big { _ = ParsedMessage(data: f.rawMessage(m), forDisplay: false) } }
+    let atts = big.flatMap { ParsedMessage(data: f.rawMessage($0), forDisplay: false).attachments }
+    time("decode attachments") { for a in atts { _ = a.decodedData() } }
+    time("parsed for display") { for m in big { _ = ParsedMessage(data: f.rawMessage(m)) } }
 }

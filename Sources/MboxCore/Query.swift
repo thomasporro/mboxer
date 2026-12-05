@@ -207,6 +207,16 @@ public struct SearchFields: Sendable {
     public let hasAttachment: Bool
     public let failed: Bool
 
+    /// Fields of every message, on all cores (folding 21k headers takes ~0.5 s on one).
+    public static func all(_ ms: [MessageMeta]) -> [SearchFields] {
+        var out = [SearchFields?](repeating: nil, count: ms.count)
+        out.withUnsafeMutableBufferPointer { buf in
+            let b = buf
+            DispatchQueue.concurrentPerform(iterations: ms.count) { b[$0] = SearchFields(ms[$0]) }
+        }
+        return out.map { $0! }
+    }
+
     public init(_ m: MessageMeta) {
         from = MboxSearch.normalize(m.from)
         to = MboxSearch.normalize(m.to)

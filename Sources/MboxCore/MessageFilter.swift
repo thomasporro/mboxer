@@ -22,10 +22,18 @@ public struct TopSender: Hashable, Sendable {
 public enum MessageFilter {
     public static func rows(_ messages: [MessageMeta], query: SearchQuery, label: String, hits: [String: Set<Int>],
                             fields: [SearchFields], oneRowPerThread: Bool) -> [MessageMeta] {
-        let matches = messages.filter { m in
-            (label.isEmpty || m.labels.contains(label))
-                && (query.isEmpty || query.matches(fields[m.id]) { hits[$0]?.contains(m.id) == true })
+        var keep = [Bool](repeating: false, count: messages.count)
+        keep.withUnsafeMutableBufferPointer { buf in
+            let b = buf, chunk = 512
+            DispatchQueue.concurrentPerform(iterations: (messages.count + chunk - 1) / chunk) { c in
+                for i in c * chunk ..< min((c + 1) * chunk, messages.count) {
+                    let m = messages[i]
+                    b[i] = (label.isEmpty || m.labels.contains(label))
+                        && (query.isEmpty || query.matches(fields[m.id]) { hits[$0]?.contains(m.id) == true })
+                }
+            }
         }
+        let matches = messages.indices.filter { keep[$0] }.map { messages[$0] }
         guard oneRowPerThread else { return matches }
         // One row per conversation: its newest matching message, kept in the current sort order.
         var newest: [String: MessageMeta] = [:]
