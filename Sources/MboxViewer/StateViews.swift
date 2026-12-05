@@ -85,3 +85,42 @@ struct EmptyWindow: View {
         }
     }
 }
+
+/// Placeholder for an email still loading (parsing, building the page, WebKit layout): the shape of a reader card,
+/// so the pane never sits blank or shows the previous email. Static by design: the reader never animates while loading.
+struct MessageSkeleton: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.lg) {
+            HStack(spacing: Space.md) {
+                Circle().frame(width: 32, height: 32)
+                VStack(alignment: .leading, spacing: Space.sm) {
+                    bar(width: 180)
+                    bar(width: 120)
+                }
+                Spacer()
+                bar(width: 96)
+            }
+            VStack(alignment: .leading, spacing: Space.md) {
+                bar(width: nil)
+                bar(width: nil)
+                bar(width: nil)
+                bar(width: 240)
+            }
+            .padding(Space.lg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .foregroundStyle(.quaternary)
+        .padding(Space.lg)
+        .glassPanel()
+        .padding(Space.md)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .accessibilityElement()
+        .accessibilityLabel("Loading message")
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    func bar(width: CGFloat?) -> some View {
+        Capsule().frame(width: width, height: Space.md).frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
+    }
+}

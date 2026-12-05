@@ -233,7 +233,6 @@ struct Sidebar: View {
 struct Reader: View {
     @Environment(AppModel.self) var model
     @State private var shown: [ConversationItem]?   // last loaded page: kept while the next one parses, so the web view is reused
-    @State private var slow = false                 // loading for over 150 ms: show a spinner
 
     /// The email or conversation to show, nil while it is still being parsed.
     var current: [ConversationItem]? {
@@ -245,21 +244,15 @@ struct Reader: View {
     var body: some View {
         if model.selection.count == 1 {
             let current = current
-            ZStack {
-                if let items = current ?? shown { ConversationView(items: items).opacity(current == nil ? 0.4 : 1) }
-                if current == nil && (slow || shown == nil) { ProgressView() }
+            Group {
+                // While the next email parses, the previous page stays mounted (the web view is reused) under the skeleton.
+                if let items = current ?? shown { ConversationView(items: items, pending: current == nil) } else { MessageSkeleton() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) { if model.showFind { FindBar().padding(Space.md).transition(Motion.rise) } }
             .animation(Motion.ui, value: model.showFind)
             .onChange(of: current?.map(\.id)) { _, ids in if ids != nil { shown = current } }
             .onAppear { shown = current }
-            .task(id: current == nil) {
-                slow = false
-                guard current == nil else { return }
-                try? await Task.sleep(for: .milliseconds(150))
-                if !Task.isCancelled { slow = true }
-            }
         } else {
             let n = model.selection.count
             ContentUnavailableView {
