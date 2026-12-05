@@ -51,7 +51,7 @@ As the user, I change sort to Sender and the window keeps responding.
 Depends: S-004
 Acceptance:
 - [unit] Sort runs in a background task with pre-folded keys; result equals current comparator's order.
-Status: todo
+Status: done
 
 ### S-007 Reader builds the page once per message
 As the user, I arrow through messages and the reader updates without flicker.

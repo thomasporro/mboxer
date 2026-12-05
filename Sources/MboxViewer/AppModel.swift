@@ -33,7 +33,7 @@ final class AppModel {
     var errorMessage: String?
     var previewURL: URL?
     var sortOrder = [KeyPathComparator(\MessageMeta.sortDate, order: .reverse)] {
-        didSet { messages.sort(using: sortOrder); refilter() }
+        didSet { resort() }
     }
     var selection = Set<Int>() { didSet { if selection != oldValue { loadReader() } } }
     var selectedLabel = "" { didSet { refilter() } }   // "" = all messages
@@ -64,7 +64,8 @@ final class AppModel {
     @ObservationIgnored private var bodySearchTask: Task<Void, Never>?
     @ObservationIgnored private var exportFlag: CancelFlag?
     @ObservationIgnored private var openFlag: CancelFlag?
-    @ObservationIgnored private var filterTask: Task<Void, Never>?   // the open in progress; a newer open or close() cancels it
+    @ObservationIgnored private var filterTask: Task<Void, Never>?
+    @ObservationIgnored private var sortTask: Task<Void, Never>?   // the open in progress; a newer open or close() cancels it
     private static let lastMailboxKey = "lastMailboxPath"
 
     func meta(_ id: Int) -> MessageMeta? { byID.indices.contains(id) ? byID[id] : nil }
@@ -88,6 +89,8 @@ final class AppModel {
     func close() {
         openFlag?.cancelled = true
         openFlag = nil
+        sortTask?.cancel()
+        filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
         file = nil; messages = []; filtered = []; labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
@@ -170,6 +173,18 @@ final class AppModel {
             self.filtered = rows
             let shown = Set(rows.map(\.id))
             if !self.selection.isSubset(of: shown) { self.selection = self.selection.intersection(shown) }   // reader never shows a hidden row
+        }
+    }
+
+    /// Sorts off the main thread (Sender/Subject use localized comparison: slow on 21k rows); the newest order wins.
+    private func resort() {
+        sortTask?.cancel()
+        let order = sortOrder, rows = messages
+        sortTask = Task { [weak self] in
+            let sorted = await Task.detached(priority: .userInitiated) { rows.sorted(using: order) }.value
+            guard let self, !Task.isCancelled, self.sortOrder == order else { return }
+            self.messages = sorted
+            self.refilter()
         }
     }
 
