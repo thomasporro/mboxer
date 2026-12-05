@@ -320,6 +320,17 @@ UX:
 - Snapshot: `reader` now shows the fixture email with To, Cc and an attachment
 Status: done
 
+### S-036 The app moves with care
+As the user, things that appear, change or count feel smooth, and nothing slows me down.
+Acceptance:
+- [unit] All animation through `Motion` (grep check in design/DESIGN-SYSTEM.md); Reduce Motion turns travel and scale into fades.
+- [manual] ⌥⌘F find bar rises in; chips swap icon to a checkmark; counts roll; drop target pops; status items fade; opened cards ease in.
+- [manual] Typing in Search and arrowing through messages are exactly as instant as before.
+UX:
+- Motion: quick 0.15 s flips, 0.25 s appear/leave, 0.2 s number rolls; search results, list and reader never animate
+- Access: System Settings › Accessibility › Display › Reduce Motion → fades only, no number rolls or progress easing
+Status: done
+
 ## Later
 - (empty)
 

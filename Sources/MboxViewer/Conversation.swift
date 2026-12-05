@@ -68,7 +68,7 @@ enum ConversationHTML {
         let c = AvatarColor.rgb(hue: stableHue(addr))
         let bg = "rgb(\(Int(c.r * 255)),\(Int(c.g * 255)),\(Int(c.b * 255)))"
         return """
-        <details class="mbv-card"\(open ? " open" : "")>
+        <details class="mbv-card\(open ? " mbv-start" : "")"\(open ? " open" : "")>
         <summary class="mbv-head">
         <span class="mbv-av" data-addr="\(esc(addr.lowercased()))" aria-hidden="true" style="background:\(bg)">\(esc(initials))</span>
         <span class="mbv-who"><b>\(esc(m.sender))</b> <span class="mbv-addr">\(esc(addr == m.sender ? "" : addr))</span></span>
@@ -206,6 +206,10 @@ enum ConversationHTML {
         border-right:1.5px solid var(--dim);border-bottom:1.5px solid var(--dim);transform:rotate(-45deg);transition:transform .15s}
         .mbv-rcpt[open]>summary .mbv-names::after{transform:rotate(45deg)}
         @media (prefers-reduced-motion:reduce){.mbv-rcpt>summary .mbv-names::after{transition:none}}
+        /* A card the reader opens eases its content in (Motion.ui: 0.25 s); the card that starts open never animates. */
+        @keyframes mbv-open{from{opacity:0;transform:translateY(-4px)}}
+        .mbv-card:not(.mbv-start)[open]>:not(summary),.mbv-rcpt[open]>.mbv-full{animation:mbv-open .25s ease-out}
+        @media (prefers-reduced-motion:reduce){@keyframes mbv-open{from{opacity:0}}}
         .mbv-rcpt>.mbv-full{margin-left:32px}
         .mbv-rcpt>summary:focus-visible{outline:3px solid var(--focus)!important}
         .mbv-k{font-weight:500;color:var(--dim)!important}
@@ -269,8 +273,10 @@ struct ConversationView: View {
                             .padding(Space.md)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)   // VoiceOver already reads the link
+                            .transition(.opacity)
                     }
                 }
+                .animation(Motion.quick, value: hoverLink == nil)
                 .task(id: key) {
                     let items = items, options = ConversationHTML.Options(preferPlain: key.preferPlain, opaque: key.opaque)
                     let built = await Task.detached(priority: .userInitiated) {
