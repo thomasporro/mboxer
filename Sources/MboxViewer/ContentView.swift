@@ -618,8 +618,11 @@ struct StatusBar: View {
     var full: some View {
         HStack(spacing: 12) {
             Text(model.groupThreads ? "\(model.filtered.count) conversations" : "\(model.filtered.count) of \(model.messages.count) messages")
-            Text("\(model.failedCount) failed to parse")
-                .foregroundStyle(model.failedCount > 0 ? .orange : .secondary)
+            if model.failedCount > 0 {
+                Label("\(model.failedCount) unreadable", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                    .help("\(model.failedCount) messages couldn't be read; their headers are damaged.")
+            }
             if let p = model.bodyIndexProgress {
                 ProgressView(value: p).frame(width: 80)
                 Text("Preparing body search \(Int(p * 100))%")
