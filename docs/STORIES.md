@@ -222,7 +222,10 @@ Screens: reader (dark)
 Acceptance:
 - [snap] Plain-text fixture message dark; HTML newsletter keeps its own colors.
 - [self] Initials avatars meet 4.5:1 contrast for every hue.
-Status: todo
+UX:
+- States: Dark Mode + simple (mostly text) email -> light text on dark; designed HTML keeps its colors; Settings › Reading toggle now on by default
+- Access: avatar backgrounds darkened per hue until white initials reach 4.5:1 (unit test over 360 hues); one palette for list and reader
+Status: done
 
 ### S-027 See where a link goes before clicking
 As the user, hovering a link in an email shows its real URL at the bottom of the reader.

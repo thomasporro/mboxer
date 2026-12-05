@@ -82,7 +82,13 @@ func stableHue(_ s: String) -> Double {
     return Double(h % 360) / 360
 }
 
-func stableColor(_ s: String) -> Color { Color(hue: stableHue(s), saturation: 0.6, brightness: 0.62) }  // dark enough for white initials
+func stableColor(_ s: String) -> Color { Color(hue: stableHue(s), saturation: 0.6, brightness: 0.62) }
+
+/// Initials background: white text on it meets 4.5:1 for every hue.
+func avatarColor(_ s: String) -> Color {
+    let c = AvatarColor.rgb(hue: stableHue(s))
+    return Color(red: c.r, green: c.g, blue: c.b)
+}
 
 /// The address inside "Name <addr>", or the whole value.
 func emailAddress(_ raw: String) -> String {
@@ -149,7 +155,7 @@ struct Avatar: View {
             .font(.system(size: size * 0.4, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(stableColor(emailAddress(key)).gradient, in: Circle())
+            .background(avatarColor(emailAddress(key)), in: Circle())
             .accessibilityHidden(true)
     }
 }

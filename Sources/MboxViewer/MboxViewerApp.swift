@@ -103,7 +103,7 @@ private struct GeneralSettings: View {
 
 private struct ReadingSettings: View {
     @AppStorage("preferPlainText") private var preferPlainText = false
-    @AppStorage("darkSimpleEmails") private var darkSimpleEmails = false
+    @AppStorage("darkSimpleEmails") private var darkSimpleEmails = true
 
     var body: some View {
         Form {
