@@ -184,7 +184,14 @@ As the user, I press ⌥⌘F to find text in the open email, ⌘+/⌘− to zoom
 Screens: reader
 Acceptance:
 - [manual] Find highlights matches, ⌘G jumps to next; zoom persists per session; print shows the message.
-Status: todo
+UX:
+- Flow: ⌥⌘F (Edit › Find in Message…) -> bar over the reader, field focused -> type: first match selected; Return / ⌘G next, ⇧⌘G previous -> Escape or Done closes
+- Surface: inline bar at the bottom of the reader (find while reading; no modal)
+- States: "Not Found" beside the field when nothing matches; bar stays open across messages
+- Words: "Find in Message…", "Find Next", "Find Previous", "Done"; View › "Actual Size" ⌘0, "Zoom In" ⌘+, "Zoom Out" ⌘−; File › "Print…" ⌘P
+- Access: chevrons have labels "Previous Match" / "Next Match" and tooltips with shortcuts
+- Snapshot: `find`
+Status: done
 
 ### S-024 Row context menu does more than export
 As the user, I right-click a row to Quick Look, Copy Sender Address, Copy Subject, Search Messages from Sender, or Save Attachments.

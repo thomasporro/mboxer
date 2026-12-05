@@ -237,6 +237,7 @@ struct Reader: View {
                 if current == nil && (slow || shown == nil) { ProgressView() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .bottom) { if model.showFind { FindBar().padding(14) } }
             .onChange(of: current?.map(\.id)) { _, ids in if ids != nil { shown = current } }
             .onAppear { shown = current }
             .task(id: current == nil) {
