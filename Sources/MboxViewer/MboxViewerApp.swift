@@ -19,6 +19,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             model.openLast()
         }
+        if let dir = Snapshot.dir {
+            let fixture = model.file?.url ?? CommandLine.arguments.dropFirst().first { $0.hasSuffix(".mbox") }.map { URL(fileURLWithPath: $0) }
+            Task { await Snapshot.run(model, dir: dir, fixture: fixture) }
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) { model.clearPreviews() }
