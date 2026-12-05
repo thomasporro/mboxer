@@ -62,6 +62,7 @@ final class AppModel: ObservableObject {
     private var bodyIndexFlag: CancelFlag?
     private var bodySearchTask: Task<Void, Never>?
     private var exportFlag: CancelFlag?
+    private var openFlag: CancelFlag?   // the open in progress; a newer open or close() cancels it
     private static let lastMailboxKey = "lastMailboxPath"
 
     func meta(_ id: Int) -> MessageMeta? { byID.indices.contains(id) ? byID[id] : nil }
@@ -83,6 +84,8 @@ final class AppModel: ObservableObject {
 
     /// Back to the empty window: no mailbox open.
     func close() {
+        openFlag?.cancelled = true
+        openFlag = nil
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
         file = nil; messages = []; filtered = []; labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
@@ -93,28 +96,34 @@ final class AppModel: ObservableObject {
     func open(_ url: URL) {
         close()
         indexing = true
+        let flag = CancelFlag()
+        openFlag = flag
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 let t0 = Date()
                 let f = try MboxFile(url: url)
-                let (idx, cached) = try IndexStore.loadOrBuild(f) { p in
-                    Task { @MainActor in self?.progress = p }
-                }
+                let (idx, cached) = try IndexStore.loadOrBuild(f, progress: { p in
+                    Task { @MainActor in if self?.openFlag === flag { self?.progress = p } }
+                }, isCancelled: { flag.cancelled })
                 let fields = idx.messages.map(SearchFields.init)
                 let secs = Date().timeIntervalSince(t0)
-                await self?.finishOpen(f, idx, fields: fields, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs))
+                await self?.finishOpen(f, idx, fields: fields, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs), flag)
             } catch {
-                await self?.fail("Could not open \(url.lastPathComponent): \(error.localizedDescription)")
+                await self?.fail("Could not open \(url.lastPathComponent): \(error.localizedDescription)", flag)
             }
         }
     }
 
-    private func fail(_ msg: String) {
+    private func fail(_ msg: String, _ flag: CancelFlag) {
+        guard openFlag === flag, !flag.cancelled else { return }   // superseded by a newer open or close
+        openFlag = nil
         indexing = false
         errorMessage = msg
     }
 
-    private func finishOpen(_ f: MboxFile, _ idx: MboxIndex, fields: [SearchFields], info: String) {
+    private func finishOpen(_ f: MboxFile, _ idx: MboxIndex, fields: [SearchFields], info: String, _ flag: CancelFlag) {
+        guard openFlag === flag, !flag.cancelled else { return }   // superseded by a newer open or close
+        openFlag = nil
         byID = idx.messages
         threadIDs = Dictionary(grouping: idx.messages.map(\.id), by: { idx.messages[$0].thread })
         self.fields = fields
@@ -254,7 +263,9 @@ final class AppModel: ObservableObject {
 
     // MARK: export
 
-    func exportSelected() {
+    /// Exports `rows` (the right-clicked rows), or the selection.
+    func exportSelected(_ rows: Set<Int>? = nil) {
+        let selection = rows ?? selection
         // In conversation mode a selected row stands for its whole thread.
         let ids = groupThreads ? Set(selection.flatMap { id in meta(id).flatMap { threadIDs[$0.thread] } ?? [id] }) : selection
         let metas = messages.filter { ids.contains($0.id) }

@@ -107,7 +107,9 @@ public enum MboxScanner {
             && isAlpha(p[i + 5]) && isAlpha(p[i + 6]) && isAlpha(p[i + 7])
     }
 
-    public static func scan(_ data: Data, progress: ((Double) -> Void)? = nil) -> [MessageMeta] {
+    /// Returns [] when cancelled; callers check `isCancelled` again before trusting the result.
+    public static func scan(_ data: Data, progress: ((Double) -> Void)? = nil,
+                            isCancelled: () -> Bool = { false }) -> [MessageMeta] {
         data.withUnsafeBytes { raw -> [MessageMeta] in
             let n = raw.count
             guard n > 0, let p = raw.bindMemory(to: UInt8.self).baseAddress else { return [] }
@@ -119,7 +121,11 @@ public enum MboxScanner {
                 let at = offset(p, hit) + 1
                 if isFromLine(p, at, n) { starts.append(at) }
                 pos = at
-                if pos - lastReport > 64 << 20 { lastReport = pos; progress?(Double(pos) / Double(n) * 0.7) }
+                if pos - lastReport > 16 << 20 {
+                    if isCancelled() { return [] }
+                    lastReport = pos
+                    progress?(Double(pos) / Double(n) * 0.7)
+                }
             }
             var out: [MessageMeta] = []
             out.reserveCapacity(starts.count)
@@ -133,7 +139,10 @@ public enum MboxScanner {
                 if k + 1 < starts.count, msgEnd > msgStart, p[msgEnd - 1] == 13 { msgEnd -= 1 }
                 msgEnd = max(msgEnd, msgStart)
                 out.append(meta(id: k, p, msgStart, msgEnd, fromLine: fromLine))
-                if k % 500 == 0 { progress?(0.7 + 0.3 * Double(k) / Double(starts.count)) }
+                if k % 500 == 0 {
+                    if isCancelled() { return [] }
+                    progress?(0.7 + 0.3 * Double(k) / Double(starts.count))
+                }
             }
             progress?(1)
             return out
@@ -219,7 +228,8 @@ public enum IndexStore {
     }
 
     /// Returns a cached index if the file is unchanged, otherwise scans once and saves the index.
-    public static func loadOrBuild(_ f: MboxFile, progress: ((Double) -> Void)? = nil) throws -> (index: MboxIndex, cached: Bool) {
+    public static func loadOrBuild(_ f: MboxFile, progress: ((Double) -> Void)? = nil,
+                                   isCancelled: () -> Bool = { false }) throws -> (index: MboxIndex, cached: Bool) {
         let path = f.url.resolvingSymlinksInPath().path
         let stamp = try fileStamp(f.url)
         let cache = cacheURL(for: path)
@@ -228,7 +238,8 @@ public enum IndexStore {
             return (idx, true)
         }
         let idx = MboxIndex(version: MboxIndex.currentVersion, path: path, size: stamp.size, mtime: stamp.mtime,
-                            messages: MboxScanner.scan(f.data, progress: progress))
+                            messages: MboxScanner.scan(f.data, progress: progress, isCancelled: isCancelled))
+        if isCancelled() { throw CancellationError() }   // never cache a partial scan
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? JSONEncoder().encode(idx).write(to: cache, options: .atomic)  // a failed cache write only costs a rescan
         return (idx, false)

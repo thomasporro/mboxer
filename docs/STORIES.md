@@ -20,14 +20,14 @@ Screens: list
 Acceptance:
 - [unit] Context-menu export passes the clicked ids, not `model.selection` (Style.swift:253).
 - [manual] Right-click unselected row → Export → one .eml with that subject.
-Status: todo
+Status: done
 
 ### S-003 Opening a second file while indexing shows the second file
 As the user, I open file B while A is still indexing; B wins.
 Acceptance:
 - [unit] `open()` cancels the running scan; stale `finishOpen`/progress from A are ignored (open token).
 - [manual] Open A, then B within a second: window shows B's count.
-Status: todo
+Status: done
 
 ### S-004 Views redraw only for what they read
 As the user, I scroll the list while the body index builds and it does not stutter.

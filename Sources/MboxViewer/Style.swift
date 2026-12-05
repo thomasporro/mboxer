@@ -253,7 +253,7 @@ extension View {
     func exportContextMenu(_ model: AppModel) -> some View {
         contextMenu(forSelectionType: Int.self) { ids in
             let noun = model.groupThreads ? "Conversation" : "Message"
-            Button("Export \(ids.count == 1 ? noun : "\(ids.count) \(noun)s") as .eml…") { model.exportSelected() }
+            Button("Export \(ids.count == 1 ? noun : "\(ids.count) \(noun)s") as .eml…") { model.exportSelected(ids) }
                 .disabled(ids.isEmpty || model.exportProgress != nil)
         }
     }
