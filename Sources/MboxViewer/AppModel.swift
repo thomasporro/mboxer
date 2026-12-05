@@ -392,29 +392,49 @@ func chooseFolder(prompt: String) -> URL? {
 }
 
 
-/// First words of each message's text for two-line rows, parsed off the main thread on demand.
+/// Lets at most `limit` callers run at once; the rest wait in order.
 @MainActor
-final class SnippetStore: ObservableObject {
-    @Published private(set) var cache: [Int: String] = [:]
-    private var pending = Set<Int>()
+final class Gate {
+    private let limit: Int
+    private var running = 0
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    init(_ limit: Int) { self.limit = limit }
+
+    func enter() async {
+        while running >= limit { await withCheckedContinuation { waiters.append($0) } }
+        running += 1
+    }
+
+    func leave() {
+        running -= 1
+        if !waiters.isEmpty { waiters.removeFirst().resume() }
+    }
+}
+
+/// First words of each message's text for two-line rows, parsed off the main thread when a row asks.
+/// Not observable: each row keeps its own snippet, so one arriving never redraws the others.
+@MainActor
+final class SnippetStore {
+    private var cache: [Int: String] = [:]
+    private let gate = Gate(4)
     var file: MboxFile? {
-        didSet { cache = [:]; pending = [] }
+        didSet { cache = [:] }
     }
 
-    func snippet(_ m: MessageMeta) -> String? {
+    func cached(_ id: Int) -> String? { cache[id] }
+
+    /// Call from the row's `.task`: a row scrolled away before its turn is skipped.
+    func load(_ m: MessageMeta) async -> String? {
         if let s = cache[m.id] { return s }
-        guard let file, !pending.contains(m.id) else { return nil }
-        pending.insert(m.id)
-        Task.detached(priority: .utility) { [weak self] in
+        await gate.enter()
+        defer { gate.leave() }
+        guard !Task.isCancelled, let file else { return nil }
+        let s = await Task.detached(priority: .utility) {
             let text = ParsedMessage(data: file.rawMessage(m), forDisplay: false).searchText
-            let words = text.split(whereSeparator: \.isWhitespace).prefix(40).joined(separator: " ")
-            await self?.store(m.id, String(words.prefix(200)), file)
-        }
-        return nil
-    }
-
-    private func store(_ id: Int, _ s: String, _ f: MboxFile) {
-        guard f === file else { return }   // mailbox changed meanwhile
-        cache[id] = s
+            return String(text.split(whereSeparator: \.isWhitespace).prefix(40).joined(separator: " ").prefix(200))
+        }.value
+        guard file === self.file else { return nil }   // mailbox changed meanwhile
+        cache[m.id] = s
+        return s
     }
 }
