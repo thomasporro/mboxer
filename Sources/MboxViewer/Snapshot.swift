@@ -1,0 +1,68 @@
+import AppKit
+
+/// Snapshot mode: `MBOXVIEWER_SNAPSHOT=<dir> MboxViewer <fixture.mbox>` saves one PNG per page in light and dark, then quits.
+/// `MBOXVIEWER_SNAPSHOT_PAGES=list,reader` limits the pages. Never point it at a private mailbox.
+@MainActor
+enum Snapshot {
+    static let dir = ProcessInfo.processInfo.environment["MBOXVIEWER_SNAPSHOT"]
+    static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
+    static let allPages = ["empty", "list", "reader", "conversation", "search-none", "multi", "settings"]
+
+    static func run(_ model: AppModel, dir: String, fixture: URL?) async {
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let wanted = ProcessInfo.processInfo.environment["MBOXVIEWER_SNAPSHOT_PAGES"].flatMap { $0.isEmpty ? nil : $0 }?.split(separator: ",").map(String.init) ?? allPages
+        let savedGroup = model.groupThreads   // restored at the end: snapshots must not change the user's settings
+        for _ in 0 ..< 100 where model.file == nil && fixture != nil { try? await Task.sleep(for: .milliseconds(100)) }   // launch open
+        mainWindow?.setContentSize(NSSize(width: 1300, height: 860))
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        for (mode, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            NSApp.appearance = NSAppearance(named: look)
+            for page in allPages where wanted.contains(page) {
+                if page == "empty" { model.close() } else if model.file == nil, let fixture { model.open(fixture) }
+                while model.indexing { try? await Task.sleep(for: .milliseconds(100)) }
+                model.groupThreads = page == "conversation"
+                model.searchText = page == "search-none" ? "zzqx-no-match" : ""
+                let ids = model.filtered.map(\.id)
+                switch page {
+                case "reader": model.selection = Set(ids.prefix(1))
+                case "conversation": model.selection = Set(model.filtered.first { model.threadCount($0) > 1 }.map { [$0.id] } ?? [])
+                case "multi": model.selection = Set(ids.prefix(3))
+                default: model.selection = []
+                }
+                if page == "settings" { NotificationCenter.default.post(name: openSettings, object: nil) }
+                try? await Task.sleep(for: .milliseconds(1500))   // let lists, web views and glass settle
+                let main = mainWindow
+                let settings = NSApp.windows.first { $0.isVisible && $0 !== main && $0.frame.width > 200 }
+                let window = page == "settings" ? settings : main
+                if let window { capture(window, "\(dir)/\(page)-\(mode).png") } else { log("SNAPSHOT \(page)-\(mode): no window") }
+                settings?.close()
+            }
+        }
+        model.groupThreads = savedGroup
+        log("SNAPSHOT done \(dir)")
+        NSApp.terminate(nil)
+    }
+
+    static var mainWindow: NSWindow? {
+        NSApp.windows.first { $0.isVisible && $0.canBecomeMain && $0.title != "General" && !$0.title.contains("Settings") }
+    }
+
+    static func capture(_ w: NSWindow, _ path: String) {
+        w.makeKeyAndOrderFront(nil)
+        try? FileManager.default.removeItem(atPath: path)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        p.arguments = ["-x", "-o", "-l", "\(w.windowNumber)", path]
+        try? p.run()
+        p.waitUntilExit()
+        if FileManager.default.fileExists(atPath: path) { return log("SNAPSHOT \(path)") }
+        // No Screen Recording permission: draw the view hierarchy (no glass, no web content).
+        guard let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return log("SNAPSHOT \(path): failed") }
+        v.cacheDisplay(in: v.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+        log("SNAPSHOT \(path) (fallback: no Screen Recording permission)")
+    }
+
+    static func log(_ s: String) { FileHandle.standardError.write(Data((s + "\n").utf8)) }
+}

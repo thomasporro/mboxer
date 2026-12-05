@@ -81,12 +81,18 @@ final class AppModel: ObservableObject {
         open(URL(fileURLWithPath: p))
     }
 
-    func open(_ url: URL) {
+    /// Back to the empty window: no mailbox open.
+    func close() {
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
         file = nil; messages = []; filtered = []; labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
-        selectedLabel = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; bodySearching = false
-        indexing = true; progress = 0; info = ""
+        selectedLabel = ""; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; bodySearching = false
+        indexing = false; progress = 0; info = ""; failedCount = 0
+    }
+
+    func open(_ url: URL) {
+        close()
+        indexing = true
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 let t0 = Date()
@@ -122,7 +128,7 @@ final class AppModel: ObservableObject {
         file = f
         snippets.file = f
         indexing = false
-        UserDefaults.standard.set(f.url.path, forKey: Self.lastMailboxKey)
+        if Snapshot.dir == nil { UserDefaults.standard.set(f.url.path, forKey: Self.lastMailboxKey) }   // snapshots use a fixture
         refilter()
         startBodyIndex(f, idx.messages)
         // Test hook: MBOXVIEWER_SELECT=<row> selects that row after opening.

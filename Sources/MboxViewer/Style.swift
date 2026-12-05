@@ -166,12 +166,12 @@ struct LabelChips: View {
     }
 }
 
+/// Message count of a conversation row; takes the count, not the model, so table cells being torn down never need the environment.
 struct ThreadBadge: View {
-    @EnvironmentObject var model: AppModel
-    let m: MessageMeta
+    let n: Int
 
     var body: some View {
-        if model.groupThreads, case let n = model.threadCount(m), n > 1 {
+        if n > 1 {
             Text("\(n)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 .padding(.horizontal, 5).background(.quaternary, in: Capsule())
                 .help("\(n) messages in this conversation")

@@ -12,7 +12,7 @@ Screens: all snapshot pages above
 Acceptance:
 - [self] `MBOXVIEWER_SNAPSHOT=<dir>` writes one PNG per page (light + dark) using a small fixture mbox in Tests/, then quits.
 - [snap] No page shows message text from the private test file.
-Status: todo
+Status: done
 
 ### S-002 Export from the right-click menu exports the clicked rows
 As the user, I right-click a row that is not selected and choose Export; that row is exported.

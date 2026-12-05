@@ -34,6 +34,7 @@ struct ContentView: View {
         .onAppear {   // test hook: MBOXVIEWER_SETTINGS=<tab> opens Settings on that tab
             if ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS"] != nil { openSettings() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: Snapshot.openSettings)) { _ in openSettings() }
         .onChange(of: groupThreads) { _, v in if model.groupThreads != v { model.groupThreads = v } }   // set in Settings
     }
 
@@ -429,7 +430,7 @@ struct MessageTable: View {
             TableColumn("Subject", value: \.subject) { m in
                 HStack {
                     Text(m.subject.isEmpty ? "(no subject)" : m.subject).lineLimit(1)
-                    ThreadBadge(m: m)
+                    ThreadBadge(n: model.groupThreads ? model.threadCount(m) : 1)
                 }
             }
             .width(min: 150, ideal: 480)
@@ -451,7 +452,7 @@ struct MessageList: View {
 
     var body: some View {
         List(model.filtered, selection: $model.selection) { m in
-            MessageRow(m: m, snippets: model.snippets)
+            MessageRow(m: m, threadCount: model.groupThreads ? model.threadCount(m) : 1, snippets: model.snippets)
         }
         .listStyle(.inset)
         .exportContextMenu(model)
@@ -460,6 +461,7 @@ struct MessageList: View {
 
 struct MessageRow: View {
     let m: MessageMeta
+    let threadCount: Int
     @ObservedObject var snippets: SnippetStore
 
     var body: some View {
@@ -468,7 +470,7 @@ struct MessageRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(m.sender).fontWeight(.semibold).lineLimit(1).help(m.from)
-                    ThreadBadge(m: m)
+                    ThreadBadge(n: threadCount)
                     Spacer()
                     Text(Fmt.smart(m.date)).font(.caption).foregroundStyle(.secondary)
                         .help(m.date.map { Fmt.full.string(from: $0) } ?? "")
