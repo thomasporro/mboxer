@@ -300,7 +300,7 @@ As the user, with the reader taking most of the window, a search with no results
 Screens: search-none
 Acceptance:
 - [snap] Icon, title and buttons visible in a short list pane.
-Status: todo
+Status: done
 
 ### S-034 Load Remote Images only for email with remote images
 As the user, reading a plain-text email, the Load Remote Images toolbar button and menu item are disabled.
