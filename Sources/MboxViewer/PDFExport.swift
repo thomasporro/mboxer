@@ -55,13 +55,18 @@ final class PDFExport: NSObject, WKNavigationDelegate {
             out
             """) as? [Double] ?? []
         guard let height = spans.first else { throw CocoaError(.fileWriteUnknown) }
-        let pdfConfig = WKPDFConfiguration()
-        pdfConfig.rect = CGRect(x: 0, y: 0, width: width, height: height)
-        let tall = try await web.pdf(configuration: pdfConfig)
         var blocked: [(Double, Double)] = []
         var i = 1
         while i + 1 < spans.count { blocked.append((spans[i], spans[i + 1])); i += 2 }
-        try Self.paginate(tall, height: height, blocked: blocked, footer: PrintHTML.subject(items), to: url)
+        // One WebKit PDF per page slice: a single tall page would be cut off at PDF's 14,400 pt page limit.
+        let cuts = Self.cuts(height: height, blocked: blocked)
+        var slices: [Data] = []
+        for k in 0 ..< cuts.count - 1 {
+            let c = WKPDFConfiguration()
+            c.rect = CGRect(x: 0, y: cuts[k], width: width, height: cuts[k + 1] - cuts[k])
+            slices.append(try await web.pdf(configuration: c))
+        }
+        try Self.compose(slices, footer: PrintHTML.subject(items), to: url)
     }
 
     static let paper = CGSize(width: 595, height: 842)   // grid: ok A4 paper in points
@@ -88,16 +93,13 @@ final class PDFExport: NSObject, WKNavigationDelegate {
         NSGraphicsContext.restoreGraphicsState()
     }
 
-    /// Cuts one tall PDF page into A4 pages, each cut in a gap between lines and images when there is one.
-    static func paginate(_ data: Data, height: Double, blocked: [(Double, Double)], footer: String, to url: URL) throws {
-        guard let page = PDFDocument(data: data)?.page(at: 0) else { throw CocoaError(.fileWriteUnknown) }
-        let box = page.bounds(for: .mediaBox)
-        let scale = box.height / height   // PDF points per CSS pixel (1 at page zoom 1)
-        let usable = Double(paper.height - 2 * margin - footerHeight) / scale
+    /// Where the pages break, in CSS pixels (1 px = 1 pt at page zoom 1): each cut in a gap between lines and images,
+    /// moved up out of anything it would split, but never by more than a third of a page.
+    static func cuts(height: Double, blocked: [(Double, Double)]) -> [Double] {
+        let usable = Double(paper.height - 2 * margin - footerHeight)
         var cuts: [Double] = [0]
         while let last = cuts.last, last + usable < height {
             var y = last + usable
-            // Move the cut up out of any line or image it would split, but never more than a third of a page.
             var moved = true
             while moved {
                 moved = false
@@ -106,19 +108,22 @@ final class PDFExport: NSObject, WKNavigationDelegate {
             cuts.append(y)
         }
         cuts.append(height)
+        return cuts
+    }
+
+    /// Places each slice at the top of an A4 page, with the footer.
+    static func compose(_ slices: [Data], footer: String, to url: URL) throws {
         var media = CGRect(origin: .zero, size: paper)
         guard let ctx = CGContext(url as CFURL, mediaBox: &media, nil) else { throw CocoaError(.fileWriteUnknown) }
-        for k in 0 ..< cuts.count - 1 {
-            let y0 = cuts[k], y1 = cuts[k + 1]
+        for (k, data) in slices.enumerated() {
+            guard let page = PDFDocument(data: data)?.page(at: 0) else { throw CocoaError(.fileWriteUnknown) }
+            let box = page.bounds(for: .mediaBox)
             ctx.beginPDFPage(nil)
             ctx.saveGState()
-            let top = paper.height - margin
-            ctx.clip(to: CGRect(x: margin, y: top - CGFloat(y1 - y0) * scale, width: paper.width - 2 * margin,
-                                height: CGFloat(y1 - y0) * scale))
-            ctx.translateBy(x: margin, y: top - box.height + CGFloat(y0) * scale)
+            ctx.translateBy(x: margin, y: paper.height - margin - box.height)
             page.draw(with: .mediaBox, to: ctx)
             ctx.restoreGState()
-            drawFooter(footer, page: k + 1, of: cuts.count - 1, in: ctx)
+            drawFooter(footer, page: k + 1, of: slices.count, in: ctx)
             ctx.endPDFPage()
         }
         ctx.closePDF()

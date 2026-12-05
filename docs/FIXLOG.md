@@ -86,3 +86,11 @@ Cause: `MessageSkeleton` had a fixed height (header plus four body lines) and fi
 Fix: `ViewThatFits` picks four, two or no body lines; bars take a maximum width and shrink; the view clips as a last resort.
 `MBOXVIEWER_WINDOW=WxH` snapshots a smaller window.
 Rule: Every placeholder or overlay must have a compact form; snapshot it in a cramped pane before calling it done.
+
+## Long conversations lost their end in the PDF
+Symptom: exporting a long conversation (two emails of ~200 paragraphs) dropped the end of the second email.
+Cause: the page was rendered as one tall PDF page and then cut into A4 pages; PDF pages stop at 14,400 pt, so
+everything below that was lost.
+Fix: page breaks are computed from the layout first, then WebKit renders one PDF per page slice (`WKPDFConfiguration.rect`),
+each placed on its A4 page. Checked with a 38-page export: both emails end on the last page.
+Rule: Never build a single PDF page taller than 14,400 pt; render page-sized slices.
