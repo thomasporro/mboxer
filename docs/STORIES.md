@@ -118,14 +118,14 @@ Status: done
 As the user, I open a non-mbox file and get "Couldn't Open Mailbox" with the reason.
 Acceptance:
 - [unit] 0 messages found → specific error, not an empty list.
-- [manual] Open panel lists .mbox files (others greyed unless Options allow).
+- [manual] Open panel lists .mbox files (others greyed unless Options allow). (dropped: Takeout files without the extension would be greyed out)
 - [self] Body-index failure shows in the status bar, not a modal alert.
 UX:
 - Flow: open a file with no messages -> alert -> OK -> empty window (or previous state)
 - Surface: alert (the action the person just took failed and needs a new choice)
 - Words: title "Couldn't Open Mailbox"; message "“<name>” contains no messages. Choose an .mbox file, such as one from Google Takeout."; other failures: "Couldn't Open Mailbox" + the system reason. Body-index failure: status bar "Message text search unavailable", no alert.
 - Access: OK is the default button
-Status: todo
+Status: done
 
 ### S-014 Status bar shows only useful counts
 As the user, I see the unreadable-message count only when there are some.

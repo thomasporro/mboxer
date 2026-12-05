@@ -41,7 +41,7 @@ struct ContentView: View {
                     .allowsHitTesting(false)
             }
         }
-        .alert("Error", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+        .alert(model.errorTitle, isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") {}
         } message: {
             Text(model.errorMessage ?? "")
