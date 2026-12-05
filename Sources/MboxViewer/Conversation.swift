@@ -183,7 +183,7 @@ enum ConversationHTML {
         .mbv-exp{display:inline-flex;width:24px;height:24px;margin:-4px -8px -4px -4px;border-radius:50%;align-items:center;justify-content:center;color:var(--dim)!important}
         .mbv-exp:hover{background:var(--hover);color:var(--text)!important}
         .mbv-exp:focus-visible{outline:3px solid var(--focus)!important}
-        .mbv-exp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+        .mbv-exp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}   /* grid: ok icon stroke width */
         .mbv-snip{grid-column:2/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
         .mbv-card[open] .mbv-snip{display:none}
         .mbv-body{margin:0 8px 8px;padding:12px 16px;background:#fff;color:#222;border-radius:16px;overflow-x:auto}
