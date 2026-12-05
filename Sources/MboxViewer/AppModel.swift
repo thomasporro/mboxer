@@ -18,6 +18,9 @@ final class AppModel {
     private(set) var file: MboxFile?
     private(set) var messages: [MessageMeta] = []   // in sortOrder
     private(set) var filtered: [MessageMeta] = []
+    /// Changes with every new result set. The list is rebuilt rather than diffed: SwiftUI's Table diff of 21k rows
+    /// on the main thread froze typing for up to 0.3 s; a fresh NSTableView only builds the rows on screen.
+    private(set) var rowsVersion = 0
     /// Most frequent senders in `filtered` (From chip), computed with it off the main thread.
     private(set) var topSenders: [TopSender] = []
     private(set) var labelCounts: [LabelCount] = []
@@ -180,6 +183,7 @@ final class AppModel {
         }
         // Test hook: MBOXVIEWER_SEARCH=<query> searches at launch.
         if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH"] { searchText = q }
+        if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_TYPE_TEST"] { Task { await PerfProbe.typeTest(self, query: q) } }
         if ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH_OPTIONS"] != nil {
             Task { try? await Task.sleep(for: .seconds(1)); showSearchOptions = true }
         }
@@ -194,12 +198,15 @@ final class AppModel {
             if debounce {
                 try? await Task.sleep(for: .milliseconds(100))
                 if Task.isCancelled { return }
+                // Message-text hits are on their way and refilter when they land: show both at once, one list rebuild.
+                if let self, self.bodyIndex != nil, self.bodySearching { return }
             }
             let (rows, top) = await Task.detached(priority: .userInitiated) {
                 let rows = MessageFilter.rows(messages, query: query, label: label, hits: hits, fields: fields, oneRowPerThread: group)
                 return (rows, MessageFilter.topSenders(rows))
             }.value
             guard let self, !Task.isCancelled else { return }
+            if rows.map(\.id) != self.filtered.map(\.id) { self.rowsVersion += 1 }
             self.filtered = rows
             if top != self.topSenders { self.topSenders = top }
             let shown = Set(rows.map(\.id))
@@ -313,7 +320,7 @@ final class AppModel {
         guard let index = bodyIndex else { bodySearching = bodyIndexProgress != nil; return }  // resumes when ready
         bodySearching = true
         bodySearchTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(200))
+            try? await Task.sleep(for: .milliseconds(100))   // same pause as the header filter; a lookup takes ~25 ms
             if Task.isCancelled { return }
             let found = await Task.detached(priority: .userInitiated) { missing.map { ($0, index.matches($0)) } }.value
             guard let self, !Task.isCancelled else { return }
