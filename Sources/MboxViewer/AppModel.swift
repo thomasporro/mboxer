@@ -331,9 +331,9 @@ final class AppModel {
         selection = [filtered[j].id]
     }
 
-    /// Quick Look the selected message as an .eml (Mail's previewer draws it).
-    func quickLookSelected() {
-        guard let file, selection.count == 1, let id = selection.first, let m = meta(id) else { return }
+    /// Quick Look one message (default: the selected one) as an .eml; Mail's previewer draws it.
+    func quickLook(_ id: Int? = nil) {
+        guard let file, let id = id ?? (selection.count == 1 ? selection.first : nil), let m = meta(id) else { return }
         clearPreviews()
         let dir = Self.previewDir.appendingPathComponent(UUID().uuidString, isDirectory: true)
         do {
@@ -350,9 +350,7 @@ final class AppModel {
 
     /// Exports `rows` (the right-clicked rows), or the selection.
     func exportSelected(_ rows: Set<Int>? = nil) {
-        let selection = rows ?? selection
-        // In conversation mode a selected row stands for its whole thread.
-        let ids = groupThreads ? Set(selection.flatMap { id in meta(id).flatMap { threadIDs[$0.thread] } ?? [id] }) : selection
+        let ids = messageIDs(rows ?? selection)
         let metas = messages.filter { ids.contains($0.id) }
         guard let file, !metas.isEmpty, exportProgress == nil, let dir = chooseFolder(prompt: "Export") else { return }
         let flag = CancelFlag()
@@ -367,6 +365,24 @@ final class AppModel {
                 if i % 20 == 0 { await self?.setExportProgress(i + 1, metas.count) }
             }
             await self?.finishExport(urls, dir: dir, failure: failure)
+        }
+    }
+
+    /// In conversation mode a row stands for its whole thread.
+    func messageIDs(_ rows: Set<Int>) -> Set<Int> {
+        groupThreads ? Set(rows.flatMap { id in meta(id).flatMap { threadIDs[$0.thread] } ?? [id] }) : rows
+    }
+
+    /// Saves the attachments of right-clicked rows; parses those messages off the main thread first.
+    func saveAttachments(of rows: Set<Int>) {
+        guard let file else { return }
+        let metas = messageIDs(rows).compactMap(meta).filter { !$0.attachments.isEmpty }
+        guard !metas.isEmpty else { return }
+        Task {
+            let parts = await Task.detached(priority: .userInitiated) {
+                metas.flatMap { ParsedMessage(data: file.rawMessage($0)).attachments }
+            }.value
+            saveAll(parts)
         }
     }
 

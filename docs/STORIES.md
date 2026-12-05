@@ -198,7 +198,12 @@ As the user, I right-click a row to Quick Look, Copy Sender Address, Copy Subjec
 Depends: S-002
 Acceptance:
 - [manual] Each item acts on the clicked rows.
-Status: todo
+UX:
+- Flow: right-click a row (selected or not) -> item acts on the clicked rows
+- Surface: context menu (same actions as the menu bar, scoped to the clicked rows)
+- Words: "Quick Look", "Copy Sender Address(es)", "Copy Subject(s)", "Search Messages from Sender" (puts from:<address> in Search), "Save Attachments…", "Export Message…" / "Export 3 Messages…" (Conversation in conversation mode)
+- States: Quick Look and Search only for one row; Save Attachments… disabled when no clicked message has attachments
+Status: done
 
 ### S-025 Multi-selection offers its actions
 As the user, with several messages selected, the detail shows "N Messages Selected" with Export and Save Attachments buttons.
