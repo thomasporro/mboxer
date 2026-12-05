@@ -75,7 +75,7 @@ struct ContentView: View {
             }
             .background(.background)
         }
-        .onKeyPress(.space) { model.quickLookSelected(); return .handled }   // Space previews, as in Finder and Mail
+        .onKeyPress(.space) { model.quickLook(); return .handled }   // Space previews, as in Finder and Mail
         .safeAreaInset(edge: .bottom) { StatusBar() }   // rows scroll under the floating glass bar
         .paneCard()
     }
