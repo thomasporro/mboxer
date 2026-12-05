@@ -29,7 +29,8 @@ enum Snapshot {
                 await model.filtersSettled()
                 let ids = model.filtered.map(\.id)
                 switch page {
-                case "reader", "find": model.selection = Set(ids.prefix(1))
+                case "reader": model.selection = Set(model.filtered.first { !$0.attachments.isEmpty }.map { [$0.id] } ?? [])   // To, Cc and attachments
+                case "find": model.selection = Set(ids.prefix(1))
                 case "conversation": model.selection = Set(model.filtered.first { model.threadCount($0) > 1 }.map { [$0.id] } ?? [])
                 case "multi": model.selection = Set(ids.prefix(3))
                 default: model.selection = []

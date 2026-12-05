@@ -310,6 +310,16 @@ Acceptance:
 - [manual] Plain-text email: button and Message › Load Remote Images disabled; newsletter: enabled.
 Status: done
 
+### S-035 To and Cc read as part of the sender header
+As the user, I see who an email went to right under the sender, aligned with the name.
+Screens: reader
+UX:
+- Surface: inline under the sender in each card; click a line to show every name with its address
+- States: collapsed "To  Anna, Bruno, Carla and 12 others ›", expanded chevron turns down; hover shows a soft background
+- Access: labels "To"/"Cc"/"Bcc" in a fixed column so names line up; chevron is CSS (no text glyph read aloud); no animation with Reduce Motion
+- Snapshot: `reader` now shows the fixture email with To, Cc and an attachment
+Status: done
+
 ## Later
 - (empty)
 
