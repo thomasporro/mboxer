@@ -7,7 +7,7 @@ Apple's look first (see the mac-design rules); tokens cover only what the system
 - Spacing comes from `Space`: `xs 4`, `sm 8`, `md 12`, `lg 16`, `xl 20`, `xxl 24`, `section 32`. Raw numbers only 0, 1, 2 or multiples of 4.
 - Panes sit `Space.sm` from the window edges and from each other; floating bars and pills sit `Space.md` inside a pane.
 - The reader page is HTML: its CSS uses the same steps by hand (12/16 px paddings, 32 px avatars, 24/16 px concentric radii).
-  Cards share the floating header's 12 pt inset (page padding 2 + the 10 px scrollbar on the right).
+  Cards share the floating header's 12 pt inset on both sides; the page uses overlay scrollers, so no gutter.
 - Check: `tools/grid-lint.sh`, and `swift tools/check-layout.swift /tmp/MboxViewer-shots/*-layout.json` after `scripts/snap.sh`.
 
 ## Motion (`Sources/MboxViewer/Motion.swift`)
