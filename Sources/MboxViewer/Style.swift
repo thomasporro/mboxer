@@ -1,0 +1,260 @@
+import AppKit
+import MboxCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+enum Fmt {
+    static let full: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .full
+        f.timeStyle = .medium
+        return f
+    }()
+    static let medium: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .medium
+        f.timeStyle = .short
+        return f
+    }()
+    private static func template(_ t: String) -> DateFormatter {
+        let f = DateFormatter()
+        f.setLocalizedDateFormatFromTemplate(t)
+        return f
+    }
+    private static let time = template("jmm")
+    private static let weekday = template("EEEE")
+    private static let dayMonth = template("dMMM")
+    private static let short: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .short
+        return f
+    }()
+
+    /// Mail-style: the time today, the weekday this week, day and month this year, else the short date.
+    static func smart(_ d: Date?) -> String {
+        guard let d else { return "—" }
+        let cal = Calendar.current
+        if cal.isDateInToday(d) { return time.string(from: d) }
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: .now)).day ?? 99
+        if (1 ..< 7).contains(days) { return weekday.string(from: d) }
+        if cal.isDate(d, equalTo: .now, toGranularity: .year) { return dayMonth.string(from: d) }
+        return short.string(from: d)
+    }
+}
+
+/// Gmail's built-in labels as Takeout writes them (English and Italian), in sidebar order.
+enum GmailLabels {
+    static let system: [(names: [String], icon: String)] = [
+        (["Inbox", "Posta in arrivo"], "tray"),
+        (["Starred", "Speciali"], "star"),
+        (["Important", "Importanti"], "flag"),
+        (["Sent", "Posta inviata"], "paperplane"),
+        (["Drafts", "Bozze"], "doc"),
+        (["Archived", "Archiviata"], "archivebox"),
+        (["Opened", "Aperto"], "envelope.open"),
+        (["Unread", "Non letti"], "envelope.badge"),
+        (["Chat"], "bubble.left"),
+        (["Spam"], "xmark.bin"),
+        (["Trash", "Cestino"], "trash"),
+    ]
+    static let categoryPrefixes = ["Categoria: ", "Category ", "Category: "]
+
+    static func systemRank(_ l: String) -> Int? { system.firstIndex { $0.names.contains(l) } }
+    static func icon(_ l: String) -> String { systemRank(l).map { system[$0].icon } ?? "tag" }
+    static func isCategory(_ l: String) -> Bool { categoryPrefixes.contains { l.hasPrefix($0) } }
+    static func categoryName(_ l: String) -> String {
+        categoryPrefixes.first { l.hasPrefix($0) }.map { String(l.dropFirst($0.count)) } ?? l
+    }
+    static func isUser(_ l: String) -> Bool { systemRank(l) == nil && !isCategory(l) }
+}
+
+/// Stable colour per string (labels, senders); String.hashValue changes every launch.
+func stableHue(_ s: String) -> Double {
+    var h: UInt64 = 0xcbf29ce484222325
+    for b in s.lowercased().utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
+    return Double(h % 360) / 360
+}
+
+func stableColor(_ s: String) -> Color { Color(hue: stableHue(s), saturation: 0.6, brightness: 0.62) }  // dark enough for white initials
+
+/// The address inside "Name <addr>", or the whole value.
+func emailAddress(_ raw: String) -> String {
+    guard let a = raw.firstIndex(of: "<"), let b = raw[a...].firstIndex(of: ">") else {
+        return raw.trimmingCharacters(in: .whitespaces)
+    }
+    return String(raw[raw.index(after: a) ..< b])
+}
+
+/// Each recipient of an address header as (display name, address).
+func addressEntries(_ raw: String) -> [(name: String, addr: String)] {
+    let names = MIME.displayNames(raw)
+    var items: [String] = [], cur = "", quoted = false, angle = false
+    for ch in raw {   // same split as MIME.displayNames: commas outside quotes and <>
+        if ch == "\"" { quoted.toggle() }
+        if ch == "<" && !quoted { angle = true }
+        if ch == ">" && !quoted { angle = false }
+        if ch == "," && !quoted && !angle { items.append(cur); cur = "" } else { cur.append(ch) }
+    }
+    items.append(cur)
+    let addrs = items.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        .map { emailAddress(MIME.decodeWords($0)) }
+    guard addrs.count == names.count else { return names.map { ($0, $0) } }
+    return Array(zip(names, addrs))
+}
+
+struct Avatar: View {
+    let name: String
+    let key: String
+    var size: CGFloat = 30
+    @AppStorage("loadAvatars") private var loadAvatars = false
+    @ObservedObject private var store = AvatarStore.shared
+
+    init(name: String, key: String, size: CGFloat = 30) {
+        self.name = name
+        self.key = key
+        self.size = size
+    }
+
+    var initials: String {
+        let words = name.split { !$0.isLetter }.prefix(2)
+        let s = words.compactMap(\.first).map { String($0).uppercased() }.joined()
+        return s.isEmpty ? "?" : s
+    }
+
+    var body: some View {
+        if loadAvatars, let img = store.image(emailAddress(key)) {
+            Image(nsImage: img).resizable().scaledToFill()
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+        } else {
+            initialsCircle
+        }
+    }
+
+    var initialsCircle: some View {
+        Text(initials)
+            .font(.system(size: size * 0.4, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(stableColor(emailAddress(key)).gradient, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+/// The user's own labels as coloured tags; Gmail's built-in labels and categories are left out.
+struct LabelChips: View {
+    let labels: [String]
+
+    var body: some View {
+        let own = labels.filter(GmailLabels.isUser)
+        if !own.isEmpty {
+            HStack(spacing: 4) {
+                ForEach(own, id: \.self) { l in
+                    // (each tag reads as its name to VoiceOver)
+                    Text(l)
+                        .font(.caption2.weight(.medium))
+                        .lineLimit(1)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .foregroundStyle(.primary)   // readable in both modes; the colour is the fill
+                        .background(stableColor(l).opacity(0.35), in: Capsule())
+                        .overlay(Capsule().strokeBorder(stableColor(l).opacity(0.6), lineWidth: 0.5))
+                }
+            }
+        }
+    }
+}
+
+struct ThreadBadge: View {
+    @EnvironmentObject var model: AppModel
+    let m: MessageMeta
+
+    var body: some View {
+        if model.groupThreads, case let n = model.threadCount(m), n > 1 {
+            Text("\(n)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .padding(.horizontal, 5).background(.quaternary, in: Capsule())
+                .help("\(n) messages in this conversation")
+                .accessibilityLabel("\(n) messages")
+        }
+    }
+}
+
+func fileIcon(_ name: String) -> NSImage {
+    NSWorkspace.shared.icon(for: UTType(filenameExtension: (name as NSString).pathExtension) ?? .data)
+}
+
+extension View {
+    /// Liquid Glass on macOS 26 and later; a material bar on older systems.
+    @ViewBuilder func glassCapsule() -> some View {
+        if #available(macOS 26, *) {
+            glassEffect(.regular, in: Capsule())
+        } else {
+            background(.bar, in: Capsule())
+        }
+    }
+
+    /// One continuous toolbar: without its own background the list/reader divider shows through it.
+    @ViewBuilder func unifiedToolbar() -> some View {
+        // Opaque: a translucent bar would still tint differently over the list and over the reader.
+        let bar = Color(nsColor: .windowBackgroundColor)
+        if #available(macOS 15, *) {
+            toolbarBackground(bar, for: .windowToolbar).toolbarBackgroundVisibility(.visible, for: .windowToolbar)
+        } else {
+            toolbarBackground(bar, for: .windowToolbar)
+        }
+    }
+
+    /// Liquid Glass button (bordered before macOS 26); prominent = tinted with the accent colour.
+    @ViewBuilder func glassButton(prominent: Bool = false) -> some View {
+        if #available(macOS 26, *) {
+            if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
+        } else {
+            if prominent { buttonStyle(.borderedProminent).buttonBorderShape(.capsule) } else { buttonStyle(.bordered).buttonBorderShape(.capsule) }
+        }
+    }
+
+    /// Glass shapes close together blend and morph as a group (macOS 26).
+    @ViewBuilder func glassGroup(spacing: CGFloat) -> some View {
+        if #available(macOS 26, *) { GlassEffectContainer(spacing: spacing) { self } } else { self }
+    }
+
+    /// Filter chip: interactive glass capsule, tinted when the filter is on.
+    @ViewBuilder func glassChip(active: Bool) -> some View {
+        if #available(macOS 26, *) {
+            glassEffect(active ? .regular.tint(.accentColor.opacity(0.35)).interactive() : .regular.interactive(), in: Capsule())
+        } else {
+            background(active ? Color.accentColor.opacity(0.15) : Color.clear, in: Capsule())
+                .overlay(Capsule().strokeBorder(active ? Color.accentColor.opacity(0.6) : Color.secondary.opacity(0.35)))
+        }
+    }
+
+    /// The list and the reader sit on the window as rounded cards (Outlook-style).
+    func paneCard() -> some View {
+        background(.background)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 0.5))
+    }
+
+    @ViewBuilder func hiddenToolbarTitle() -> some View {
+        if #available(macOS 15, *) { toolbar(removing: .title) } else { self }
+    }
+
+    /// A Liquid Glass rounded panel (material fallback before macOS 26).
+    @ViewBuilder func glassPanel() -> some View {
+        if #available(macOS 26, *) {
+            glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20))
+        } else {
+            background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+        }
+    }
+
+    func exportContextMenu(_ model: AppModel) -> some View {
+        contextMenu(forSelectionType: Int.self) { ids in
+            let noun = model.groupThreads ? "Conversation" : "Message"
+            Button("Export \(ids.count == 1 ? noun : "\(ids.count) \(noun)s") as .eml…") { model.exportSelected() }
+                .disabled(ids.isEmpty || model.exportProgress != nil)
+        }
+    }
+}

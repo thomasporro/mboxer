@@ -1,0 +1,182 @@
+# MboxViewer: stories (UX, UI, performance pass)
+
+Source: BRIEF.md, README.md, code audit 2026-12-05. App is v1-complete; this backlog improves it.
+Snapshot pages (to add in S-001): `empty`, `indexing`, `list`, `reader`, `conversation`, `search-none`, `multi`, `settings`; each light and dark.
+Test file: ~/Downloads/Tutti i messaggi compresi Spam e Cestino-002.mbox (private; never log bodies).
+
+## M1 Correct and fast (the app stays smooth on the 3.9 GB mailbox)
+
+### S-001 Snapshot pages for every screen
+As the developer, I run the app in snapshot mode and get a PNG of each page.
+Screens: all snapshot pages above
+Acceptance:
+- [self] `MBOXVIEWER_SNAPSHOT=<dir>` writes one PNG per page (light + dark) using a small fixture mbox in Tests/, then quits.
+- [snap] No page shows message text from the private test file.
+Status: todo
+
+### S-002 Export from the right-click menu exports the clicked rows
+As the user, I right-click a row that is not selected and choose Export; that row is exported.
+Screens: list
+Acceptance:
+- [unit] Context-menu export passes the clicked ids, not `model.selection` (Style.swift:253).
+- [manual] Right-click unselected row → Export → one .eml with that subject.
+Status: todo
+
+### S-003 Opening a second file while indexing shows the second file
+As the user, I open file B while A is still indexing; B wins.
+Acceptance:
+- [unit] `open()` cancels the running scan; stale `finishOpen`/progress from A are ignored (open token).
+- [manual] Open A, then B within a second: window shows B's count.
+Status: todo
+
+### S-004 Views redraw only for what they read
+As the user, I scroll the list while the body index builds and it does not stutter.
+Depends: S-001
+Acceptance:
+- [unit] AppModel uses `@Observable`; progress fields no longer invalidate Table, rows, reader.
+- [manual] Scroll 21k list during body indexing: no hitch over 100 ms (Instruments Hangs).
+Status: todo
+
+### S-005 Typing in search stays instant
+As the user, I type a query and every key appears at once.
+Depends: S-004
+Acceptance:
+- [unit] Header filtering runs off the main thread, debounced ~100 ms, newest query wins (generation token).
+- [manual] Type "fattura" on 21k messages: no dropped keystrokes; results within 300 ms.
+- [self] Selection drops ids no longer in the filtered list (reader clears).
+Status: todo
+
+### S-006 Sorting does not freeze the window
+As the user, I change sort to Sender and the window keeps responding.
+Depends: S-004
+Acceptance:
+- [unit] Sort runs in a background task with pre-folded keys; result equals current comparator's order.
+Status: todo
+
+### S-007 Reader builds the page once per message
+As the user, I arrow through messages and the reader updates without flicker.
+Depends: S-004
+Acceptance:
+- [unit] Conversation HTML built off main thread, cached by (ids, options); `HTMLView` reloads on version change, not string compare.
+- [manual] Hold ↓ for 20 messages: one WKWebView reused, spinner only after 150 ms.
+- [manual] Avatar arrival or theme change does not reset scroll or open/closed cards (applied via JS).
+Status: todo
+
+### S-008 Snippets and avatars load without redrawing every row
+As the user, I scroll fast in two-line mode and rows stay smooth.
+Depends: S-004
+Acceptance:
+- [unit] Snippet/avatar loads start from row `.task(id:)`, cancel when off screen, max 6 at once, decoding off main thread.
+- [unit] Store publishes per key (or batched ≤ every 100 ms).
+Status: todo
+
+## M2 Clear states
+
+### S-010 Empty window invites a mailbox
+As the user, with no file open, I see one clear place to open or drop an mbox.
+Screens: empty
+Acceptance:
+- [snap] Sidebar shows no "All Messages 0"; detail shows Open… button and Open Recent list.
+- [manual] Dragging a file over the window highlights the drop area.
+Status: todo
+
+### S-011 Indexing shows name, count and Cancel
+As the user, during the first scan I see which file, how many messages so far, and can cancel.
+Screens: indexing
+Depends: S-003
+Acceptance:
+- [snap] "Indexing <name> — N messages found" with a progress bar and Cancel.
+- [manual] Cancel returns to the empty window; progress moves at least every 16 MB.
+Status: todo
+
+### S-012 A search with no matches says so
+As the user, a search with no hits shows "No Results", and tells me while body search is still being built.
+Screens: search-none
+Acceptance:
+- [snap] "No Results for “xyz”"; while body index builds, subtitle "Searching message text when indexing finishes (N%)".
+Status: todo
+
+### S-013 A file that isn't an mbox gets a clear error
+As the user, I open a non-mbox file and get "Couldn't Open Mailbox" with the reason.
+Acceptance:
+- [unit] 0 messages found → specific error, not an empty list.
+- [manual] Open panel lists .mbox files (others greyed unless Options allow).
+- [self] Body-index failure shows in the status bar, not a modal alert.
+Status: todo
+
+### S-014 Status bar shows only useful counts
+As the user, I see "N failed to parse" only when N > 0, and clicking it lists them.
+Screens: list
+Acceptance:
+- [snap] No "0 failed" text on the fixture.
+Status: todo
+
+## M3 Native Mac feel
+
+### S-020 Actions live in the window toolbar
+As the user, Open, Export, Save Attachments and Load Images sit in the toolbar, and the title shows the file name.
+Screens: list, reader
+Acceptance:
+- [snap] Toolbar items with SF Symbols and labels; window title = mailbox name; custom glass bar removed; dead `unifiedToolbar()` deleted.
+Status: todo
+
+### S-021 Unread, starred and attachments are visible in rows
+As the user, I see unread mail in bold and a star and paperclip where they apply.
+Screens: list
+Acceptance:
+- [snap] Fixture has one unread, one starred, one with attachment; each shows.
+- [self] VoiceOver label reads "Unread, starred, has attachment, from …".
+Status: todo
+
+### S-022 Message menu with keyboard commands
+As the user, I use Message › Next/Previous, Quick Look (Space), Save Attachments, Load Remote Images, and View › Conversations / Two-line rows / Reader position from the menu bar.
+Acceptance:
+- [manual] Each command works and shows its shortcut; File › Open Recent lists past mailboxes.
+Status: todo
+
+### S-023 Find, zoom and print inside a message
+As the user, I press ⌥⌘F to find text in the open email, ⌘+/⌘− to zoom, ⌘P to print.
+Screens: reader
+Acceptance:
+- [manual] Find highlights matches, ⌘G jumps to next; zoom persists per session; print shows the message.
+Status: todo
+
+### S-024 Row context menu does more than export
+As the user, I right-click a row to Quick Look, Copy Sender Address, Copy Subject, Search Messages from Sender, or Save Attachments.
+Depends: S-002
+Acceptance:
+- [manual] Each item acts on the clicked rows.
+Status: todo
+
+### S-025 Multi-selection offers its actions
+As the user, with several messages selected, the detail shows "N Messages Selected" with Export and Save Attachments buttons.
+Screens: multi
+Acceptance:
+- [snap] Two buttons under the count.
+Status: todo
+
+### S-026 Dark Mode reads comfortably
+As the user in Dark Mode, plain-text emails show on a dark background by default.
+Screens: reader (dark)
+Acceptance:
+- [snap] Plain-text fixture message dark; HTML newsletter keeps its own colors.
+- [self] Initials avatars meet 4.5:1 contrast for every hue.
+Status: todo
+
+### S-027 See where a link goes before clicking
+As the user, hovering a link in an email shows its real URL at the bottom of the reader.
+Screens: reader
+Acceptance:
+- [manual] Hover shows URL overlay; right-click offers Copy Link.
+Status: todo
+
+## Later
+- Binary index cache instead of JSON; key by size+mtime+head hash so moved files reuse the index.
+- Show newest message of a long conversation first; re-read attachment data from mmap instead of holding it.
+- Attachment decode and save panels as window sheets, off main thread.
+- Filter-chip sender list computed once per filter change.
+
+## Dropped
+- Sending, replying, editing mail: brief says read-only viewer.
+- Accounts, sync, sharing: no network by design.
+- Upload to Outlook, PST export: out of scope in brief.

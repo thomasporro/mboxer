@@ -1,0 +1,203 @@
+import MboxCore
+import AppKit
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = AppModel()
+
+    /// Finder "Open With", double-click on a .mbox, or dropping on the Dock icon.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        if let url = urls.first { model.open(url) }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard model.file == nil, !model.indexing else { return }  // already opened via Finder
+        // `MboxViewer <file.mbox>` opens that file; otherwise reopen the last mailbox.
+        if let p = CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0) }) {
+            model.open(URL(fileURLWithPath: p))
+        } else {
+            model.openLast()
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { model.clearPreviews() }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+@main
+struct MboxViewerApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
+    var body: some Scene {
+        Window("MboxViewer", id: "main") {
+            ContentView()
+                .environmentObject(delegate.model)
+                .frame(minWidth: 900, minHeight: 600)
+        }
+        .defaultSize(width: 1300, height: 900)
+        .commands { AppCommands(model: delegate.model) }
+        Settings { SettingsView() }
+    }
+}
+
+struct SettingsView: View {
+    @State private var tab = ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS"] ?? "general"
+
+    var body: some View {
+        TabView(selection: $tab) {
+            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag("general")
+            ReadingSettings().tabItem { Label("Reading", systemImage: "envelope.open") }.tag("reading")
+            PrivacySettings().tabItem { Label("Privacy", systemImage: "hand.raised") }.tag("privacy")
+        }
+        .frame(width: 520)
+        .scenePadding(.minimum)
+    }
+}
+
+private struct GeneralSettings: View {
+    @AppStorage("groupThreads") private var groupThreads = false
+    @AppStorage("twoLineRows") private var twoLineRows = false
+    @AppStorage("readerOnRight") private var readerOnRight = false
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Show", selection: $groupThreads) {
+                    Text("Messages").tag(false)
+                    Text("Conversations").tag(true)
+                }
+                .pickerStyle(.segmented)
+                Picker("Rows", selection: $twoLineRows) {
+                    Text("Compact").tag(false)
+                    Text("With Preview").tag(true)
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("Message List")
+            } footer: {
+                Text(groupThreads ? "One row per conversation; selecting it shows every email in the thread."
+                                  : "One row per email.")
+                    .settingsFooter()
+            }
+            Section {
+                Picker("Position", selection: $readerOnRight) {
+                    Label("Below", systemImage: "rectangle.split.1x2").tag(false)
+                    Label("Right", systemImage: "rectangle.split.2x1").tag(true)
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("Reader")
+            } footer: {
+                Text("Drag the divider between the list and the reader to resize them.").settingsFooter()
+            }
+        }
+        .formStyle(.grouped)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct ReadingSettings: View {
+    @AppStorage("preferPlainText") private var preferPlainText = false
+    @AppStorage("darkSimpleEmails") private var darkSimpleEmails = false
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Show emails as", selection: $preferPlainText) {
+                    Text("Formatted").tag(false)
+                    Text("Plain text when available").tag(true)
+                }
+                .pickerStyle(.radioGroup)
+            } footer: {
+                Text("Plain text skips the sender's layout, colours and images.").settingsFooter()
+            }
+            Section {
+                Toggle("Dark background for simple emails", isOn: $darkSimpleEmails)
+            } footer: {
+                Text("In Dark Mode, emails that are mostly text are shown light-on-dark. Designed newsletters keep their own colours.")
+                    .settingsFooter()
+            }
+        }
+        .formStyle(.grouped)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct PrivacySettings: View {
+    @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
+    @AppStorage("loadAvatars") private var loadAvatars = false
+    @State private var indexSize: Int64 = 0
+    @State private var pictureSize: Int64 = 0
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Always load remote images", isOn: $alwaysLoadRemoteImages)
+            } header: {
+                Text("Internet")
+            } footer: {
+                Text("Senders can tell when you open their email. When off, use Load Remote Images on a single email instead.")
+                    .settingsFooter()
+            }
+            Section {
+                Toggle("Load sender pictures", isOn: $loadAvatars)
+            } footer: {
+                Text("Looks up senders on Gravatar (it receives a hash of each address) and company logos published via BIMI. Otherwise initials are shown.")
+                    .settingsFooter()
+            }
+            Section("Stored on This Mac") {
+                LabeledContent {
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([IndexStore.directory]) }
+                } label: {
+                    Text("Mailbox indexes")
+                    Text(size(indexSize) + " · rebuilt automatically when needed")
+                }
+                LabeledContent {
+                    Button("Clear") {
+                        AvatarStore.shared.clearCache()
+                        refresh()
+                    }
+                    .disabled(pictureSize == 0)
+                } label: {
+                    Text("Sender pictures")
+                    Text(size(pictureSize))
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .fixedSize(horizontal: false, vertical: true)
+        .onAppear(perform: refresh)
+    }
+
+    func size(_ n: Int64) -> String { n == 0 ? "Empty" : ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
+
+    func refresh() {
+        indexSize = Self.folderSize(IndexStore.directory)
+        pictureSize = Self.folderSize(AvatarStore.shared.dir)
+    }
+
+    static func folderSize(_ url: URL) -> Int64 {
+        let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey])
+        return (files?.allObjects as? [URL] ?? []).reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+}
+
+private extension Text {
+    func settingsFooter() -> some View {
+        font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct AppCommands: Commands {
+    @ObservedObject var model: AppModel
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("Open…") { model.openPanel() }.keyboardShortcut("o")
+            Button("Export Selected as .eml…") { model.exportSelected() }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(model.selection.isEmpty || model.exportProgress != nil)
+        }
+    }
+}

@@ -1,0 +1,5 @@
+.build/
+dist/
+*.mbox
+.DS_Store
+.claude/settings.local.json
