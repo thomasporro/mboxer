@@ -41,8 +41,10 @@ struct ContentView: View {
                     }
                     .padding(Space.sm)
                     .allowsHitTesting(false)
+                    .transition(Motion.pop)
             }
         }
+        .animation(Motion.ui, value: dropping)
         .alert(model.errorTitle, isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") {}
         } message: {
@@ -243,7 +245,8 @@ struct Reader: View {
                 if current == nil && (slow || shown == nil) { ProgressView() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: .bottom) { if model.showFind { FindBar().padding(Space.md) } }
+            .overlay(alignment: .bottom) { if model.showFind { FindBar().padding(Space.md).transition(Motion.rise) } }
+            .animation(Motion.ui, value: model.showFind)
             .onChange(of: current?.map(\.id)) { _, ids in if ids != nil { shown = current } }
             .onAppear { shown = current }
             .task(id: current == nil) {
@@ -256,6 +259,8 @@ struct Reader: View {
             let n = model.selection.count
             ContentUnavailableView {
                 Label(n == 0 ? "No Message Selected" : "\(n) \(model.groupThreads ? "Conversations" : "Messages") Selected", systemImage: n == 0 ? "envelope" : "envelope.stack")
+                    .contentTransition(.numericText())
+                    .animation(Motion.numberRoll, value: n)
             } actions: {
                 if n > 1 {
                     HStack {
