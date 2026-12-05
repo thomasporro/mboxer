@@ -7,17 +7,24 @@ struct NoResults: View {
     @Environment(AppModel.self) var model
 
     var body: some View {
-        ContentUnavailableView {
-            Label("No Results", systemImage: "magnifyingglass")
-        } description: {
-            Text("No messages match “\(model.searchText)”.")
+        // Not ContentUnavailableView: it drops its icon when the list pane is short.
+        VStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").font(.system(size: 28)).foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text("No Results").font(.title3.bold()).foregroundStyle(.secondary)
+            Text("No messages match “\(model.searchText)”.").foregroundStyle(.secondary)
             if let p = model.bodyIndexProgress {
                 Text("Message text is still being indexed (\(Int(p * 100))%). Matches in message text will appear when it finishes.")
+                    .font(.callout).foregroundStyle(.secondary)
             }
-        } actions: {
-            Button("Clear Search") { model.searchText = "" }
-            Button("Search Options…") { model.showSearchOptions = true }
+            HStack {
+                Button("Clear Search") { model.searchText = "" }
+                Button("Search Options…") { model.showSearchOptions = true }
+            }
+            .padding(.top, 4)
         }
+        .multilineTextAlignment(.center)
+        .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
