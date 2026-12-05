@@ -14,5 +14,7 @@
 | Export | Save messages as .eml files | Save As, Download |
 | Save Attachments… | Copy attachments to a folder | Download, Extract |
 | Load Remote Images | Fetch a message's pictures from the internet | Show Images, Download images |
+| Unread | A message Gmail had not marked as read (label Unread / Non letti) | new |
+| Starred | A message with Gmail's star (label Starred / Speciali) | flagged, favorite |
 | Unreadable message | A message whose headers could not be read | failed to parse, corrupt |
 | Recent Mailboxes | Mailboxes opened before, newest first | History |
