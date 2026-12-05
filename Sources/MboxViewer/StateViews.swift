@@ -90,37 +90,47 @@ struct EmptyWindow: View {
 /// so the pane never sits blank or shows the previous email. Static by design: the reader never animates while loading.
 struct MessageSkeleton: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.lg) {
-            HStack(spacing: Space.md) {
-                Circle().frame(width: 32, height: 32)
-                VStack(alignment: .leading, spacing: Space.sm) {
-                    bar(width: 180)
-                    bar(width: 120)
-                }
-                Spacer()
-                bar(width: 96)
-            }
-            VStack(alignment: .leading, spacing: Space.md) {
-                bar(width: nil)
-                bar(width: nil)
-                bar(width: nil)
-                bar(width: 240)
-            }
-            .padding(Space.lg)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        // Fits any reader size: fewer body lines when short, bars shrink when narrow, clipped as a last resort.
+        ViewThatFits(in: .vertical) {
+            card(lines: 4)
+            card(lines: 2)
+            card(lines: 0)
         }
         .foregroundStyle(.quaternary)
-        .padding(Space.lg)
-        .glassPanel()
         .padding(Space.md)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .clipped()
         .accessibilityElement()
         .accessibilityLabel("Loading message")
         .accessibilityAddTraits(.updatesFrequently)
     }
 
-    func bar(width: CGFloat?) -> some View {
-        Capsule().frame(width: width, height: Space.md).frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
+    func card(lines: Int) -> some View {
+        VStack(alignment: .leading, spacing: Space.lg) {
+            HStack(spacing: Space.md) {
+                Circle().frame(width: 32, height: 32)
+                VStack(alignment: .leading, spacing: Space.sm) {
+                    bar(180)
+                    bar(120)
+                }
+                Spacer(minLength: Space.md)
+                bar(96)
+            }
+            if lines > 0 {
+                VStack(alignment: .leading, spacing: Space.md) {
+                    ForEach(0 ..< lines, id: \.self) { k in bar(k == lines - 1 ? 240 : nil) }
+                }
+                .padding(Space.lg)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+        }
+        .padding(Space.lg)
+        .glassPanel()
+    }
+
+    /// A placeholder line up to `width` wide (full width when nil); it shrinks in a narrow pane.
+    func bar(_ width: CGFloat?) -> some View {
+        Capsule().frame(maxWidth: width ?? .infinity).frame(height: Space.md)
     }
 }
