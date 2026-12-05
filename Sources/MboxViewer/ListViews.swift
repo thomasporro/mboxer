@@ -168,6 +168,7 @@ struct StatusBar: View {
     var full: some View {
         HStack(spacing: 12) {
             Text(model.groupThreads ? "\(model.filtered.count) conversations" : "\(model.filtered.count) of \(model.messages.count) messages")
+                .contentTransition(.numericText())
             if model.failedCount > 0 {
                 Button { model.selectedLabel = ""; model.searchText = "is:unreadable" } label: {
                     Label("\(model.failedCount) unreadable", systemImage: "exclamationmark.triangle.fill")
@@ -177,20 +178,26 @@ struct StatusBar: View {
                 .help("Show the \(model.failedCount) messages whose headers couldn't be read")
             }
             if let p = model.bodyIndexProgress {
-                ProgressView(value: p).frame(width: 80)
-                Text("Preparing body search \(Int(p * 100))%")
+                ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
+                Text("Preparing body search \(Int(p * 100))%").contentTransition(.numericText())
             }
             if model.bodySearching && model.bodyIndexProgress == nil {
                 ProgressView().controlSize(.small)
                 Text("Searching bodies…")
             }
             if let e = model.exportProgress {
-                ProgressView(value: Double(e.done), total: Double(max(e.total, 1))).frame(width: 80)
-                Text("Exporting \(e.done) of \(e.total)")
+                ProgressView(value: Double(e.done), total: Double(max(e.total, 1))).frame(width: 80).animation(Motion.progress, value: e.done)
+                Text("Exporting \(e.done) of \(e.total)").contentTransition(.numericText())
                 Button("Cancel") { model.cancelExport() }.controlSize(.small)
             }
-            Text(model.info).foregroundStyle(.secondary)
+            Text(model.info).foregroundStyle(.secondary).contentTransition(.opacity)
         }
+        .transition(.opacity)
+        .animation(Motion.numberRoll, value: model.filtered.count)
+        .animation(Motion.ui, value: model.bodyIndexProgress == nil)
+        .animation(Motion.ui, value: model.bodySearching)
+        .animation(Motion.ui, value: model.exportProgress == nil)
+        .animation(Motion.ui, value: model.info)
         .font(.caption)
         .lineLimit(1)
         .fixedSize(horizontal: true, vertical: false)

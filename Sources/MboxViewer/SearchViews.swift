@@ -158,7 +158,9 @@ struct FilterChips: View {
         let on = SearchQuery.contains(token, in: model.searchText)
         return Button { model.searchText = SearchQuery.toggling(token, in: model.searchText) } label: {
             Label(title, systemImage: on ? "checkmark" : icon)
+                .contentTransition(.symbolEffect(.replace))
         }
+        .animation(Motion.quick, value: on)
         .buttonStyle(.plain)
         .chip(active: on)
         .accessibilityAddTraits(on ? .isSelected : [])
