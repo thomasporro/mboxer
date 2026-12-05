@@ -195,13 +195,48 @@ private extension Text {
 
 struct AppCommands: Commands {
     let model: AppModel
+    @AppStorage("groupThreads") private var groupThreads = false
+    @AppStorage("twoLineRows") private var twoLineRows = false
+    @AppStorage("readerOnRight") private var readerOnRight = false
+    @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Open…") { model.openPanel() }.keyboardShortcut("o")
-            Button("Export Selected as .eml…") { model.exportSelected() }
+            Button("Open Mailbox…") { model.openPanel() }.keyboardShortcut("o")
+            Menu("Open Recent") {
+                ForEach(model.recentMailboxes, id: \.self) { url in
+                    Button(url.deletingPathExtension().lastPathComponent) { model.open(url) }
+                }
+            }
+            .disabled(model.recentMailboxes.isEmpty)
+        }
+        CommandGroup(replacing: .importExport) {
+            Button("Export…") { model.exportSelected() }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(model.selection.isEmpty || model.exportProgress != nil)
+            Button("Save Attachments…") { model.saveAll(model.shownMessages.flatMap(\.attachments)) }
+                .keyboardShortcut("a", modifiers: [.command, .shift])
+                .disabled(model.shownMessages.allSatisfy { $0.attachments.isEmpty })
+        }
+        CommandGroup(before: .sidebar) {
+            Toggle("Show Conversations", isOn: $groupThreads).keyboardShortcut("t", modifiers: [.command, .option])
+            Toggle("Show Message Preview", isOn: $twoLineRows).keyboardShortcut("p", modifiers: [.command, .option])
+            Picker("Reader", selection: $readerOnRight) {
+                Text("Reader Below").tag(false)
+                Text("Reader on Right").tag(true)
+            }
+            Divider()
+        }
+        CommandMenu("Message") {
+            Button("Next Message") { model.step(1) }.keyboardShortcut(.downArrow, modifiers: [.command, .option])
+            Button("Previous Message") { model.step(-1) }.keyboardShortcut(.upArrow, modifiers: [.command, .option])
+            Divider()
+            Button("Quick Look") { model.quickLookSelected() }
+                .keyboardShortcut("y")
+                .disabled(model.selection.count != 1)
+            Button("Load Remote Images") { model.remoteImagesID = model.newestShownID }
+                .keyboardShortcut("i", modifiers: [.command, .shift])
+                .disabled(alwaysLoadRemoteImages || model.newestShownID == nil || model.remoteImagesID == model.newestShownID)
         }
     }
 }
