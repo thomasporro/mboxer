@@ -63,7 +63,7 @@ struct ContentView: View {
             // No results: replace the table (headers too) instead of drawing over it.
             if model.filtered.isEmpty, !model.searchText.isEmpty, !(model.bodySearching && model.bodyIndexProgress == nil) {
                 NoResults()
-            } else if twoLineRows { MessageList().id(model.rowsVersion) } else { MessageTable().id(model.rowsVersion) }
+            } else if twoLineRows { MessageList().id(model.rowsVersion) } else { MessageTable() }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: Space.sm) {

@@ -2,39 +2,37 @@ import MboxCore
 import QuickLook
 import SwiftUI
 
-struct MessageTable: View {
-    @Environment(AppModel.self) var model
-
+// Cells of the one-line table (NativeTable.swift).
+struct FromCell: View {
+    let m: MessageMeta
     var body: some View {
-        @Bindable var model = model
-        Table(model.filtered, selection: $model.selection, sortOrder: $model.sortOrder) {
-            TableColumn("From", value: \.sender) { m in
-                HStack(spacing: Space.sm) {
-                    UnreadDot(on: m.isUnread)
-                    Text(m.sender).fontWeight(m.isUnread ? .semibold : .regular).lineLimit(1).help(m.from)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(m.accessibilitySummary)
-            }
-                .width(min: 100, ideal: 190)
-            TableColumn("Subject", value: \.subject) { m in
-                HStack {
-                    Text(m.subject.isEmpty ? "(no subject)" : m.subject).fontWeight(m.isUnread ? .semibold : .regular).lineLimit(1)
-                    ThreadBadge(n: model.groupThreads ? model.threadCount(m) : 1)
-                    Spacer(minLength: 0)
-                    RowMarks(m: m)
-                }
-            }
-            .width(min: 150, ideal: 480)
-            TableColumn("Labels") { m in LabelChips(labels: m.labels) }
-                .width(min: 60, ideal: 150)
-            TableColumn("Date", value: \.sortDate) { m in
-                Text(Fmt.smart(m.date)).foregroundStyle(.secondary)
-                    .help(m.date.map { Fmt.full.string(from: $0) } ?? "")
-            }
-            .width(min: 70, ideal: 90, max: 140)
+        HStack(spacing: Space.sm) {
+            UnreadDot(on: m.isUnread)
+            Text(m.sender).fontWeight(m.isUnread ? .semibold : .regular).lineLimit(1).help(m.from)
         }
-        .messageContextMenu(model)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(m.accessibilitySummary)
+    }
+}
+
+struct SubjectCell: View {
+    let m: MessageMeta
+    let threadCount: Int
+    var body: some View {
+        HStack {
+            Text(m.subject.isEmpty ? "(no subject)" : m.subject).fontWeight(m.isUnread ? .semibold : .regular).lineLimit(1)
+            ThreadBadge(n: threadCount)
+            Spacer(minLength: 0)
+            RowMarks(m: m)
+        }
+    }
+}
+
+struct DateCell: View {
+    let date: Date?
+    var body: some View {
+        Text(Fmt.smart(date)).foregroundStyle(.secondary)
+            .help(date.map { Fmt.full.string(from: $0) } ?? "")
     }
 }
 
