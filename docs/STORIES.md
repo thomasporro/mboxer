@@ -286,13 +286,14 @@ As the user, I click "N unreadable" in the status bar and the list shows those m
 Screens: list
 Acceptance:
 - [unit] `is:unreadable` matches messages whose headers could not be read.
-- [manual] Click the status item: Search shows `is:unreadable`; Clear Search returns to all.
+- [manual] Click the status item: label filter resets to All Messages, Search shows `is:unreadable`; Clear Search returns to all.
+- Note: the fixture has no unreadable message, so no snapshot shows the button.
 UX:
 - Flow: click "N unreadable" -> Search filled with is:unreadable -> list shows them
 - Surface: inline (the status item becomes a button)
 - Words: "N unreadable"; help "Show the N messages whose headers couldn't be read"
 - Access: a real button, so VoiceOver reads it as one
-Status: todo
+Status: done
 
 ### S-033 No Results keeps its icon when the list pane is short
 As the user, with the reader taking most of the window, a search with no results still shows its magnifying glass.
