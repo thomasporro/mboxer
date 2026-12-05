@@ -13,7 +13,7 @@ import Testing
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("b-\(UUID()).mbox")
     try Data(mbox.utf8).write(to: url)
     let f = try MboxFile(url: url)
-    let bodyURL = BodyIndex.url(for: f)
+    let bodyURL = try BodyIndex.url(for: f)
     defer { try? FileManager.default.removeItem(at: url); try? FileManager.default.removeItem(at: bodyURL) }
     let metas = MboxScanner.scan(f.data)
     let built = try #require(try BodyIndex.build(f, metas))

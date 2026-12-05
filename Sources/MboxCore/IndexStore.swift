@@ -1,0 +1,129 @@
+import Foundation
+
+/// Saved indexes live in Application Support, named by the mailbox's size, mtime and a hash of its first 64 KB,
+/// so a mailbox that is moved or renamed (mtime kept) reuses its index.
+/// shortcut: an index whose mailbox changed is never deleted; prune by age if the folder grows.
+public enum IndexStore {
+    static let magic: UInt64 = 0x4D42_5649_4458_3032  // "MBVIDX02"
+
+    public static var directory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("MboxViewer/Indexes", isDirectory: true)
+    }
+
+    static func fnv(_ bytes: UnsafeRawBufferPointer, _ seed: UInt64 = 0xcbf29ce484222325) -> UInt64 {
+        var h = seed
+        for b in bytes { h = (h ^ UInt64(b)) &* 0x100000001b3 }
+        return h
+    }
+
+    struct Stamp: Equatable { let size: UInt64, mtime: UInt64, head: UInt64 }
+
+    static func stamp(_ f: MboxFile) throws -> Stamp {
+        let s = try fileStamp(f.url)
+        let head = f.data.prefix(1 << 16).withUnsafeBytes { fnv($0) }
+        return Stamp(size: UInt64(s.size), mtime: s.mtime.bitPattern, head: head)
+    }
+
+    /// Base name shared by the message index (.index) and the body index (.body).
+    static func baseURL(_ s: Stamp) -> URL {
+        let key = [s.size, s.mtime, s.head].withUnsafeBytes { fnv($0) }
+        return directory.appendingPathComponent(String(key, radix: 16))
+    }
+
+    static func fileStamp(_ url: URL) throws -> (size: Int, mtime: Double) {
+        let a = try FileManager.default.attributesOfItem(atPath: url.path)
+        return ((a[.size] as? NSNumber)?.intValue ?? 0, (a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)
+    }
+
+    /// Returns the saved index if this mailbox was indexed before (at any path), otherwise scans once and saves it.
+    public static func loadOrBuild(_ f: MboxFile, progress: ((Double, Int) -> Void)? = nil,
+                                   isCancelled: () -> Bool = { false }) throws -> (index: MboxIndex, cached: Bool) {
+        let path = f.url.resolvingSymlinksInPath().path
+        let st = try stamp(f)
+        let url = baseURL(st).appendingPathExtension("index")
+        removeLegacy(path)
+        if let d = try? Data(contentsOf: url), let msgs = decode(d, st) {
+            return (MboxIndex(path: path, messages: msgs), true)
+        }
+        let idx = MboxIndex(path: path, messages: MboxScanner.scan(f.data, progress: progress, isCancelled: isCancelled))
+        if isCancelled() { throw CancellationError() }   // never cache a partial scan
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? encode(idx.messages, st).write(to: url, options: .atomic)  // a failed cache write only costs a rescan
+        return (idx, false)
+    }
+
+    /// Indexes before M4 were JSON named by a hash of the path.
+    static func removeLegacy(_ path: String) {
+        var h: UInt64 = 0xcbf29ce484222325
+        for b in path.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
+        let base = directory.appendingPathComponent(String(h, radix: 16))
+        for ext in ["json", "body"] { try? FileManager.default.removeItem(at: base.appendingPathExtension(ext)) }
+    }
+
+    // MARK: binary format
+    // magic | size | mtime | head | count, then per message: offset, length, flags (1 failed, 2 has date), [date],
+    // from, subject, thread, sender, to, labels, attachments. Integers are little-endian u64, strings u32 length + UTF-8.
+
+    static func encode(_ ms: [MessageMeta], _ s: Stamp) -> Data {
+        var d = Data()
+        func u64(_ v: UInt64) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+        func str(_ v: String) {
+            let b = Array(v.utf8)
+            withUnsafeBytes(of: UInt32(b.count).littleEndian) { d.append(contentsOf: $0) }
+            d.append(contentsOf: b)
+        }
+        func list(_ v: [String]) { u64(UInt64(v.count)); v.forEach(str) }
+        for v in [magic, s.size, s.mtime, s.head, UInt64(ms.count)] { u64(v) }
+        for m in ms {
+            u64(UInt64(m.offset)); u64(UInt64(m.length))
+            d.append((m.failed ? 1 : 0) | (m.date != nil ? 2 : 0))
+            if let t = m.date { u64(t.timeIntervalSince1970.bitPattern) }
+            for v in [m.from, m.subject, m.thread, m.sender, m.to] { str(v) }
+            list(m.labels); list(m.attachments)
+        }
+        return d
+    }
+
+    struct Truncated: Error {}
+
+    /// nil when the data is not an index of this exact mailbox (or is damaged).
+    static func decode(_ d: Data, _ s: Stamp) -> [MessageMeta]? {
+        d.withUnsafeBytes { raw -> [MessageMeta]? in
+            var i = 0
+            func take(_ n: Int) throws -> Int {
+                guard n >= 0, i + n <= raw.count else { throw Truncated() }
+                defer { i += n }
+                return i
+            }
+            func u64() throws -> UInt64 { UInt64(littleEndian: raw.loadUnaligned(fromByteOffset: try take(8), as: UInt64.self)) }
+            func str() throws -> String {
+                let n = Int(UInt32(littleEndian: raw.loadUnaligned(fromByteOffset: try take(4), as: UInt32.self)))
+                let at = try take(n)
+                return String(decoding: UnsafeRawBufferPointer(rebasing: raw[at ..< at + n]), as: UTF8.self)
+            }
+            func list() throws -> [String] {
+                let n = try u64()
+                guard n < 1 << 20 else { throw Truncated() }
+                return try (0 ..< n).map { _ in try str() }
+            }
+            do {
+                guard try u64() == magic, try u64() == s.size, try u64() == s.mtime, try u64() == s.head else { return nil }
+                let count = Int(try u64())
+                guard count <= raw.count else { return nil }
+                var out: [MessageMeta] = []
+                out.reserveCapacity(count)
+                for id in 0 ..< count {
+                    let offset = Int(try u64()), length = Int(try u64())
+                    let flags = raw[try take(1)]
+                    let date = flags & 2 != 0 ? Date(timeIntervalSince1970: Double(bitPattern: try u64())) : nil
+                    let from = try str(), subject = try str(), thread = try str(), sender = try str(), to = try str()
+                    out.append(MessageMeta(id: id, offset: offset, length: length, date: date, from: from, subject: subject,
+                                           labels: try list(), failed: flags & 1 != 0, thread: thread, sender: sender,
+                                           to: to, attachments: try list()))
+                }
+                return i == raw.count ? out : nil
+            } catch { return nil }
+        }
+    }
+}

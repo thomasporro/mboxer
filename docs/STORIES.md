@@ -240,11 +240,76 @@ UX:
 - Self-check: an injected link + mouseover showed the URL with page JavaScript still disabled (user script runs in WebKit's client world)
 Status: done
 
+## M4 Big mailboxes stay light (index, attachments, long conversations, leftovers)
+
+### S-028 Indexes load instantly and survive moving the mailbox
+As the user, I move or rename my .mbox and it still opens instantly, without indexing again.
+Acceptance:
+- [unit] Message index saved in a compact binary format (not JSON); round trip equals the scan; damaged or foreign data is rejected.
+- [unit] Index (and message text index) named by size + mtime + hash of the first 64 KB, not the path: a moved mailbox reuses both.
+- [manual] 21k-message mailbox: cached open ≤ 0.05 s (was 0.11 s with JSON); old JSON indexes for that path are removed.
+Status: done
+
+### S-029 Saving attachments never freezes the window
+As the user, I save a large attachment (or all of them) and the window keeps responding.
+Screens: reader
+Acceptance:
+- [unit] Decoding and writing run in a detached task; save panels open as sheets on the main window.
+- [manual] Save a 20 MB attachment: panel slides down from the window title; no beachball while it writes.
+UX:
+- Flow: click ↓ on an attachment (or Save Attachments…) -> sheet on the window -> choose -> Finder shows the saved files
+- Surface: window sheet (the choice belongs to this window; no free-floating panel)
+- States: write errors show the existing "Couldn't Save Attachment(s)" alert
+Status: todo
+
+### S-030 Long conversations open at the newest email
+As the user, I open a 40-message conversation and read the newest email at once, while older ones fill in.
+Screens: conversation
+Acceptance:
+- [unit] The newest email is parsed and shown first; the rest replace it when parsed (newest-task-wins).
+- [unit] Attachment bytes are slices of the memory-mapped mailbox, not copies; saving re-reads them from the map.
+- [manual] Conversation with large attachments: memory does not grow by their size.
+UX:
+- States: long conversation (more than 5 emails) -> newest card first, older cards appear below without moving it
+Status: todo
+
+### S-031 Filter-chip sender list computed once per filter change
+As the user, I open the From chip on a big mailbox and it appears at once.
+Screens: list
+Acceptance:
+- [unit] Top senders computed off the main thread when the filtered rows change, not on every redraw; pure function in MboxCore with a test.
+Status: todo
+
+### S-032 See which messages are unreadable
+As the user, I click "N unreadable" in the status bar and the list shows those messages.
+Screens: list
+Acceptance:
+- [unit] `is:unreadable` matches messages whose headers could not be read.
+- [manual] Click the status item: Search shows `is:unreadable`; Clear Search returns to all.
+UX:
+- Flow: click "N unreadable" -> Search filled with is:unreadable -> list shows them
+- Surface: inline (the status item becomes a button)
+- Words: "N unreadable"; help "Show the N messages whose headers couldn't be read"
+- Access: a real button, so VoiceOver reads it as one
+Status: todo
+
+### S-033 No Results keeps its icon when the list pane is short
+As the user, with the reader taking most of the window, a search with no results still shows its magnifying glass.
+Screens: search-none
+Acceptance:
+- [snap] Icon, title and buttons visible in a short list pane.
+Status: todo
+
+### S-034 Load Remote Images only for email with remote images
+As the user, reading a plain-text email, the Load Remote Images toolbar button and menu item are disabled.
+Screens: reader
+Acceptance:
+- [unit] Remote-image detection is a MboxCore function with a test (http/https src, background, CSS url()).
+- [manual] Plain-text email: button and Message › Load Remote Images disabled; newsletter: enabled.
+Status: todo
+
 ## Later
-- Binary index cache instead of JSON; key by size+mtime+head hash so moved files reuse the index.
-- Show newest message of a long conversation first; re-read attachment data from mmap instead of holding it.
-- Attachment decode and save panels as window sheets, off main thread.
-- Filter-chip sender list computed once per filter change.
+- (empty)
 
 ## Dropped
 - Sending, replying, editing mail: brief says read-only viewer.
