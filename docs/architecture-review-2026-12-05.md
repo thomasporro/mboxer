@@ -39,3 +39,8 @@ Message filtering as a pure function in MboxCore.
 ## Considered, not recommended
 - Splitting AppModel into OpenModel/ReaderModel/ExportModel: the parts share selection and the open file; splitting now adds plumbing without locality gains.
 - A protocol over MboxFile for tests: the fixture mbox already makes real files cheap.
+
+## Check-in at end of M2
+
+ContentView.swift grew to 684 lines (EmptyWindow, IndexingView, NoResults added). The "Split ContentView.swift by feature" card stays
+Worth exploring and is first in line when M3 reworks the toolbar and menus. No new Strong candidates.
