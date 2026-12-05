@@ -9,7 +9,9 @@ enum Snapshot {
     /// (icons vanish, text dims). Draw the pre-macOS 26 material look instead, so the PNGs show what is really there.
     static let flatGlass = dir != nil && !CGPreflightScreenCaptureAccess()
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search-none", "multi", "settings", "find", "search-options"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search-none", "multi", "settings", "find", "search-options", "loading"]
+    /// The "loading" page shows the reader's skeleton instead of the email.
+    static var forceLoading = false
 
     static func run(_ model: AppModel, dir: String, fixture: URL?) async {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -28,11 +30,13 @@ enum Snapshot {
                 model.groupThreads = page == "conversation"
                 model.searchText = page == "search-none" ? "zzqx-no-match" : ""
                 model.showFind = page == "find"
+                forceLoading = page == "loading"
                 model.findText = page == "find" ? "sabato" : ""
                 await model.filtersSettled()
                 let ids = model.filtered.map(\.id)
                 switch page {
                 case "reader": model.selection = Set(model.filtered.first { !$0.attachments.isEmpty }.map { [$0.id] } ?? [])   // To, Cc and attachments
+                case "loading": model.selection = Set(ids.prefix(1))
                 case "find": model.selection = Set(ids.prefix(1))
                 case "conversation": model.selection = Set(model.filtered.first { model.threadCount($0) > 1 }.map { [$0.id] } ?? [])
                 case "multi": model.selection = Set(ids.prefix(3))

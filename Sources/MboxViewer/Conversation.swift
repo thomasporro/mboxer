@@ -226,6 +226,8 @@ enum ConversationHTML {
 struct ConversationView: View {
     @Environment(AppModel.self) var model
     let items: [ConversationItem]
+    /// The next email is still being parsed; `items` is the previous one.
+    var pending = false
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
     @AppStorage("preferPlainText") private var preferPlain = false
     @AppStorage("darkSimpleEmails") private var darkSimpleEmails = true
@@ -237,6 +239,9 @@ struct ConversationView: View {
     @State private var page = ""            // built off the main thread once per PageKey
     @State private var hasRemoteImages = false
     @State private var hoverLink: String?   // where the link under the pointer goes (S-027)
+    @State private var pageKey: PageKey?    // what `page` was built for
+    @State private var shownKey: PageKey?   // what WebKit has finished drawing
+    @State private var slow = false         // loading for over 150 ms: show the skeleton
 
     struct PageKey: Hashable { let ids: [Int]; let preferPlain: Bool; let opaque: Bool }
 
@@ -258,7 +263,8 @@ struct ConversationView: View {
                      transparent: true,
                      topInset: headerHeight > 0 ? headerHeight + 12 : nil,
                      avatars: avatarURIs, darkBodies: darkSimpleEmails && colorScheme == .dark,
-                     onHoverLink: { hoverLink = $0 })
+                     onHoverLink: { hoverLink = $0 },
+                     onLoaded: { shownKey = pageKey })
                 .overlay(alignment: .bottomLeading) {
                     if let hoverLink {
                         Text(hoverLink).font(.caption).lineLimit(1).truncationMode(.middle)
@@ -278,6 +284,19 @@ struct ConversationView: View {
                     }.value
                     if Task.isCancelled { return }
                     (page, hasRemoteImages) = built
+                    if pageKey == key, shownKey != nil { shownKey = key }   // same page again: WebKit won't reload it
+                    pageKey = key
+                }
+                .overlay {
+                    if loading(key) && slow || Snapshot.forceLoading {
+                        MessageSkeleton().padding(.top, headerHeight).background(.background)
+                    }
+                }
+                .task(id: loading(key)) {
+                    slow = false
+                    guard loading(key) else { return }
+                    try? await Task.sleep(for: .milliseconds(150))   // fast emails never flash a skeleton
+                    if !Task.isCancelled { slow = true }
                 }
             VStack(alignment: .leading, spacing: Space.sm) {
                 HStack(alignment: .firstTextBaseline) {
@@ -318,6 +337,9 @@ struct ConversationView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
         }
     }
+
+    /// From choosing an email until WebKit has drawn it: parsing, building the page, layout.
+    func loading(_ key: PageKey) -> Bool { pending || shownKey != key }
 
     var avatarURIs: [String: String] {
         guard loadAvatars else { return [:] }
