@@ -309,6 +309,40 @@ final class AppModel {
         }
     }
 
+    // MARK: message commands
+
+    /// What the reader shows: the whole conversation or the single email.
+    var shownMessages: [ParsedMessage] {
+        guard selection.count == 1 else { return [] }
+        if !threadMessages.isEmpty { return conversation?.map(\.msg) ?? [] }
+        return reading.map { [$0] } ?? []
+    }
+    /// The newest email in the reader (the one Load Remote Images applies to).
+    var newestShownID: Int? { threadMessages.isEmpty ? readingID : conversation?.last?.id }
+
+    /// Selects the next (+1) or previous (-1) row of the list; the first row when nothing is selected.
+    func step(_ d: Int) {
+        guard !filtered.isEmpty else { return }
+        let i = selection.count == 1 ? filtered.firstIndex { selection.contains($0.id) } : nil
+        let j = i.map { min(max($0 + d, 0), filtered.count - 1) } ?? 0
+        selection = [filtered[j].id]
+    }
+
+    /// Quick Look the selected message as an .eml (Mail's previewer draws it).
+    func quickLookSelected() {
+        guard let file, selection.count == 1, let id = selection.first, let m = meta(id) else { return }
+        clearPreviews()
+        let dir = Self.previewDir.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
+                                                    attributes: [.posixPermissions: 0o700])
+            previewURL = try Exporter.export(file, [m], to: dir).first
+        } catch {
+            errorTitle = "Couldn't Preview Message"
+            errorMessage = error.localizedDescription
+        }
+    }
+
     // MARK: export
 
     /// Exports `rows` (the right-clicked rows), or the selection.
