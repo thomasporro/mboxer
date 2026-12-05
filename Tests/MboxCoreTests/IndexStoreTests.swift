@@ -47,3 +47,12 @@ import Testing
     #expect(metas.filter { notQ.matches(SearchFields($0)) { _ in false } }.map(\.id) == [0])
     #expect(SearchQuery("is:unread").matches(SearchFields(metas[0])) { _ in false })   // unread still means a label
 }
+
+@Test func remoteImageDetection() {
+    #expect(MIME.hasRemoteImages("<img src=\"https://x.it/a.png\">"))
+    #expect(MIME.hasRemoteImages("<td background='http://x.it/b.gif'>"))
+    #expect(MIME.hasRemoteImages("<div style=\"background:url( 'https://x.it/c.png')\">"))
+    #expect(!MIME.hasRemoteImages("<a href=\"https://x.it\">link</a><img src=\"data:image/png;base64,AA\">"))
+    #expect(!ParsedMessage(data: Data("Subject: s\n\nsee https://x.it/a.png\n".utf8)).hasRemoteImages)   // plain text
+    #expect(ParsedMessage(data: Data("Content-Type: text/html\n\n<img src=https://x.it/a.png>".utf8)).hasRemoteImages)
+}
