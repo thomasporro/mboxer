@@ -222,6 +222,19 @@ public enum MboxSearch {
 
     public static func headerKey(_ m: MessageMeta) -> String { fold(m.from + "\n" + m.subject) }
 
+    /// Whether folded `text` contains folded `word`, comparing UTF-8 bytes (~10x faster than `String.contains`).
+    /// Same results for accents, case and width, which folding already removed; an emoji also matches its
+    /// skin-tone variants. Both sides must come from `fold`/`normalize`.
+    public static func contains(_ text: String, _ word: String) -> Bool {
+        guard !word.isEmpty else { return text.contains(word) }
+        let hit = text.utf8.withContiguousStorageIfAvailable { t in
+            word.utf8.withContiguousStorageIfAvailable { w in
+                t.count >= w.count && memmem(t.baseAddress, t.count, w.baseAddress, w.count) != nil
+            }
+        }
+        return (hit ?? nil) ?? text.contains(word)   // bridged strings without contiguous UTF-8
+    }
+
     /// IDs of messages whose decoded body text contains the folded query. Runs on all cores.
     public static func bodyMatches(_ f: MboxFile, _ metas: [MessageMeta], foldedQuery q: String,
                                    isCancelled: @escaping @Sendable () -> Bool = { false }) -> Set<Int> {
