@@ -432,8 +432,18 @@ final class AppModel {
     /// Exports what the reader shows: the newest email or the whole conversation, as one PDF or as .eml files.
     func exportShown(conversation whole: Bool, pdf: Bool) {
         let all = shownItems
-        guard let file, let newest = all.last, exportProgress == nil else { return }
-        let items = whole ? all : [newest]
+        guard let newest = all.last else { return }
+        export(whole ? all : [newest], pdf: pdf)
+    }
+
+    /// Exports one message of the reader (by message id) as a PDF or an .eml file.
+    func exportMessage(_ id: Int, pdf: Bool) {
+        if let it = shownItems.first(where: { $0.id == id }) { export([it], pdf: pdf) }
+    }
+
+    /// Saves `items` as one PDF (save panel) or as .eml files (folder panel), then shows them in Finder.
+    func export(_ items: [ConversationItem], pdf: Bool) {
+        guard let file, let newest = items.last, exportProgress == nil else { return }
         if !pdf {
             Task { if let dir = await chooseFolder(prompt: "Export") { export(file, items.map(\.meta), to: dir) } }
             return
