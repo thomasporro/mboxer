@@ -155,25 +155,26 @@ enum ConversationHTML {
         @media (prefers-contrast:more){:root{--edge:#888;--dim:var(--text);--chip-edge:#888}}
         html,body{margin:0!important;padding:0!important;background:transparent!important;width:auto!important;min-width:0!important}
         html{overflow-y:scroll!important}   /* a scrollbar appearing never shifts the layout */
+        /* .mbv-page right padding 2 + the 10px scrollbar = 12, the same inset as the floating header (Space.md) */
         ::-webkit-scrollbar{width:10px;background:transparent}
         ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
         ::-webkit-scrollbar-thumb{background:transparent;border-radius:6px;border:2px solid transparent;background-clip:padding-box}
         html:hover::-webkit-scrollbar-thumb{background-color:rgba(128,128,128,.45)}   /* only while the pointer is over the page */
         ::-webkit-scrollbar-thumb:hover{background-color:rgba(128,128,128,.7)}
         @keyframes mbv-in{to{opacity:1}}
-        .mbv-page{padding:\(topInset)px 4px 14px 14px!important;box-sizing:border-box!important;min-height:100vh;font:13px -apple-system,sans-serif;
+        .mbv-page{padding:\(topInset)px 2px 12px 12px!important;box-sizing:border-box!important;min-height:100vh;font:13px -apple-system,sans-serif;
         opacity:0;animation:mbv-in 0s linear .8s forwards;   /* shown by the app once placed under the header; fallback after .8 s */
         background:radial-gradient(55% 45% at 0% 0%,hsla(\(h[0]),85%,60%,.28),transparent),
         radial-gradient(50% 45% at 100% 35%,hsla(\(h[1]),85%,60%,.22),transparent),
         radial-gradient(60% 50% at 25% 100%,hsla(\(h[2]),85%,60%,.20),transparent);background-attachment:fixed}
-        .mbv-card{display:block!important;width:auto!important;max-width:100%!important;box-sizing:border-box;margin:0 0 12px!important;border-radius:22px;overflow:hidden;color:var(--text);background:var(--card);
+        .mbv-card{display:block!important;width:auto!important;max-width:100%!important;box-sizing:border-box;margin:0 0 12px!important;border-radius:24px;overflow:hidden;color:var(--text);background:var(--card);
         -webkit-backdrop-filter:\(blur);backdrop-filter:\(blur);border:1px solid var(--edge);
         box-shadow:0 10px 30px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.25)}
-        .mbv-head{list-style:none;cursor:pointer;padding:12px 16px;display:grid;grid-template-columns:34px minmax(0,1fr) auto;column-gap:12px;align-items:center;border-radius:22px}
+        .mbv-head{list-style:none;cursor:pointer;padding:12px 16px;display:grid;grid-template-columns:32px minmax(0,1fr) auto;column-gap:12px;align-items:center;border-radius:24px}
         .mbv-head:hover{background:var(--hover)}
         .mbv-head:focus-visible,.mbv-card a:focus-visible,.mbv-l:focus-visible{outline:3px solid var(--focus)!important;outline-offset:2px}
         .mbv-head::-webkit-details-marker{display:none}
-        .mbv-av{width:34px;height:34px;border-radius:50%;object-fit:cover;display:block;color:#fff!important;font:600 12px/34px -apple-system,sans-serif;text-align:center;
+        .mbv-av{width:32px;height:32px;border-radius:50%;object-fit:cover;display:block;color:#fff!important;font:600 12px/32px -apple-system,sans-serif;text-align:center;
         box-shadow:inset 0 1px 1px rgba(255,255,255,.4),0 2px 6px rgba(0,0,0,.2)}
         .mbv-who{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--text)!important}
         .mbv-who b{color:var(--text)!important}
@@ -181,23 +182,22 @@ enum ConversationHTML {
         .mbv-date{white-space:nowrap;font-size:12px}
         .mbv-snip{grid-column:2/4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
         .mbv-card[open] .mbv-snip{display:none}
-        .mbv-to{padding:0 16px 8px 62px;font-size:12px}
-        .mbv-body{margin:0 8px 8px;padding:14px 16px;background:#fff;color:#222;border-radius:16px;overflow-x:auto}
+        .mbv-body{margin:0 8px 8px;padding:12px 16px;background:#fff;color:#222;border-radius:16px;overflow-x:auto}
         .mbv-body pre{white-space:pre-wrap;font:inherit;margin:0}
         details.mbv-q>summary{list-style:none}
         details.mbv-q>summary::-webkit-details-marker{display:none}
-        .mbv-atts{padding:4px 12px 12px;display:flex;flex-wrap:wrap;gap:6px}
+        .mbv-atts{padding:4px 12px 12px;display:flex;flex-wrap:wrap;gap:8px}
         .mbv-att{display:inline-flex;align-items:center;gap:2px;padding:2px 2px 2px 4px;border-radius:999px;
         background:var(--chip);border:1px solid var(--chip-edge);box-shadow:0 2px 8px rgba(0,0,0,.08)}
         .mbv-atts a,.mbv-atts a:link,.mbv-atts a:visited,.mbv-atts a:hover{color:var(--text)!important;text-decoration:none!important;
         font:12px/1.2 -apple-system,sans-serif!important;background:none!important}
-        .mbv-open{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px}
+        .mbv-open{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:999px}
         .mbv-open:hover,.mbv-dl:hover{background:var(--hover)!important}
         .mbv-name{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
         .mbv-size{color:var(--dim)!important}
-        .mbv-dl{display:inline-flex!important;width:26px;height:26px;border-radius:50%;align-items:center;justify-content:center;font-size:14px!important}
-        .mbv-rcpts{margin-top:-8px;padding:0 16px 10px 56px;font-size:12px;line-height:18px;color:var(--dim)}
-        .mbv-rcpt>summary{cursor:pointer;color:var(--dim)!important;border-radius:6px;padding:1px 6px;list-style:none;
+        .mbv-dl{display:inline-flex!important;width:24px;height:24px;border-radius:50%;align-items:center;justify-content:center;font-size:14px!important}
+        .mbv-rcpts{margin-top:-8px;padding:0 16px 8px 56px;font-size:12px;line-height:20px;color:var(--dim)}
+        .mbv-rcpt>summary{cursor:pointer;color:var(--dim)!important;border-radius:6px;padding:0 4px;list-style:none;
         display:grid;grid-template-columns:28px minmax(0,1fr);width:fit-content;max-width:100%;box-sizing:border-box}
         .mbv-rcpt>summary::-webkit-details-marker{display:none}
         .mbv-rcpt>summary:hover{background:var(--chip)}
@@ -206,12 +206,12 @@ enum ConversationHTML {
         border-right:1.5px solid var(--dim);border-bottom:1.5px solid var(--dim);transform:rotate(-45deg);transition:transform .15s}
         .mbv-rcpt[open]>summary .mbv-names::after{transform:rotate(45deg)}
         @media (prefers-reduced-motion:reduce){.mbv-rcpt>summary .mbv-names::after{transition:none}}
-        .mbv-rcpt>.mbv-full{margin-left:34px}
+        .mbv-rcpt>.mbv-full{margin-left:32px}
         .mbv-rcpt>summary:focus-visible{outline:3px solid var(--focus)!important}
         .mbv-k{font-weight:500;color:var(--dim)!important}
         .mbv-names{color:var(--text)!important}
         .mbv-more{text-decoration:underline;text-underline-offset:2px}
-        .mbv-full{margin:4px 0 6px 0;padding:8px 12px;list-style:none;border-radius:12px;background:var(--chip);border:1px solid var(--chip-edge);
+        .mbv-full{margin:4px 0 8px 0;padding:8px 12px;list-style:none;border-radius:12px;background:var(--chip);border:1px solid var(--chip-edge);
         columns:2 260px;column-gap:16px;color:var(--text)!important}
         .mbv-full li{break-inside:avoid;padding:1px 0}
         .mbv-mail{color:var(--dim)!important}
@@ -264,9 +264,9 @@ struct ConversationView: View {
                 .overlay(alignment: .bottomLeading) {
                     if let hoverLink {
                         Text(hoverLink).font(.caption).lineLimit(1).truncationMode(.middle)
-                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .padding(.horizontal, Space.md).padding(.vertical, Space.xs)
                             .glassCapsule()
-                            .padding(10)
+                            .padding(Space.md)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)   // VoiceOver already reads the link
                     }
@@ -279,7 +279,7 @@ struct ConversationView: View {
                     if Task.isCancelled { return }
                     (page, hasRemoteImages) = built
                 }
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Space.sm) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(items.last?.msg.header("Subject") ?? "(no subject)").font(.title3.bold())
                         .lineLimit(2).textSelection(.enabled)
@@ -290,11 +290,13 @@ struct ConversationView: View {
                         .help(single ? "Save this message as an .eml file" : "Save the conversation as .eml files")
                         .disabled(model.exportProgress != nil)
                 }
+                .gridProbe("subject", area: "reader header")
                 if single {
-                    if !ownLabels.isEmpty { LabelChips(labels: ownLabels) }
+                    if !ownLabels.isEmpty { LabelChips(labels: ownLabels).gridProbe("meta", area: "reader header") }
                 } else {
                     Text("\(items.count) messages · " + participants).font(.callout).foregroundStyle(.secondary)
                         .lineLimit(1).help(participants)
+                        .gridProbe("meta", area: "reader header")
                 }
                 if banner {
                     HStack {
@@ -306,12 +308,13 @@ struct ConversationView: View {
                     .controlSize(.small)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, Space.lg)
+            .padding(.vertical, Space.md)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .gridArea("reader header", inset: Space.md)
             .glassPanel()
-            .padding(.horizontal, 12)
-            .padding(.top, 10)
+            .padding(.horizontal, Space.md)
+            .padding(.top, Space.md)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
         }
     }

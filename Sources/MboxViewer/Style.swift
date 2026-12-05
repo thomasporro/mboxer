@@ -166,11 +166,11 @@ struct LabelChips: View {
                     Text(l)
                         .font(.caption2.weight(.medium))
                         .lineLimit(1)
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, Space.sm)
                         .padding(.vertical, 1)
                         .foregroundStyle(.primary)   // readable in both modes; the colour is the fill
                         .background(stableColor(l).opacity(0.35), in: Capsule())
-                        .overlay(Capsule().strokeBorder(stableColor(l).opacity(0.6), lineWidth: 0.5))
+                        .overlay(Capsule().strokeBorder(stableColor(l).opacity(0.6), lineWidth: 0.5))   // grid: ok hairline stroke
                 }
             }
         }
@@ -184,7 +184,7 @@ struct ThreadBadge: View {
     var body: some View {
         if n > 1 {
             Text("\(n)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                .padding(.horizontal, 5).background(.quaternary, in: Capsule())
+                .padding(.horizontal, Space.xs).background(.quaternary, in: Capsule())
                 .help("\(n) messages in this conversation")
                 .accessibilityLabel("\(n) messages")
         }
@@ -234,7 +234,7 @@ extension View {
         background(.background)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 0.5))
+                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 0.5))   // grid: ok hairline stroke
     }
 
     /// A Liquid Glass rounded panel (material fallback before macOS 26).

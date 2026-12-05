@@ -200,7 +200,7 @@ struct FindBar: View {
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
-        .padding(.horizontal, 14).padding(.vertical, 8)
+        .padding(.horizontal, Space.lg).padding(.vertical, Space.sm)
         .glassCapsule()
         .onAppear { focused = true }
         .onExitCommand { model.showFind = false }

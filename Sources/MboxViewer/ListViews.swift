@@ -9,7 +9,7 @@ struct MessageTable: View {
         @Bindable var model = model
         Table(model.filtered, selection: $model.selection, sortOrder: $model.sortOrder) {
             TableColumn("From", value: \.sender) { m in
-                HStack(spacing: 6) {
+                HStack(spacing: Space.sm) {
                     UnreadDot(on: m.isUnread)
                     Text(m.sender).fontWeight(m.isUnread ? .semibold : .regular).lineLimit(1).help(m.from)
                 }
@@ -59,7 +59,7 @@ struct MessageRow: View {
     @State private var snippet: String?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: Space.md) {
             Avatar(name: m.sender, key: m.from)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
@@ -87,7 +87,7 @@ struct MessageRow: View {
 struct UnreadDot: View {
     let on: Bool
     var body: some View {
-        Circle().fill(Color.accentColor).frame(width: 7, height: 7)
+        Circle().fill(Color.accentColor).frame(width: Space.sm, height: Space.sm)
             .opacity(on ? 1 : 0)   // keeps names aligned whether or not the dot shows
             .help(on ? "Unread" : "")
     }
@@ -159,7 +159,7 @@ struct StatusBar: View {
             full
             Text(model.groupThreads ? "\(model.filtered.count) conversations" : "\(model.filtered.count) of \(model.messages.count)")
                 .font(.caption).lineLimit(1)
-                .padding(.horizontal, 14).padding(.vertical, 6)
+                .padding(.horizontal, Space.md).padding(.vertical, Space.xs)
                 .glassCapsule()
                 .padding(8)
         }
@@ -194,8 +194,8 @@ struct StatusBar: View {
         .font(.caption)
         .lineLimit(1)
         .fixedSize(horizontal: true, vertical: false)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
+        .padding(.horizontal, Space.md)
+        .padding(.vertical, Space.xs)
         .glassCapsule()
         .padding(8)
     }
