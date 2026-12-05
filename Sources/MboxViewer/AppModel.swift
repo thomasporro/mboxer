@@ -197,7 +197,7 @@ final class AppModel {
                 selection = [row.id]
                 var tries = 0
                 while shownItems.isEmpty && tries < 100 { try? await Task.sleep(for: .milliseconds(100)); tries += 1 }
-                do { try await PDFExport.write(shownItems, to: URL(fileURLWithPath: path)); Snapshot.log("EXPORT_PDF \(shownItems.count) emails \(path)") }
+                do { try await PDFExport.write(shownItems, mailbox: mailboxName, to: URL(fileURLWithPath: path)); Snapshot.log("EXPORT_PDF \(shownItems.count) emails \(path)") }
                 catch { Snapshot.log("EXPORT_PDF failed: \(error)") }
                 NSApp.terminate(nil)
             }
@@ -426,6 +426,9 @@ final class AppModel {
         return [ConversationItem(meta: m, msg: msg)]
     }
 
+    /// The open mailbox's file name, without .mbox.
+    var mailboxName: String { file?.url.deletingPathExtension().lastPathComponent ?? "" }
+
     /// Exports what the reader shows: the newest email or the whole conversation, as one PDF or as .eml files.
     func exportShown(conversation whole: Bool, pdf: Bool) {
         let all = shownItems
@@ -443,7 +446,7 @@ final class AppModel {
             guard let url = await runSheet(panel) else { return }
             exportProgress = (0, 1)
             do {
-                try await PDFExport.write(items, to: url)
+                try await PDFExport.write(items, mailbox: mailboxName, to: url)
                 NSWorkspace.shared.activateFileViewerSelecting([url])
                 info = "Exported \(url.lastPathComponent)"
             } catch {
