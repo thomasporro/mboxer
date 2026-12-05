@@ -23,6 +23,8 @@ final class AppModel {
     private(set) var rowsVersion = 0
     /// Most frequent senders in `filtered` (From chip), computed with it off the main thread.
     private(set) var topSenders: [TopSender] = []
+    /// Everyone in the mailbox, for the suggestions under Search.
+    private(set) var people = People()
     private(set) var labelCounts: [LabelCount] = []
     private(set) var failedCount = 0
     private(set) var indexing = false
@@ -108,7 +110,7 @@ final class AppModel {
         filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
-        file = nil; messages = []; filtered = []; topSenders = []; labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
+        file = nil; messages = []; filtered = []; topSenders = []; people = People(); labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; bodySearching = false
         indexing = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
@@ -160,6 +162,11 @@ final class AppModel {
         byID = idx.messages
         threadIDs = Dictionary(grouping: idx.messages.map(\.id), by: { idx.messages[$0].thread })
         self.fields = fields
+        let all = idx.messages
+        Task { [weak self] in   // ~0.3 s on 21k messages: after the list shows, so opening doesn't wait for it
+            let people = await Task.detached(priority: .utility) { People(all) }.value
+            if let self, self.file === f { self.people = people }
+        }
         messages = order == sortOrder ? sorted : idx.messages.sorted(using: sortOrder)   // re-sort only if changed meanwhile
         failedCount = idx.failedCount
         var counts: [String: Int] = [:]
@@ -181,6 +188,8 @@ final class AppModel {
         if let s = ProcessInfo.processInfo.environment["MBOXVIEWER_SELECT"], let i = Int(s) {
             Task { await filtersSettled(); if filtered.indices.contains(i) { selection = [filtered[i].id] } }
         }
+        // Test hook: MBOXVIEWER_LABEL=<label> shows that mailbox or label at launch.
+        if let l = ProcessInfo.processInfo.environment["MBOXVIEWER_LABEL"] { selectedLabel = l }
         // Test hook: MBOXVIEWER_SEARCH=<query> searches at launch.
         if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH"] { searchText = q }
         if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_TYPE_TEST"] { Task { await PerfProbe.typeTest(self, query: q) } }

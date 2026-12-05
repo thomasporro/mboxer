@@ -1,0 +1,83 @@
+import Foundation
+
+/// Someone who sent or received messages in the mailbox.
+public struct Person: Hashable, Sendable, Identifiable {
+    public let name, address: String
+    public let sent, received: Int
+    public var id: String { address }
+    let nameKey, addressKey: String   // folded, for matching
+}
+
+/// Everyone in the mailbox, for search suggestions. Built once per mailbox (off the main thread).
+public struct People: Sendable {
+    public enum Role: Sendable { case sender, recipient, anyone }
+    public let all: [Person]
+
+    public init(_ messages: [MessageMeta] = []) {
+        var byAddress: [String: (name: String, address: String, sent: Int, received: Int)] = [:]
+        func add(_ list: String, sent: Bool) {
+            for (name, address) in MIME.addresses(list) where address.contains("@") {
+                let k = address.lowercased()
+                var p = byAddress[k] ?? (name, address, 0, 0)
+                if p.name.isEmpty { p.name = name }
+                if sent { p.sent += 1 } else { p.received += 1 }
+                byAddress[k] = p
+            }
+        }
+        for m in messages {
+            add(m.from, sent: true)
+            add(m.to, sent: false)
+        }
+        all = byAddress.values.map {
+            Person(name: $0.name, address: $0.address, sent: $0.sent, received: $0.received,
+                   nameKey: MboxSearch.normalize($0.name), addressKey: $0.address.lowercased())
+        }
+        .sorted { ($0.sent + $0.received, $1.address) > ($1.sent + $1.received, $0.address) }
+    }
+
+    /// People whose name (or address, unless `byName`) contains `typed`; a word starting with it ranks first,
+    /// then the most messages in that role.
+    public func suggest(_ typed: String, role: Role, byName: Bool = false, limit: Int = 8) -> [Person] {
+        let q = MboxSearch.normalize(typed)
+        func count(_ p: Person) -> Int { role == .sender ? p.sent : role == .recipient ? p.received : p.sent + p.received }
+        func startsWord(_ p: Person) -> Bool {
+            p.nameKey.hasPrefix(q) || p.nameKey.contains(" " + q) || (!byName && p.addressKey.hasPrefix(q))
+        }
+        let hits = all.filter { p in
+            count(p) > 0 && (byName ? !p.nameKey.isEmpty : true)
+                && (q.isEmpty || MboxSearch.contains(p.nameKey, q) || (!byName && MboxSearch.contains(p.addressKey, q)))
+        }
+        if q.isEmpty { return Array(hits.sorted { count($0) > count($1) }.prefix(limit)) }
+        return Array(hits.sorted { (startsWord($0) ? 1 : 0, count($0)) > (startsWord($1) ? 1 : 0, count($1)) }.prefix(limit))
+    }
+}
+
+/// The word being typed at the end of a query when it asks for a person: `from:`, `to:`, `cc:`, `bcc:` or `@`.
+public struct PeopleCompletion: Equatable, Sendable {
+    public let role: People.Role
+    public let byName: Bool
+    public let typed: String
+    let head, prefix: String   // query before the word; "-from:", "@", …
+
+    public init?(_ query: String) {
+        guard let last = SearchQuery.tokens(query).last, query.hasSuffix(last) else { return nil }   // nil after a space
+        var word = Substring(last), neg = ""
+        if word.hasPrefix("-") { neg = "-"; word = word.dropFirst() }
+        let lower = word.lowercased()
+        if lower.hasPrefix("@") {
+            (role, byName, prefix) = (.anyone, true, neg + "@")
+            word = word.dropFirst()
+        } else if let op = ["from", "to", "cc", "bcc"].first(where: { lower.hasPrefix($0 + ":") }) {
+            (role, byName, prefix) = (op == "from" ? .sender : .recipient, false, neg + op + ":")
+            word = word.dropFirst(op.count + 1)
+        } else { return nil }
+        typed = word.replacingOccurrences(of: "\"", with: "")
+        head = String(query.dropLast(last.count))
+    }
+
+    /// The query with the word replaced by the person, then a space to keep typing.
+    public func completed(with p: Person) -> String {
+        let value = byName ? (p.name.contains(" ") ? "\"\(p.name)\"" : p.name) : p.address
+        return head + prefix + value + " "
+    }
+}
