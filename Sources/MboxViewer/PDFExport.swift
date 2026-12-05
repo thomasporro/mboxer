@@ -11,18 +11,16 @@ final class PDFExport: NSObject, WKNavigationDelegate {
     private var loaded: CheckedContinuation<Void, Never>?
     private static var running: [PDFExport] = []   // keeps each export alive until it finishes
 
-    static func write(_ items: [ConversationItem], to url: URL) async throws {
+    static func write(_ items: [ConversationItem], mailbox: String, to url: URL) async throws {
         guard !items.isEmpty else { throw CocoaError(.fileWriteUnknown) }
         let e = PDFExport()
         running.append(e)
         defer { running.removeAll { $0 === e } }
-        try await e.render(items, to: url)
+        try await e.render(items, mailbox: mailbox, to: url)
     }
 
-    private func render(_ items: [ConversationItem], to url: URL) async throws {
-        let html = await Task.detached(priority: .userInitiated) {
-            ConversationHTML.build(items, topInset: 0, options: .init(opaque: true, print: true))
-        }.value
+    private func render(_ items: [ConversationItem], mailbox: String, to url: URL) async throws {
+        let html = await Task.detached(priority: .userInitiated) { PrintHTML.build(items, mailbox: mailbox) }.value
         let cfg = WKWebViewConfiguration()
         cfg.defaultWebpagePreferences.allowsContentJavaScript = false
         cfg.websiteDataStore = .nonPersistent()
@@ -46,14 +44,14 @@ final class PDFExport: NSObject, WKNavigationDelegate {
         // Open every card and folded quote, then report the page height and the vertical spans that must not be cut
         // (text lines, images). App-side script; the page's own JavaScript stays off.
         let spans = try await web.evaluateJavaScript("""
-            document.querySelectorAll('details').forEach(function(d){d.open=true});
-            document.querySelectorAll('input.mbv-t').forEach(function(i){i.checked=true});
-            var pg=document.querySelector('.mbv-page'),out=[Math.ceil(pg.getBoundingClientRect().bottom+scrollY)];
+            var out=[Math.ceil(document.body.getBoundingClientRect().bottom+scrollY)];
             var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n,r=document.createRange();
             while((n=w.nextNode())){if(!n.data.trim())continue;r.selectNodeContents(n);
               var rs=r.getClientRects();for(var i=0;i<rs.length;i++){out.push(rs[i].top+scrollY,rs[i].bottom+scrollY)}}
             document.querySelectorAll('img,svg,table tr').forEach(function(e){var b=e.getBoundingClientRect();
               if(b.height<300)out.push(b.top+scrollY,b.bottom+scrollY)});
+            document.querySelectorAll('.p-doc,.p-head').forEach(function(e){var b=e.getBoundingClientRect();
+              out.push(b.top+scrollY-24,b.bottom+scrollY+48)});   /* a header block keeps its first lines */
             out
             """) as? [Double] ?? []
         guard let height = spans.first else { throw CocoaError(.fileWriteUnknown) }
@@ -63,18 +61,39 @@ final class PDFExport: NSObject, WKNavigationDelegate {
         var blocked: [(Double, Double)] = []
         var i = 1
         while i + 1 < spans.count { blocked.append((spans[i], spans[i + 1])); i += 2 }
-        try Self.paginate(tall, height: height, blocked: blocked, to: url)
+        try Self.paginate(tall, height: height, blocked: blocked, footer: PrintHTML.subject(items), to: url)
     }
 
     static let paper = CGSize(width: 595, height: 842)   // grid: ok A4 paper in points
     static let margin: CGFloat = 36                       // grid: ok half-inch print margin
+    static let footerHeight: CGFloat = 24                 // room above the bottom margin for "Page N of M"
+
+    /// "Subject" on the left, "Page N of M" on the right, under a hairline.
+    static func drawFooter(_ subject: String, page: Int, of total: Int, in ctx: CGContext) {
+        let ns = NSGraphicsContext(cgContext: ctx, flipped: false)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = ns
+        let grey = NSColor(white: 0.43, alpha: 1)
+        let font = NSFont.systemFont(ofSize: 9)   // grid: ok print type size
+        let y = margin
+        NSColor(white: 0.78, alpha: 1).setFill()
+        NSRect(x: margin, y: y + 16, width: paper.width - 2 * margin, height: 0.5).fill()   // grid: ok hairline
+        let right = NSAttributedString(string: "Page \(page) of \(total)", attributes: [.font: font, .foregroundColor: grey])
+        let rw = right.size().width
+        right.draw(at: NSPoint(x: paper.width - margin - rw, y: y))
+        let para = NSMutableParagraphStyle()
+        para.lineBreakMode = .byTruncatingTail
+        NSAttributedString(string: subject, attributes: [.font: font, .foregroundColor: grey, .paragraphStyle: para])
+            .draw(in: NSRect(x: margin, y: y, width: paper.width - 2 * margin - rw - 16, height: 12))   // grid: ok footer line
+        NSGraphicsContext.restoreGraphicsState()
+    }
 
     /// Cuts one tall PDF page into A4 pages, each cut in a gap between lines and images when there is one.
-    static func paginate(_ data: Data, height: Double, blocked: [(Double, Double)], to url: URL) throws {
+    static func paginate(_ data: Data, height: Double, blocked: [(Double, Double)], footer: String, to url: URL) throws {
         guard let page = PDFDocument(data: data)?.page(at: 0) else { throw CocoaError(.fileWriteUnknown) }
         let box = page.bounds(for: .mediaBox)
         let scale = box.height / height   // PDF points per CSS pixel (1 at page zoom 1)
-        let usable = Double(paper.height - 2 * margin) / scale
+        let usable = Double(paper.height - 2 * margin - footerHeight) / scale
         var cuts: [Double] = [0]
         while let last = cuts.last, last + usable < height {
             var y = last + usable
@@ -99,6 +118,7 @@ final class PDFExport: NSObject, WKNavigationDelegate {
             ctx.translateBy(x: margin, y: top - box.height + CGFloat(y0) * scale)
             page.draw(with: .mediaBox, to: ctx)
             ctx.restoreGState()
+            drawFooter(footer, page: k + 1, of: cuts.count - 1, in: ctx)
             ctx.endPDFPage()
         }
         ctx.closePDF()

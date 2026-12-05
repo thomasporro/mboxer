@@ -375,7 +375,7 @@ UX:
 - Pages: A4, half-inch margins; footer "Subject — Page N of M"; a header block never splits and keeps its first lines
 - Words: labels "From", "To", "Cc", "Bcc", "Date", "Subject", "Attachments" (same as the reader)
 - Access: real text in the PDF (selectable, searchable), black on white, 10 pt minimum
-Status: todo
+Status: done
 
 ### S-040 Export any one message of a conversation
 As the user, with a conversation open, I export just the message I want, not only the newest.
