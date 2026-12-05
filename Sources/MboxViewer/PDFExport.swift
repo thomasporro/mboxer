@@ -66,7 +66,7 @@ final class PDFExport: NSObject, WKNavigationDelegate {
         try Self.paginate(tall, height: height, blocked: blocked, to: url)
     }
 
-    static let paper = CGSize(width: 595, height: 842)   // A4 in points
+    static let paper = CGSize(width: 595, height: 842)   // grid: ok A4 paper in points
     static let margin: CGFloat = 36                       // grid: ok half-inch print margin
 
     /// Cuts one tall PDF page into A4 pages, each cut in a gap between lines and images when there is one.
