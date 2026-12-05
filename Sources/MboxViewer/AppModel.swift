@@ -122,6 +122,7 @@ final class AppModel {
         indexingName = url.deletingPathExtension().lastPathComponent
         let flag = CancelFlag()
         openFlag = flag
+        let order = sortOrder
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 let t0 = Date()
@@ -129,9 +130,10 @@ final class AppModel {
                 let (idx, cached) = try IndexStore.loadOrBuild(f, progress: { p, n in
                     Task { @MainActor in if let self, self.openFlag === flag { self.progress = p; self.indexingFound = n } }
                 }, isCancelled: { flag.cancelled })
-                let fields = idx.messages.map(SearchFields.init)
+                let fields = SearchFields.all(idx.messages)
+                let sorted = idx.messages.sorted(using: order)
                 let secs = Date().timeIntervalSince(t0)
-                await self?.finishOpen(f, idx, fields: fields, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs), flag)
+                await self?.finishOpen(f, idx, sorted: sorted, order: order, fields: fields, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs), flag)
             } catch {
                 await self?.fail(error.localizedDescription, flag)
             }
@@ -145,7 +147,8 @@ final class AppModel {
         errorMessage = msg
     }
 
-    private func finishOpen(_ f: MboxFile, _ idx: MboxIndex, fields: [SearchFields], info: String, _ flag: CancelFlag) {
+    private func finishOpen(_ f: MboxFile, _ idx: MboxIndex, sorted: [MessageMeta], order: [KeyPathComparator<MessageMeta>],
+                            fields: [SearchFields], info: String, _ flag: CancelFlag) {
         guard openFlag === flag, !flag.cancelled else { return }   // superseded by a newer open or close
         guard !idx.messages.isEmpty else {
             return fail("“\(f.url.lastPathComponent)” contains no messages. Choose an .mbox file, such as one from Google Takeout.", flag)
@@ -154,7 +157,7 @@ final class AppModel {
         byID = idx.messages
         threadIDs = Dictionary(grouping: idx.messages.map(\.id), by: { idx.messages[$0].thread })
         self.fields = fields
-        messages = idx.messages.sorted(using: sortOrder)
+        messages = order == sortOrder ? sorted : idx.messages.sorted(using: sortOrder)   // re-sort only if changed meanwhile
         failedCount = idx.failedCount
         var counts: [String: Int] = [:]
         for m in idx.messages { for l in m.labels { counts[l, default: 0] += 1 } }
