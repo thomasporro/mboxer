@@ -135,9 +135,7 @@ extension ContentView {
         }
         if model.file != nil {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button { model.exportSelected() } label: { Label("Export…", systemImage: "square.and.arrow.up") }
-                    .disabled(model.selection.isEmpty || model.exportProgress != nil)
-                    .help("Save the selected messages as .eml files")
+                ExportMenu()   // a document icon, not the Share glyph: it saves files, it doesn't share
                 let atts = model.shownMessages.flatMap(\.attachments)
                 Button { model.saveAll(atts) } label: { Label("Save Attachments…", systemImage: "paperclip") }
                     .disabled(atts.isEmpty)
@@ -178,6 +176,7 @@ struct SplitHandle: View {
 
 struct Sidebar: View {
     @Environment(AppModel.self) var model
+    static let all = "\u{1}all"   // sidebar tag of All Messages (model: selectedLabel "")
 
     @ViewBuilder var body: some View {
         if model.file == nil {
@@ -192,13 +191,16 @@ struct Sidebar: View {
             .sorted { GmailLabels.systemRank($0.name)! < GmailLabels.systemRank($1.name)! }
         let categories = model.labelCounts.filter { GmailLabels.isCategory($0.name) }
         let own = model.labelCounts.filter { GmailLabels.isUser($0.name) }
-        List(selection: Binding<String?>(get: { model.selectedLabel }, set: { model.selectedLabel = $0 ?? "" })) {
+        // Rows are selected by their ForEach id: a static "All Messages" row (tag "") could never be selected, so clicking it
+        // did nothing. It is a ForEach row with a sentinel id instead.
+        let mailboxes = [LabelCount(name: Self.all, count: model.messages.count)] + system
+        List(selection: Binding<String?>(get: { model.selectedLabel.isEmpty ? Self.all : model.selectedLabel },
+                                         set: { if let l = $0 { model.selectedLabel = l == Self.all ? "" : l } })) {
             Section("Mailboxes") {
-                Label("All Messages", systemImage: "tray.full")
-                    .badge(model.messages.count)
-                    .tag(Optional(""))
-                ForEach(system) { l in
-                    Label(l.name, systemImage: GmailLabels.icon(l.name)).badge(l.count).tag(Optional(l.name))
+                ForEach(mailboxes) { l in
+                    let all = l.name == Self.all
+                    Label(all ? "All Messages" : l.name, systemImage: all ? "tray.full" : GmailLabels.icon(l.name))
+                        .badge(l.count).tag(Optional(l.name))
                 }
             }
             if !categories.isEmpty {
@@ -229,7 +231,6 @@ struct Sidebar: View {
 struct Reader: View {
     @Environment(AppModel.self) var model
     @State private var shown: [ConversationItem]?   // last loaded page: kept while the next one parses, so the web view is reused
-    @State private var slow = false                 // loading for over 150 ms: show a spinner
 
     /// The email or conversation to show, nil while it is still being parsed.
     var current: [ConversationItem]? {
@@ -241,21 +242,15 @@ struct Reader: View {
     var body: some View {
         if model.selection.count == 1 {
             let current = current
-            ZStack {
-                if let items = current ?? shown { ConversationView(items: items).opacity(current == nil ? 0.4 : 1) }
-                if current == nil && (slow || shown == nil) { ProgressView() }
+            Group {
+                // While the next email parses, the previous page stays mounted (the web view is reused) under the skeleton.
+                if let items = current ?? shown { ConversationView(items: items, pending: current == nil) } else { MessageSkeleton() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) { if model.showFind { FindBar().padding(Space.md).transition(Motion.rise) } }
             .animation(Motion.ui, value: model.showFind)
             .onChange(of: current?.map(\.id)) { _, ids in if ids != nil { shown = current } }
             .onAppear { shown = current }
-            .task(id: current == nil) {
-                slow = false
-                guard current == nil else { return }
-                try? await Task.sleep(for: .milliseconds(150))
-                if !Task.isCancelled { slow = true }
-            }
         } else {
             let n = model.selection.count
             ContentUnavailableView {
@@ -265,7 +260,7 @@ struct Reader: View {
             } actions: {
                 if n > 1 {
                     HStack {
-                        Button("Export…") { model.exportSelected() }.disabled(model.exportProgress != nil)
+                        Button("Export as Email Files…") { model.exportSelected() }.disabled(model.exportProgress != nil)
                         Button("Save Attachments…") { model.saveAttachments(of: model.selection) }
                             .disabled(!model.groupThreads && model.selection.compactMap(model.meta).allSatisfy { $0.attachments.isEmpty })
                     }

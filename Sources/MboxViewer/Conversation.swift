@@ -14,6 +14,7 @@ enum ConversationHTML {
     struct Options {
         var preferPlain = false   // show the plain-text version when an email has both
         var opaque = false        // Reduce Transparency
+        var print = false         // PDF export: every card open, light colours, no backdrop or animation
     }
     // Dark bodies and sender pictures are applied by HTMLView with a script, so changing them never reloads the page.
 
@@ -26,10 +27,11 @@ enum ConversationHTML {
             if !hues.contains(h) { hues.append(h) }
         }
         var out = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:\">"
-            + css(topInset: topInset, hues: hues, opaque: options.opaque) + Quote.css
+            + css(topInset: topInset, hues: hues, opaque: options.opaque) + Quote.css + (options.print ? printCSS : "")
         out += "<div class=\"mbv-page\">"
+        if options.print, let s = items.last?.msg.header("Subject") { out += "<h1 class=\"mbv-subject\">\(esc(s))</h1>" }
         for k in items.indices.reversed() {   // newest on top, opened; k stays the index into items (attachment links)
-            out += card(items[k], index: k, open: k == items.count - 1, options: options)
+            out += card(items[k], index: k, open: options.print || k == items.count - 1, options: options)
         }
         return out + "</div>"
     }
@@ -140,6 +142,20 @@ enum ConversationHTML {
         return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.85
     }
 
+    /// PDF export: paper colours whatever the appearance, flat cards that may break across pages.
+    static let printCSS = """
+    <style>
+    :root{color-scheme:light!important;--card:#f5f5f7;--edge:#d2d2d7;--text:#1d1d1f;--dim:#5e5e63;--chip:#fff;--chip-edge:rgba(0,0,0,.12)}
+    .mbv-page{opacity:1!important;animation:none!important;background:none!important;padding:0!important;min-height:0}
+    .mbv-card{box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;overflow:visible!important}
+    .mbv-card,.mbv-card *{animation:none!important}
+    .mbv-head{break-after:avoid}
+    .mbv-subject{font:600 18px/1.3 -apple-system,sans-serif;color:#1d1d1f;margin:0 0 12px}
+    .mbv-snip{display:none}
+    .mbv-dl,.mbv-l,.mbv-names::after{display:none!important}   /* toggles and chevrons do nothing on paper */
+    </style>
+    """
+
     static func css(topInset: Int, hues: [Double], opaque: Bool) -> String {
         let h = (hues + [0.58, 0.83, 0.12]).prefix(3).map { Int($0 * 360) }
         // Reduce Transparency: solid cards, no blur.
@@ -226,6 +242,8 @@ enum ConversationHTML {
 struct ConversationView: View {
     @Environment(AppModel.self) var model
     let items: [ConversationItem]
+    /// The next email is still being parsed; `items` is the previous one.
+    var pending = false
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
     @AppStorage("preferPlainText") private var preferPlain = false
     @AppStorage("darkSimpleEmails") private var darkSimpleEmails = true
@@ -237,6 +255,9 @@ struct ConversationView: View {
     @State private var page = ""            // built off the main thread once per PageKey
     @State private var hasRemoteImages = false
     @State private var hoverLink: String?   // where the link under the pointer goes (S-027)
+    @State private var pageKey: PageKey?    // what `page` was built for
+    @State private var shownKey: PageKey?   // what WebKit has finished drawing
+    @State private var slow = false         // loading for over 150 ms: show the skeleton
 
     struct PageKey: Hashable { let ids: [Int]; let preferPlain: Bool; let opaque: Bool }
 
@@ -258,7 +279,8 @@ struct ConversationView: View {
                      transparent: true,
                      topInset: headerHeight > 0 ? headerHeight + 12 : nil,
                      avatars: avatarURIs, darkBodies: darkSimpleEmails && colorScheme == .dark,
-                     onHoverLink: { hoverLink = $0 })
+                     onHoverLink: { hoverLink = $0 },
+                     onLoaded: { shownKey = pageKey })
                 .overlay(alignment: .bottomLeading) {
                     if let hoverLink {
                         Text(hoverLink).font(.caption).lineLimit(1).truncationMode(.middle)
@@ -278,17 +300,30 @@ struct ConversationView: View {
                     }.value
                     if Task.isCancelled { return }
                     (page, hasRemoteImages) = built
+                    if pageKey == key, shownKey != nil { shownKey = key }   // same page again: WebKit won't reload it
+                    pageKey = key
+                }
+                .overlay {
+                    if loading(key) && slow || Snapshot.forceLoading {
+                        MessageSkeleton().padding(.top, headerHeight).background(.background)
+                    }
+                }
+                .task(id: loading(key)) {
+                    slow = false
+                    guard loading(key) else { return }
+                    try? await Task.sleep(for: .milliseconds(150))   // fast emails never flash a skeleton
+                    if !Task.isCancelled { slow = true }
                 }
             VStack(alignment: .leading, spacing: Space.sm) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(items.last?.msg.header("Subject") ?? "(no subject)").font(.title3.bold())
                         .lineLimit(2).textSelection(.enabled)
                     Spacer()
-                    Button { model.exportSelected() } label: { Label("Export…", systemImage: "square.and.arrow.up") }
+                    ExportMenu()
                         .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                        .help(single ? "Save this message as an .eml file" : "Save the conversation as .eml files")
-                        .disabled(model.exportProgress != nil)
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
                 }
                 .gridProbe("subject", area: "reader header")
                 if single {
@@ -318,6 +353,9 @@ struct ConversationView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
         }
     }
+
+    /// From choosing an email until WebKit has drawn it: parsing, building the page, layout.
+    func loading(_ key: PageKey) -> Bool { pending || shownKey != key }
 
     var avatarURIs: [String: String] {
         guard loadAvatars else { return [:] }

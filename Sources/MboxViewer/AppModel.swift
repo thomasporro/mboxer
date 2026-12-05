@@ -188,6 +188,20 @@ final class AppModel {
         if let s = ProcessInfo.processInfo.environment["MBOXVIEWER_SELECT"], let i = Int(s) {
             Task { await filtersSettled(); if filtered.indices.contains(i) { selection = [filtered[i].id] } }
         }
+        // Test hook: MBOXVIEWER_EXPORT_PDF=<file.pdf> saves the longest conversation (or first email) as a PDF, then quits.
+        if let path = ProcessInfo.processInfo.environment["MBOXVIEWER_EXPORT_PDF"] {
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                await filtersSettled()
+                guard let row = filtered.max(by: { threadCount($0) < threadCount($1) }) else { return }
+                selection = [row.id]
+                var tries = 0
+                while shownItems.isEmpty && tries < 100 { try? await Task.sleep(for: .milliseconds(100)); tries += 1 }
+                do { try await PDFExport.write(shownItems, to: URL(fileURLWithPath: path)); Snapshot.log("EXPORT_PDF \(shownItems.count) emails \(path)") }
+                catch { Snapshot.log("EXPORT_PDF failed: \(error)") }
+                NSApp.terminate(nil)
+            }
+        }
         // Test hook: MBOXVIEWER_LABEL=<label> shows that mailbox or label at launch.
         if let l = ProcessInfo.processInfo.environment["MBOXVIEWER_LABEL"] { selectedLabel = l }
         // Test hook: MBOXVIEWER_SEARCH=<query> searches at launch.
@@ -401,6 +415,42 @@ final class AppModel {
                 if i % 20 == 0 { await self?.setExportProgress(i + 1, metas.count) }
             }
             await self?.finishExport(urls, dir: dir, failure: failure)
+        }
+    }
+
+    /// The emails in the reader, oldest first: the conversation, or the one email.
+    var shownItems: [ConversationItem] {
+        guard selection.count == 1 else { return [] }
+        if !threadMessages.isEmpty { return conversation ?? [] }
+        guard let id = readingID, let m = meta(id), let msg = reading else { return [] }
+        return [ConversationItem(meta: m, msg: msg)]
+    }
+
+    /// Exports what the reader shows: the newest email or the whole conversation, as one PDF or as .eml files.
+    func exportShown(conversation whole: Bool, pdf: Bool) {
+        let all = shownItems
+        guard let file, let newest = all.last, exportProgress == nil else { return }
+        let items = whole ? all : [newest]
+        if !pdf {
+            Task { if let dir = await chooseFolder(prompt: "Export") { export(file, items.map(\.meta), to: dir) } }
+            return
+        }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.pdf]
+        panel.canCreateDirectories = true
+        panel.nameFieldStringValue = (Exporter.emlName(newest.meta) as NSString).deletingPathExtension + ".pdf"
+        Task {
+            guard let url = await runSheet(panel) else { return }
+            exportProgress = (0, 1)
+            do {
+                try await PDFExport.write(items, to: url)
+                NSWorkspace.shared.activateFileViewerSelecting([url])
+                info = "Exported \(url.lastPathComponent)"
+            } catch {
+                errorTitle = "Couldn't Export PDF"
+                errorMessage = error.localizedDescription
+            }
+            exportProgress = nil
         }
     }
 
