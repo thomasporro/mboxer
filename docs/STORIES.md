@@ -112,7 +112,7 @@ UX:
 - States: while message text is still indexing, add "Message text is still being indexed (<N>%). Matches in message text will appear when it finishes."
 - Words: "No Results" / "No messages match “<query>”." / "Clear Search" / "Search Options…"
 - Access: buttons reachable with Tab
-Status: todo
+Status: done
 
 ### S-013 A file that isn't an mbox gets a clear error
 As the user, I open a non-mbox file and get "Couldn't Open Mailbox" with the reason.
