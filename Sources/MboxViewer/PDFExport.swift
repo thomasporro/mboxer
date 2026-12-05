@@ -138,25 +138,51 @@ final class PDFExport: NSObject, WKNavigationDelegate {
     }
 }
 
+/// A native menu at the pointer, for buttons inside the reader's web page.
+@MainActor
+final class ActionMenu: NSObject {
+    private var actions: [() -> Void] = []
+    private static var current: ActionMenu?   // alive while its menu is open
+
+    static func popUp(_ items: [(String, () -> Void)], enabled: Bool = true) {
+        let m = ActionMenu()
+        current = m
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for (k, (title, action)) in items.enumerated() {
+            m.actions.append(action)
+            let item = NSMenuItem(title: title, action: #selector(run(_:)), keyEquivalent: "")
+            item.target = m
+            item.tag = k
+            item.isEnabled = enabled
+            menu.addItem(item)
+        }
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)   // returns when the menu closes
+        current = nil
+    }
+
+    @objc private func run(_ item: NSMenuItem) { actions[item.tag]() }
+}
+
 /// Export menu for the reader and the toolbar: PDF to read or print anywhere, or the original email file (.eml) for Mail.
-/// With a conversation open, it asks which: the newest message or the whole conversation.
+/// With a conversation open: the whole conversation, or one message picked from a list (newest first).
 struct ExportMenu: View {
     @Environment(AppModel.self) var model
 
     var body: some View {
         let n = model.selection.count
-        let thread = n == 1 ? model.shownItems.count : 0
+        let items = n == 1 ? model.shownItems : []
         Menu {
             if n > 1 {
                 Button("Email Files (.eml)…") { model.exportSelected() }
-            } else if thread > 1 {
-                Section("Newest Message") {
-                    Button("PDF…") { model.exportShown(conversation: false, pdf: true) }
-                    Button("Email File (.eml)…") { model.exportShown(conversation: false, pdf: false) }
-                }
-                Section("Whole Conversation (\(thread) Messages)") {
+            } else if items.count > 1 {
+                Section("Whole Conversation (\(items.count) Messages)") {
                     Button("PDF…") { model.exportShown(conversation: true, pdf: true) }
                     Button("Email Files (.eml)…") { model.exportShown(conversation: true, pdf: false) }
+                }
+                Section("One Message") {
+                    Menu("PDF") { messages(items, pdf: true) }
+                    Menu("Email File (.eml)") { messages(items, pdf: false) }
                 }
             } else {
                 Button("PDF…") { model.exportShown(conversation: false, pdf: true) }
@@ -165,9 +191,19 @@ struct ExportMenu: View {
         } label: {
             Label("Export", systemImage: "arrow.down.doc")
         }
-        .disabled(n == 0 || (n == 1 && thread == 0) || model.exportProgress != nil)
+        .disabled(n == 0 || (n == 1 && items.isEmpty) || model.exportProgress != nil)
         .help(n > 1 ? "Save the selected \(model.groupThreads ? "conversations" : "messages") as .eml files"
-              : thread > 1 ? "Save the newest message or the whole conversation as a PDF or .eml files"
+              : items.count > 1 ? "Save the whole conversation or one of its messages as a PDF or .eml files"
               : "Save this message as a PDF, or as an .eml file that Mail can open")
+    }
+
+    /// "Anna Rossi · 1 Dec 2026, 08:05 (Newest)", newest first.
+    @ViewBuilder func messages(_ items: [ConversationItem], pdf: Bool) -> some View {
+        ForEach(items.reversed()) { it in
+            let date = it.meta.date.map { Fmt.medium.string(from: $0) } ?? "No date"
+            Button("\(it.meta.sender) · \(date)\(it.id == items.last?.id ? " (Newest)" : "")…") {
+                model.exportMessage(it.id, pdf: pdf)
+            }
+        }
     }
 }

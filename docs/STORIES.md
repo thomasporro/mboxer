@@ -381,7 +381,7 @@ Status: done
 As the user, with a conversation open, I export just the message I want, not only the newest.
 Screens: reader, toolbar
 Acceptance:
-- [manual] Each email in the reader has an Export button by its date: Export as PDF…, Export as Email File (.eml)….
+- [manual] Each email of a conversation has an Export button by its date (a single email uses the header's): Export as PDF…, Export as Email File (.eml)….
 - [manual] Toolbar Export, conversation open: "Whole Conversation (N Messages)" with PDF… and Email Files (.eml)…;
   "One Message" with PDF and Email File (.eml) submenus listing every message, newest first.
 - [snap] `conversation` shows the Export button on every card.
@@ -394,7 +394,7 @@ UX:
   tooltip "Export this message as a PDF or email file"
 - Access: the card button is a link with aria-label "Export message from <Sender>"; the toolbar path works by
   keyboard (menu navigation); no hover-only action
-Status: todo
+Status: done
 
 ## Later
 - (empty)
