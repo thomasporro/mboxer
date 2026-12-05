@@ -137,7 +137,7 @@ UX:
 - States: unreadable count only when > 0, orange with an exclamation icon (not color alone)
 - Words: "<N> unreadable" with help "<N> messages couldn't be read; their headers are damaged."
 - Dropped: clicking to list them (needs a new search operator; later)
-Status: todo
+Status: done
 
 ## M3 Native Mac feel
 
