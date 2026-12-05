@@ -247,7 +247,7 @@ struct AppCommands: Commands {
             Button("Next Message") { model.step(1) }.keyboardShortcut(.downArrow, modifiers: [.command, .option])
             Button("Previous Message") { model.step(-1) }.keyboardShortcut(.upArrow, modifiers: [.command, .option])
             Divider()
-            Button("Quick Look") { model.quickLookSelected() }
+            Button("Quick Look") { model.quickLook() }
                 .keyboardShortcut("y")
                 .disabled(model.selection.count != 1)
             Button("Load Remote Images") { model.remoteImagesID = model.newestShownID }

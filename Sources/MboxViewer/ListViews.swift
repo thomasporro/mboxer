@@ -34,7 +34,7 @@ struct MessageTable: View {
             }
             .width(min: 70, ideal: 90, max: 140)
         }
-        .exportContextMenu(model)
+        .messageContextMenu(model)
     }
 }
 
@@ -48,7 +48,7 @@ struct MessageList: View {
             MessageRow(m: m, threadCount: model.groupThreads ? model.threadCount(m) : 1, snippets: model.snippets)
         }
         .listStyle(.inset)
-        .exportContextMenu(model)
+        .messageContextMenu(model)
     }
 }
 
