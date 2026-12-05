@@ -56,3 +56,9 @@ import Testing
     #expect(!ParsedMessage(data: Data("Subject: s\n\nsee https://x.it/a.png\n".utf8)).hasRemoteImages)   // plain text
     #expect(ParsedMessage(data: Data("Content-Type: text/html\n\n<img src=https://x.it/a.png>".utf8)).hasRemoteImages)
 }
+
+@Test func base64FastAndDamaged() {
+    #expect(MIME.base64(Data("aGVs\r\nbG8=\r\n".utf8)) == Data("hello".utf8))   // line-wrapped: native path
+    #expect(MIME.base64(Data("aGVsbG8".utf8)) == Data("hello".utf8))            // padding missing: repaired
+    #expect(MIME.base64(Data("aGVsbG8=x".utf8)).starts(with: Data("hello".utf8)))  // stray tail
+}

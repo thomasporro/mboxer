@@ -76,7 +76,8 @@ public struct ParsedMessage: @unchecked Sendable {
         let hasImages = att.contains { $0.mimeType.hasPrefix("image/") }
         let source = html ?? (hasImages ? "<pre style=\"white-space:pre-wrap;font:13px -apple-system,sans-serif\">\(MIME.escapeHTML(plainText ?? ""))</pre>" : nil)
         displayHTML = forDisplay ? source.map { MIME.safeHTML($0, inline: att) } : nil
-        hasRemoteImages = displayHTML.map(MIME.hasRemoteImages) ?? false
+        // The source, not displayHTML: inlined images can make that hundreds of MB of base64 for the regex to crawl.
+        hasRemoteImages = forDisplay && (html.map(MIME.hasRemoteImages) ?? false)
     }
 
     public func header(_ name: String) -> String? { root.header(name).map(MIME.decodeWords) }
@@ -284,6 +285,8 @@ public enum MIME {
     }
 
     public static func base64(_ d: Data) -> Data {
+        if let fast = Data(base64Encoded: d, options: .ignoreUnknownCharacters) { return fast }   // native: ~50x faster
+        // Damaged input (missing padding, stray length): keep the alphabet, repair the length.
         var clean = d.filter { ($0 >= 65 && $0 <= 90) || ($0 >= 97 && $0 <= 122) || ($0 >= 48 && $0 <= 57) || $0 == 43 || $0 == 47 }
         if clean.count % 4 == 1 { clean.removeLast() }
         while clean.count % 4 != 0 { clean.append(61) }
