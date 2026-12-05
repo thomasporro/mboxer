@@ -178,6 +178,7 @@ struct SplitHandle: View {
 
 struct Sidebar: View {
     @Environment(AppModel.self) var model
+    static let all = "\u{1}all"   // sidebar tag of All Messages (model: selectedLabel "")
 
     @ViewBuilder var body: some View {
         if model.file == nil {
@@ -192,13 +193,16 @@ struct Sidebar: View {
             .sorted { GmailLabels.systemRank($0.name)! < GmailLabels.systemRank($1.name)! }
         let categories = model.labelCounts.filter { GmailLabels.isCategory($0.name) }
         let own = model.labelCounts.filter { GmailLabels.isUser($0.name) }
-        List(selection: Binding<String?>(get: { model.selectedLabel }, set: { model.selectedLabel = $0 ?? "" })) {
+        // Rows are selected by their ForEach id: a static "All Messages" row (tag "") could never be selected, so clicking it
+        // did nothing. It is a ForEach row with a sentinel id instead.
+        let mailboxes = [LabelCount(name: Self.all, count: model.messages.count)] + system
+        List(selection: Binding<String?>(get: { model.selectedLabel.isEmpty ? Self.all : model.selectedLabel },
+                                         set: { if let l = $0 { model.selectedLabel = l == Self.all ? "" : l } })) {
             Section("Mailboxes") {
-                Label("All Messages", systemImage: "tray.full")
-                    .badge(model.messages.count)
-                    .tag(Optional(""))
-                ForEach(system) { l in
-                    Label(l.name, systemImage: GmailLabels.icon(l.name)).badge(l.count).tag(Optional(l.name))
+                ForEach(mailboxes) { l in
+                    let all = l.name == Self.all
+                    Label(all ? "All Messages" : l.name, systemImage: all ? "tray.full" : GmailLabels.icon(l.name))
+                        .badge(l.count).tag(Optional(l.name))
                 }
             }
             if !categories.isEmpty {

@@ -61,3 +61,11 @@ Cause: the fill was on `.mbv-head` (the `<summary>`), but the recipients live ou
 Fix: the header's hover fill shows only on collapsed cards, where the header is all there is; open cards keep the pointer cursor
 and the To/Cc rows keep their own hover.
 Rule: A hover fill must cover a whole visual group; if the group spans two elements, don't fill either.
+
+## Clicking All Messages in the sidebar did nothing
+Symptom: after picking a label, clicking All Messages kept the label's list; All Messages never showed as selected.
+Cause: the sidebar List selects rows by their `ForEach` id. All Messages was the only static row (`.tag("")`), so it could not
+be selected at all: a click was ignored, and setting the model to "" left nothing highlighted.
+Fix: All Messages is a `ForEach` row with a sentinel id (`Sidebar.all`), mapped to `selectedLabel == ""`.
+`MBOXVIEWER_LABEL=<label>` opens on a label for snapshots.
+Rule: Every selectable sidebar row comes from a `ForEach` whose id is the selection value; never rely on `.tag` on a static row.
