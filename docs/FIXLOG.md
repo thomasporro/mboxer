@@ -17,3 +17,9 @@ Symptom: open A, then B before A finished: whichever scan ended last filled the 
 Cause: `open()` never cancelled or tagged the running scan.
 Fix: each open gets a CancelFlag; close()/open() cancel the old one, the scan stops at the next 16 MB, stale results are dropped, and a cancelled scan is never cached.
 Rule: Every background result checks it still belongs to the current request before touching state.
+
+## No Results lost its icon in a short list pane
+Symptom: with the reader taking most of the window, a search with no results showed only the text and buttons, no magnifying glass.
+Cause: `ContentUnavailableView` drops its image when its height is tight; the list pane is about 300 pt tall by default.
+Fix: `NoResults` is a plain VStack (icon, title, text, buttons) that keeps every part at any height.
+Rule: Empty states inside resizable panes use a fixed layout, not ContentUnavailableView; check them with the pane at its default size.
