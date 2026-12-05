@@ -121,6 +121,7 @@ struct ContentView: View {
             .gridArea("panes", inset: Space.sm)
             // System search field (⌘F, Esc) at the trailing end of the toolbar, as in Mail; the query syntax is Gmail's.
             .searchable(text: $model.searchText, prompt: "Search")
+            .searchSuggestions { PeopleSuggestions() }
         }
     }
 }
