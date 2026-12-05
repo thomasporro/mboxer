@@ -308,7 +308,7 @@ Screens: reader
 Acceptance:
 - [unit] Remote-image detection is a MboxCore function with a test (http/https src, background, CSS url()).
 - [manual] Plain-text email: button and Message › Load Remote Images disabled; newsletter: enabled.
-Status: todo
+Status: done
 
 ## Later
 - (empty)

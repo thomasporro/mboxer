@@ -330,6 +330,10 @@ final class AppModel {
     }
     /// The newest email in the reader (the one Load Remote Images applies to).
     var newestShownID: Int? { threadMessages.isEmpty ? readingID : conversation?.last?.id }
+    /// Load Remote Images has something to do: the shown email asks for remote pictures not loaded yet.
+    func canLoadRemoteImages(always: Bool) -> Bool {
+        !always && newestShownID != nil && remoteImagesID != newestShownID && shownMessages.contains(where: \.hasRemoteImages)
+    }
 
     /// Selects the next (+1) or previous (-1) row of the list; the first row when nothing is selected.
     func step(_ d: Int) {

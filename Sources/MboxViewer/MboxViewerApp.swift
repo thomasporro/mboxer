@@ -252,7 +252,7 @@ struct AppCommands: Commands {
                 .disabled(model.selection.count != 1)
             Button("Load Remote Images") { model.remoteImagesID = model.newestShownID }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
-                .disabled(alwaysLoadRemoteImages || model.newestShownID == nil || model.remoteImagesID == model.newestShownID)
+                .disabled(!model.canLoadRemoteImages(always: alwaysLoadRemoteImages))
         }
     }
 }
