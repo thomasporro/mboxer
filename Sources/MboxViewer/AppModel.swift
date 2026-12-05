@@ -29,6 +29,7 @@ final class AppModel {
     private(set) var bodyIndexProgress: Double?      // non-nil while the body index builds
     private(set) var exportProgress: (done: Int, total: Int)?
     var errorMessage: String?
+    var errorTitle = "Couldn't Open Mailbox"
     var previewURL: URL?
     var sortOrder = [KeyPathComparator(\MessageMeta.sortDate, order: .reverse)] {
         didSet { resort() }
@@ -127,20 +128,23 @@ final class AppModel {
                 let secs = Date().timeIntervalSince(t0)
                 await self?.finishOpen(f, idx, fields: fields, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs), flag)
             } catch {
-                await self?.fail("Could not open \(url.lastPathComponent): \(error.localizedDescription)", flag)
+                await self?.fail(error.localizedDescription, flag)
             }
         }
     }
 
     private func fail(_ msg: String, _ flag: CancelFlag) {
         guard openFlag === flag, !flag.cancelled else { return }   // superseded by a newer open or close
-        openFlag = nil
-        indexing = false
+        close()
+        errorTitle = "Couldn't Open Mailbox"
         errorMessage = msg
     }
 
     private func finishOpen(_ f: MboxFile, _ idx: MboxIndex, fields: [SearchFields], info: String, _ flag: CancelFlag) {
         guard openFlag === flag, !flag.cancelled else { return }   // superseded by a newer open or close
+        guard !idx.messages.isEmpty else {
+            return fail("“\(f.url.lastPathComponent)” contains no messages. Choose an .mbox file, such as one from Google Takeout.", flag)
+        }
         openFlag = nil
         byID = idx.messages
         threadIDs = Dictionary(grouping: idx.messages.map(\.id), by: { idx.messages[$0].thread })
@@ -280,7 +284,7 @@ final class AppModel {
         guard !flag.cancelled else { return }
         bodyIndex = idx
         bodyIndexProgress = nil
-        if idx == nil { errorMessage = "Could not build the body search index." }
+        if idx == nil { info = "Message text search unavailable" }   // headers still search; no need to interrupt
         scheduleBodySearch()
         refilter()
     }
@@ -339,7 +343,8 @@ final class AppModel {
         exportProgress = nil
         exportFlag = nil
         if let failure {
-            errorMessage = "Export stopped after \(urls.count) messages: \(failure.localizedDescription)"
+            errorTitle = "Export Stopped"
+            errorMessage = "\(urls.count) messages were exported before an error: \(failure.localizedDescription)"
         }
         if urls.count > 0 && urls.count <= 200 {
             NSWorkspace.shared.activateFileViewerSelecting(urls)
@@ -364,7 +369,8 @@ final class AppModel {
                                                     attributes: [.posixPermissions: 0o700])
             previewURL = try Exporter.saveAttachments([part], to: dir).first
         } catch {
-            errorMessage = "Preview failed: \(error.localizedDescription)"
+            errorTitle = "Couldn't Preview Attachment"
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -376,14 +382,20 @@ final class AppModel {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = part.displayName
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { try part.decodedData().write(to: url, options: .atomic) } catch { errorMessage = error.localizedDescription }
+        do { try part.decodedData().write(to: url, options: .atomic) } catch {
+            errorTitle = "Couldn't Save Attachment"
+            errorMessage = error.localizedDescription
+        }
     }
 
     func saveAll(_ parts: [MimePart]) {
         guard let dir = chooseFolder(prompt: "Save") else { return }
         do {
             NSWorkspace.shared.activateFileViewerSelecting(try Exporter.saveAttachments(parts, to: dir))
-        } catch { errorMessage = error.localizedDescription }
+        } catch {
+            errorTitle = "Couldn't Save Attachments"
+            errorMessage = error.localizedDescription
+        }
     }
 }
 
