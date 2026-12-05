@@ -38,3 +38,12 @@ import Testing
     #expect(top.map(\.addr) == ["a@x.it", "b@x.it"])
     #expect(top[0].count == 2)
 }
+
+@Test func isUnreadableFindsDamagedMessages() {
+    let mbox = "From 1@x Tue Sep 01 14:59:05 +0000 2026\nSubject: fine\n\nok\n\nFrom 2@x Tue Sep 01 14:59:05 +0000 2026\n\nno headers at all\n"
+    let metas = MboxScanner.scan(Data(mbox.utf8))
+    let q = SearchQuery("is:unreadable"), notQ = SearchQuery("-is:unreadable")
+    #expect(metas.filter { q.matches(SearchFields($0)) { _ in false } }.map(\.id) == [1])
+    #expect(metas.filter { notQ.matches(SearchFields($0)) { _ in false } }.map(\.id) == [0])
+    #expect(SearchQuery("is:unread").matches(SearchFields(metas[0])) { _ in false })   // unread still means a label
+}
