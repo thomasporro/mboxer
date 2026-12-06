@@ -498,6 +498,55 @@ Acceptance:
   VoiceOver reads "Anna Rossi, anna@example.com, 42 messages".
 Status: todo
 
+## M6 Everything inside an email
+
+Fixture: `Tests/Fixtures/inside.mbox` (one message per story: a forward, an invitation, an Outlook winmail.dat, a signed
+and an encrypted email). Snapshot pages: `reader` with `MBOXVIEWER_READER=<subject>` picks that email.
+
+### S-046 Read a forwarded email inside the message
+As the user, an email that carries another email as an attachment shows that email right in the reader, with its sender,
+date, recipients, text and attachments, instead of a `message.eml` chip I have to open.
+Screens: reader (forward)
+Acceptance:
+- [unit] A `message/rfc822` part parses into its own message (headers, text, HTML, attachments), nested up to 3 levels.
+- [unit] The attachments inside a forwarded email count for `has:attachment` and `filename:` (they're in the file).
+- [snap] The forwarded email shows as an inset card under the body: From, Date, To/Cc, Subject, its text, its attachment chips.
+- [snap] The `.eml` chip stays, so the forwarded email can still be saved or opened in Mail.
+Status: todo
+
+### S-047 See a calendar invitation as an event
+As the user, an invitation shows what, when and where at the top of the email, so I don't have to open the .ics file.
+Screens: reader (invitation)
+Acceptance:
+- [unit] `text/calendar` parts and `.ics` attachments give the event: title, start and end (time zone, all-day), location,
+  organizer, and the kind: invitation (REQUEST), cancellation (CANCEL), reply (REPLY with the attendee's answer).
+- [unit] Folded lines and escaped text (`\n`, `\,`) decode; a calendar with no event gives nothing.
+- [snap] An event block above the body: title, "Tue 1 Dec 2026, 09:00–10:00", location, organizer; a cancelled event says so.
+- [snap] The .ics chip stays (Quick Look and save).
+Status: todo
+
+### S-048 Open the files inside an Outlook winmail.dat
+As the user, an email from Outlook that arrives with a `winmail.dat` shows the files inside it as ordinary attachments.
+Screens: reader (winmail.dat)
+Acceptance:
+- [unit] An `application/ms-tnef` part (or a file named winmail.dat) gives its attached files with their long names and bytes;
+  a damaged or empty one gives none.
+- [snap] Those files show as attachment chips (Quick Look, save, Save All); the winmail.dat chip is replaced by them.
+- [snap] A winmail.dat with no files keeps its chip, named "winmail.dat (Outlook formatting)".
+Status: todo
+
+### S-049 Know when an email is signed or encrypted
+As the user, a signed email says it is signed, and an encrypted one says why there is no text, instead of showing a
+`smime.p7s` or `smime.p7m` file I can't use.
+Screens: reader (signed, encrypted)
+Acceptance:
+- [unit] `multipart/signed` (S/MIME or PGP) is signed; `application/pkcs7-mime` (enveloped) and `multipart/encrypted`
+  (PGP) are encrypted.
+- [snap] A signed email shows "Signed" in its header, with help saying MboxViewer doesn't check the signature;
+  its signature file is not listed as an attachment.
+- [snap] An encrypted email's body says it is encrypted and to open the .eml in Mail with its key; Export as Email File works.
+Status: todo
+
 ## Later
 - Browse by year in the sidebar (any mailbox).
 - Open several mailboxes at once, or a folder of `.mbox` files (Apple Mail exports several mailboxes as one folder).
