@@ -1,7 +1,7 @@
 import Foundation
 import MboxCore
 
-// The `mbox` command line: one table of commands (Commands*.swift) that the CLI and its help read.
+// The `mbox` command line: one table of commands (Commands*.swift) that the CLI, its help and the MCP server all read.
 // Built for agents: the default output is the fewest tokens that answer the question (tab-separated rows, short dates,
 // sender names, bodies without quoted history), `--json` is one JSON object. Never writes the mailbox.
 

@@ -34,6 +34,24 @@ macOS 14 or later, Apple silicon and Intel.
   background with progress and a Cancel button.
 - The status bar shows how many messages failed to parse.
 
+## Command line for agents (`mbox`)
+
+`mbox` lets Claude Code, Codex or a script read your mailboxes with few tokens: search with the same Gmail-style queries,
+read messages and conversations without quoted history, read attachment text (PDF, Word, text), count, list people and
+invitations, export, and manage saved searches. It never changes a mailbox and uses the app's indexes.
+
+```sh
+scripts/install-cli.sh          # links ~/.local/bin/mbox to MboxViewer.app/Contents/Helpers/mbox
+mbox help                       # every command, one line each
+mbox search from:anna has:attachment --limit 5
+mbox show 1832                  # short headers + text; quoted history and long links cut
+mbox open 1832                  # show that message in the app
+```
+
+It reads the mailbox last opened in the app unless you pass `--box <path or name>` or set `MBOX`. Agents learn it from
+`.agents/skills/mbox/SKILL.md` (copy it to `~/.claude/skills/mbox/` to use it from any folder). For Claude Desktop:
+`claude mcp add --scope user mbox -- /Applications/MboxViewer.app/Contents/Helpers/mbox mcp`.
+
 ## Installing (unsigned app)
 
 The app is ad-hoc signed, not notarized. The first time, Gatekeeper will refuse a double-click:
@@ -46,6 +64,7 @@ If macOS still blocks it, open System Settings › Privacy & Security and click 
 ./build.sh          # -> dist/MboxViewer.app (universal) and dist/MboxViewer.dmg
 swift test          # parser and index tests
 swift run -c release mboxcheck <file.mbox> --labels   # CLI check: counts only, no bodies
+swift run -c release mbox --box <file.mbox> help       # the agent CLI without installing
 ```
 
 Icon: `swift scripts/make-icon.swift <dir>.iconset && iconutil -c icns <dir>.iconset -o Resources/AppIcon.icns`.

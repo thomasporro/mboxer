@@ -4,6 +4,7 @@ import MboxCore
 /// Entry point: parses the words, runs one command, prints text (or --json) and returns the exit code.
 ///   mbox help                  every command on one line each
 ///   mbox search from:anna      run one command
+///   mbox mcp                   the same commands as an MCP server on stdin and stdout
 /// Exit codes: 0 ok, 1 error, 2 usage, 3 not found.
 public enum CLI {
     public struct Result: Equatable {
@@ -13,6 +14,10 @@ public enum CLI {
     }
 
     public static func main(_ argv: [String]) -> Int32 {
+        if argv.first == "mcp" {
+            MCP.serve(prefs: AppPrefs())
+            return 0
+        }
         let r = run(argv, prefs: AppPrefs(), note: { stderr($0) })
         if !r.out.isEmpty { print(r.out) }
         if let e = r.err { stderr(e) }
