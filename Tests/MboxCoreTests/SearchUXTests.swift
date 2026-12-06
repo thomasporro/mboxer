@@ -75,3 +75,22 @@ import Testing
     items = SavedSearchStore.removing(items, id: id0)
     #expect(items.map(\.name) == ["Work kitchen"])
 }
+
+@Test func yearsCountAndFilter() {
+    func at(_ y: Int) -> Date { Calendar.current.date(from: DateComponents(year: y, month: 6, day: 1))! }
+    let ms = [
+        MessageMeta(id: 0, offset: 0, length: 1, date: at(2019), from: "a", subject: "old", labels: [], failed: false, thread: "t", sender: "", to: "", attachments: []),
+        MessageMeta(id: 1, offset: 0, length: 1, date: at(2021), from: "a", subject: "new", labels: ["Inbox"], failed: false, thread: "t", sender: "", to: "", attachments: []),
+        MessageMeta(id: 2, offset: 0, length: 1, date: at(2021), from: "b", subject: "gone", labels: [MailFlags.deleted], failed: false, thread: "t", sender: "", to: "", attachments: []),
+        MessageMeta(id: 3, offset: 0, length: 1, date: nil, from: "c", subject: "undated", labels: [], failed: false, thread: "t", sender: "", to: "", attachments: []),
+    ]
+    let years = MessageFilter.yearCounts(ms)
+    #expect(years.map { $0.year } == [2021, 2019])
+    #expect(years.map { $0.count } == [1, 1])   // deleted and undated left out
+    let fields = SearchFields.all(ms)
+    let rows = MessageFilter.rows(ms, query: SearchQuery(""), label: "", year: 2021, hits: [:], fields: fields, oneRowPerThread: false)
+    #expect(rows.map { $0.id } == [1])
+    let searched = MessageFilter.rows(ms, query: SearchQuery("old"), label: "", year: 2021, hits: [:], fields: fields, oneRowPerThread: false)
+    #expect(searched.isEmpty)   // search stays inside the year
+    #expect(MessageFilter.labelCounts(ms, query: SearchQuery("new"), hits: [:], fields: fields).years == [2021: 1])
+}

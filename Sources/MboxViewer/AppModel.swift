@@ -59,7 +59,11 @@ final class AppModel {
         didSet { resort() }
     }
     var selection = Set<Int>() { didSet { if selection != oldValue { loadReader() } } }
-    var selectedLabel = "" { didSet { refilter() } }   // "" = all messages
+    var selectedLabel = "" { didSet { if !selectedLabel.isEmpty { selectedYear = nil }; refilter() } }   // "" = all messages
+    /// A year picked in the sidebar's Years section: all of that year's mail, instead of a label (S-058).
+    var selectedYear: Int? { didSet { if selectedYear != nil, !selectedLabel.isEmpty { selectedLabel = "" }; if selectedYear != oldValue { refilter() } } }
+    /// Messages per year, newest first (sidebar Years section).
+    private(set) var yearCounts: [(year: Int, count: Int)] = []
     var searchText = "" { didSet { scheduleBodySearch(); refilter(debounce: true) } }
     /// Find in Message bar over the reader, and its text (kept between messages).
     var showFind = false
@@ -198,7 +202,7 @@ final class AppModel {
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
         file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
-        selectedLabel = ""; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; bodySearching = false
+        selectedLabel = ""; selectedYear = nil; yearCounts = []; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; bodySearching = false
         indexing = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
 
@@ -262,6 +266,7 @@ final class AppModel {
         failedCount = idx.failedCount
         var counts: [String: Int] = [:]
         for m in idx.messages { for l in m.labels { counts[l, default: 0] += 1 } }
+        yearCounts = MessageFilter.yearCounts(idx.messages)
         labelCounts = counts.map { LabelCount(name: $0.key, count: $0.value) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         self.info = info
@@ -312,7 +317,7 @@ final class AppModel {
     private func refilter(debounce: Bool = false) {
         filterTask?.cancel()
         let query = SearchQuery(searchText)
-        let label = selectedLabel, hits = textHits, fields = fields, messages = messages, group = groupThreads
+        let label = selectedLabel, year = selectedYear, hits = textHits, fields = fields, messages = messages, group = groupThreads
         filterTask = Task { [weak self] in
             if debounce {
                 try? await Task.sleep(for: .milliseconds(100))
@@ -321,7 +326,7 @@ final class AppModel {
                 if let self, self.bodyIndex != nil, self.bodySearching { return }
             }
             let (rows, top, counts) = await Task.detached(priority: .userInitiated) {
-                let rows = MessageFilter.rows(messages, query: query, label: label, hits: hits, fields: fields, oneRowPerThread: group)
+                let rows = MessageFilter.rows(messages, query: query, label: label, year: year, hits: hits, fields: fields, oneRowPerThread: group)
                 let counts = query.isEmpty ? nil : MessageFilter.labelCounts(messages, query: query, hits: hits, fields: fields)
                 return (rows, MessageFilter.topSenders(rows), counts)
             }.value

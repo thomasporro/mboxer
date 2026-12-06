@@ -703,18 +703,18 @@ Status: done
 As the user, I pick a year in the sidebar and see only that year's mail, so I can walk an old archive year by year.
 Screens: years
 Acceptance:
-- [unit] Year counts come from the index (`MessageMeta.sortDate`), newest year first; the year filter combines with Search
-  and with the selected label.
-- [snap] A "Years" section (collapsed by default, below the labels) lists each year with its count; selecting one filters
-  the list and the status bar names the year; selecting it again or picking All Messages clears it.
+- [unit] Year counts come from the index (`MessageMeta.year`), newest year first, leaving out undated and deleted mail;
+  the year filter combines with Search; search match counts include each year.
+- [snap] A "Years" section (collapsed by default, below the labels, open while a year is selected) lists each year with
+  its count; selecting one shows that year's mail with the year as the list title; All Messages or a label clears it.
 UX:
-- Flow: expand Years -> click 2019 -> list shows 2019 mail -> type in Search -> results stay inside 2019 -> click 2019
-  again -> filter clears
+- Flow: expand Years -> click 2019 -> list shows 2019 mail -> type in Search -> results stay inside 2019 -> click All
+  Messages -> filter clears. A year is a place like a mailbox, not a filter on top of a label (one sidebar selection).
 - Surface: sidebar section "Years" (collapsible, remembers its state)
 - States: mailbox with one year -> section hidden; search active -> badges show match counts as labels do (S-050)
 - Words: section "Years"; rows "2019"
 - Access: same row semantics as labels
-Status: todo
+Status: done
 
 ### S-059 Old indexes clean themselves up
 As the user, the app's cache doesn't grow forever when mailboxes change or are deleted.

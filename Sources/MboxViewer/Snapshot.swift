@@ -10,7 +10,7 @@ enum Snapshot {
     /// (icons vanish, text dims). Draw the pre-macOS 26 material look instead, so the PNGs show what is really there.
     static let flatGlass = dir != nil && !CGPreflightScreenCaptureAccess()
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
 
@@ -35,6 +35,7 @@ enum Snapshot {
                     ? [SavedSearch(name: "Invoices", query: "fattura has:attachment")]
                     : []
                 model.searchText = page == "search-none" ? "zzqx-no-match" : (page == "search" || page == "save-search") ? "cucina" : ""
+                model.selectedYear = page == "years" ? model.yearCounts.dropFirst().first?.year : nil
                 model.showFind = page == "find"
                 forceLoading = page == "loading"
                 model.findText = page == "find" ? "sabato" : ""
