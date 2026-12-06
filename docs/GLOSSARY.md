@@ -2,10 +2,10 @@
 
 | Term | Means | Not |
 | --- | --- | --- |
-| Mailbox | One .mbox file opened in the app | archive, file, export |
+| Mailbox | One mbox file, or a folder exported from Apple Mail, opened in the app | archive, file, export |
 | Message | One email in the mailbox | mail, item, entry |
 | Conversation | Messages of one Gmail thread shown as one row | thread, chain |
-| Label | A Gmail label from X-Gmail-Labels (Inbox, Starred, your own) | folder, tag |
+| Label | A Gmail label (X-Gmail-Labels) or a Thunderbird tag (X-Mozilla-Keys) | folder, tag |
 | Open Mailbox… | Choose an .mbox file to read | Import, Load |
 | Indexing | The one-time scan of a new mailbox | parsing, loading, importing |
 | Message text | The body of a message, searchable once indexed | body, content |
@@ -19,10 +19,12 @@
 | Save Attachments… | Copy attachments to a folder | Download, Extract |
 | Load Remote Images | Fetch a message's pictures from the internet | Show Images, Download images |
 | Quick Look | Preview the selected message or attachment without opening another app | Preview, Peek |
-| Unread | A message Gmail had not marked as read (label Unread / Non letti) | new |
-| Starred | A message with Gmail's star (label Starred / Speciali) | flagged, favorite |
+| Unread | A message not marked as read: Gmail's label Unread / Non letti, or the read state Thunderbird and other mail apps write | new |
+| Starred | A message with Gmail's star (label Starred / Speciali), or flagged in Thunderbird or another mail app | flagged, favorite |
 | Unreadable message | A message whose headers could not be read | failed to parse, corrupt |
 | Recent Mailboxes | Mailboxes opened before, newest first | History |
 | Person | Someone who sent or received messages in the mailbox: a name and an address | contact, people, user |
 | Suggestion | A person offered under Search while you type `from:`, `to:` or `@` | autocomplete, completion, hint |
 | @name | Search by a person's name only, as sender or recipient; addresses are ignored | mention, handle |
+| Source | Where a mailbox came from: Gmail, Apple Mail, Thunderbird or another mail app; shown as "From …" under the window title | type, format, provider, kind |
+| Deleted | A message deleted in Thunderbird or another mail app but still in the file; kept out of All Messages | expunged, removed, trash |
