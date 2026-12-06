@@ -21,7 +21,7 @@ struct ContentView: View {
         } detail: {
             detail
         }
-        .navigationTitle(model.file.map { $0.url.deletingPathExtension().lastPathComponent } ?? "MboxViewer")
+        .navigationTitle(model.file == nil ? "MboxViewer" : model.mailboxName)
         .navigationSubtitle(model.source?.subtitle ?? "")   // where the mailbox came from (S-041)
         .toolbar { toolbarItems }
         .dropDestination(for: URL.self) { urls, _ in
@@ -132,7 +132,7 @@ extension ContentView {
     @ToolbarContentBuilder var toolbarItems: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
             Button { model.openPanel() } label: { Label("Open Mailbox…", systemImage: "tray.and.arrow.down") }
-                .help("Open an .mbox file (⌘O)")
+                .help("Open an mbox file or an Apple Mail export (⌘O)")
         }
         if model.file != nil {
             ToolbarItemGroup(placement: .primaryAction) {

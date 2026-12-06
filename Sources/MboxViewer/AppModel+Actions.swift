@@ -77,9 +77,6 @@ extension AppModel {
         return [ConversationItem(meta: m, msg: msg)]
     }
 
-    /// The open mailbox's file name, without .mbox.
-    var mailboxName: String { file?.url.deletingPathExtension().lastPathComponent ?? "" }
-
     /// Exports what the reader shows: the newest email or the whole conversation, as one PDF or as .eml files.
     func exportShown(conversation whole: Bool, pdf: Bool) {
         let all = shownItems

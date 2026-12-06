@@ -60,7 +60,7 @@ struct EmptyWindow: View {
         ContentUnavailableView {
             Label("No Mailbox Open", systemImage: "tray")
         } description: {
-            Text("Open a Gmail Takeout .mbox file, or drop one here. MboxViewer only reads it and never changes it.")
+            Text("Open a mailbox from Gmail, Apple Mail or Thunderbird, or drop one here. MboxViewer only reads it and never changes it.")
         } actions: {
             VStack(spacing: 16) {
                 Button("Open Mailbox…") { model.openPanel() }

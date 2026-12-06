@@ -39,7 +39,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
             <key>CFBundleTypeName</key><string>Mailbox</string>
             <key>CFBundleTypeRole</key><string>Viewer</string>
             <key>LSHandlerRank</key><string>Default</string>
-            <key>LSItemContentTypes</key><array><string>local.mboxviewer.mbox</string></array>
+            <key>LSItemContentTypes</key><array><string>local.mboxviewer.mbox</string><string>com.apple.mail.mbox</string></array>
         </dict>
     </array>
     <key>UTImportedTypeDeclarations</key>
