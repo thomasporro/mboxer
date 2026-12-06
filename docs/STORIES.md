@@ -575,7 +575,7 @@ UX:
 - Words: tag "Signed", help "The sender signed this email. MboxViewer doesn't check signatures; open it in Mail to verify.";
   notice "This email is encrypted. MboxViewer can't read it. Export it as an email file (.eml) and open it in Mail with your key."
 - Access: tag is text with a seal icon (aria-hidden), not colour alone; notice is a paragraph read in order
-Status: todo
+Status: done
 
 ## Later
 - Browse by year in the sidebar (any mailbox).

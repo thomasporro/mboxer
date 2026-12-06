@@ -50,7 +50,7 @@ enum ConversationHTML {
         <details class="mbv-card\(open ? " mbv-start" : "")"\(open ? " open" : "")>
         <summary class="mbv-head">
         <span class="mbv-av" data-addr="\(esc(addr.lowercased()))" aria-hidden="true" style="background:\(bg)">\(esc(initials))</span>
-        <span class="mbv-who"><b>\(esc(m.sender))</b> <span class="mbv-addr">\(esc(addr == m.sender ? "" : addr))</span></span>
+        <span class="mbv-who"><b>\(esc(m.sender))</b> <span class="mbv-addr">\(esc(addr == m.sender ? "" : addr))</span>\(signedTag(it.msg))</span>
         <span class="mbv-date">\(esc(m.date.map { Fmt.medium.string(from: $0) } ?? ""))</span>
         \(exportButton ? "<a class=\"mbv-exp\" href=\"mboxviewer-export:\(k)\" title=\"Export this message as a PDF or email file\" aria-label=\"Export message from \(esc(m.sender))\">\(exportIcon)</a>" : "")
         <span class="mbv-snip">\(esc(snippet(it.msg)))</span>
@@ -87,6 +87,7 @@ enum ConversationHTML {
 
     /// The new text of a reply, without its quoted history, on one line.
     static func snippet(_ msg: ParsedMessage) -> String {
+        if msg.security == .encrypted { return "This email is encrypted." }
         let t = msg.searchText
         let own = Quote.textStart(t).map { String(t[..<$0]) } ?? t
         return String(own.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(160))

@@ -25,6 +25,12 @@ public struct MimePart: @unchecked Sendable {
         mimeType == "application/ms-tnef" || mimeType == "application/vnd.ms-tnef"
             || filename?.lowercased() == "winmail.dat"
     }
+    /// Detached digital signature (S/MIME or PGP); shown via `ParsedMessage.security`, not as an attachment chip.
+    public var isSignature: Bool {
+        mimeType == "application/pkcs7-signature"
+            || mimeType == "application/x-pkcs7-signature"
+            || mimeType == "application/pgp-signature"
+    }
     public var contentID: String? {
         header("Content-ID")?.trimmingCharacters(in: CharacterSet(charactersIn: "<> \t"))
     }
@@ -55,6 +61,12 @@ public struct MimePart: @unchecked Sendable {
 
 /// A message split into what the reader needs.
 public struct ParsedMessage: @unchecked Sendable {
+    public enum Security: Sendable, Equatable {
+        case none
+        case signed
+        case encrypted
+    }
+
     public let root: MimePart
     public let plainText: String?
     public let html: String?
@@ -66,19 +78,40 @@ public struct ParsedMessage: @unchecked Sendable {
     public let forwarded: [ParsedMessage]
     /// The invitation, cancellation or reply this email carries (text/calendar or an .ics attachment).
     public let event: CalendarEvent?
+    /// Whether the message is digitally signed (`multipart/signed`) or encrypted (S/MIME enveloped or PGP).
+    public let security: Security
     public static let maxForwardDepth = 3
 
     public init(data: Data, forDisplay: Bool = true, depth: Int = 0) {
         root = MIME.parse(data)
         var plain: MimePart?, htmlPart: MimePart?, calendar: MimePart?, att: [MimePart] = []
+        var signed = false, encrypted = false
         root.walk { p in
-            if p.isMultipart { return }
+            if p.mimeType == "multipart/encrypted" { encrypted = true }
+            else if p.mimeType == "application/pkcs7-mime" || p.mimeType == "application/x-pkcs7-mime" {
+                let st = p.params["smime-type"]?.lowercased()
+                if st == nil || st == "enveloped-data" || st == "authenveloped-data" { encrypted = true }
+            } else if p.mimeType == "multipart/signed" {
+                signed = true
+            }
+            if p.isMultipart || p.isSignature { return }
             // An unnamed text/calendar part is the invitation's machine-readable copy: shown as the event, not as a chip.
             if p.mimeType == "text/calendar", !p.isAttachment { if calendar == nil { calendar = p } }
             else if p.isAttachment { att.append(p) }
             else if p.mimeType == "text/plain" { if plain == nil { plain = p } }
             else if p.mimeType == "text/html" { if htmlPart == nil { htmlPart = p } }
             else { att.append(p) }
+        }
+        security = encrypted ? .encrypted : signed ? .signed : .none
+        if security == .encrypted {
+            plainText = nil
+            html = nil
+            attachments = []
+            displayHTML = nil
+            hasRemoteImages = false
+            event = nil
+            forwarded = []
+            return
         }
         plainText = plain?.decodedText()
         html = htmlPart?.decodedText()
