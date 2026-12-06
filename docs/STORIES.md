@@ -555,7 +555,7 @@ UX:
   help "Outlook formatting only, no files inside"
 - Words: file names as Outlook stored them (long names, not 8.3)
 - Access: unchanged chips
-Status: todo
+Status: done
 
 ### S-049 Know when an email is signed or encrypted
 As the user, a signed email says it is signed, and an encrypted one says why there is no text, instead of showing a

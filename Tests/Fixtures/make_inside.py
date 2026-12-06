@@ -61,6 +61,7 @@ END:VCALENDAR
 """
 win = tnef([("BUDGET~1.XLS", "Budget kitchen 2027.xlsx", b"PK\x03\x04 fake spreadsheet bytes"),
             ("FLOORP~1.TXT", "Floor plan notes.txt", b"Wall A: 3.20 m\nWall B: 2.75 m\n")])
+win_empty = tnef([])
 sig = b"0\x82\x01\x00 fake pkcs7 signature"
 enc = b"0\x82\x02\x00 fake pkcs7 enveloped data " * 4
 msgs = [
@@ -137,6 +138,29 @@ Content-Transfer-Encoding: base64
 
 {b64(win)}
 --tn--
+""",
+f"""From marco@builder.example Wed Dec 02 11:00:00 2026
+From: Marco Neri <marco@builder.example>
+To: Me <me@example.com>
+Subject: Outlook formatting only
+Date: Wed, 02 Dec 2026 11:00:00 +0100
+Message-ID: <tnef-empty@builder.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="tne"
+
+--tne
+Content-Type: text/plain; charset=us-ascii
+
+Just a quick note sent in Outlook Rich Text with no files attached.
+
+Marco
+--tne
+Content-Type: application/ms-tnef; name="winmail.dat"
+Content-Disposition: attachment; filename="winmail.dat"
+Content-Transfer-Encoding: base64
+
+{b64(win_empty)}
+--tne--
 """,
 f"""From sara@example.org Thu Dec 03 12:00:00 2026
 From: Sara Verdi <sara@example.org>

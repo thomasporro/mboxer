@@ -81,3 +81,79 @@ private let gb = Locale(identifier: "en_GB"), rome = TimeZone(identifier: "Europ
     #expect(folded?.title == "Very long title here" && folded?.organizer == "boss@x.it")
     #expect(CalendarEvent.parse("BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nEND:VTODO\r\nEND:VCALENDAR") == nil)
 }
+
+@Test func winmailDatUnpacksFilesWithLongNames() throws {
+    let msg = try insideMessage("Budget and floor plan")
+    #expect(msg.attachments.map(\.displayName) == ["Budget kitchen 2027.xlsx", "Floor plan notes.txt"])
+    #expect(msg.attachments.allSatisfy { !$0.isTNEF })   // winmail.dat replaced by the files inside it
+    #expect(msg.attachments[0].decodedData() == Data("PK\u{03}\u{04} fake spreadsheet bytes".utf8))
+    #expect(msg.attachments[1].decodedText() == "Wall A: 3.20 m\nWall B: 2.75 m\n")
+    #expect(msg.attachments[1].mimeType == "text/plain")
+}
+
+@Test func winmailDatWithoutFilesKeepsItsChip() throws {
+    let msg = try insideMessage("Outlook formatting only")
+    #expect(msg.attachments.count == 1)
+    #expect(msg.attachments[0].isTNEF)
+    #expect(msg.attachments[0].displayName == "winmail.dat")
+}
+
+@Test func tnefHandlesFilenameOnlyUnicodeFallbackAndDamagedInput() {
+    func u16(_ v: UInt16) -> [UInt8] { [UInt8(v & 0xFF), UInt8(v >> 8)] }
+    func u32(_ v: UInt32) -> [UInt8] { [UInt8(v & 0xFF), UInt8((v >> 8) & 0xFF), UInt8((v >> 16) & 0xFF), UInt8(v >> 24)] }
+    func attr(_ level: UInt8, _ id: UInt32, _ data: [UInt8]) -> [UInt8] {
+        let sum = UInt16(data.reduce(0) { ($0 + UInt32($1)) & 0xFFFF })
+        return [level] + u32(id) + u32(UInt32(data.count)) + data + u16(sum)
+    }
+    // File 1: unicode long filename after a scalar MAPI property and a MIME tag.
+    let uni = Array("Preventivo caffè.pdf\0".utf16).flatMap(u16)
+    let uniPad = [UInt8](repeating: 0, count: (4 - uni.count % 4) % 4)
+    let mime = Array("application/pdf\0".utf8)
+    let mimePad = [UInt8](repeating: 0, count: (4 - mime.count % 4) % 4)
+    let props = u32(3)
+        + u16(0x0003) + u16(0x3705) + u32(1)                                       // PR_ATTACH_METHOD (PT_LONG)
+        + u16(0x001F) + u16(0x3707) + u32(1) + u32(UInt32(uni.count)) + uni + uniPad   // PR_ATTACH_LONG_FILENAME (PT_UNICODE)
+        + u16(0x001E) + u16(0x370E) + u32(1) + u32(UInt32(mime.count)) + mime + mimePad // PR_ATTACH_MIME_TAG
+    var raw = u32(0x223E9F78) + u16(1)
+        + attr(2, 0x00069002, [UInt8](repeating: 0, count: 14))
+        + attr(2, 0x00018010, Array("PREVEN~1.PDF\0".utf8))
+        + attr(2, 0x0006800F, Array("pdf-bytes".utf8))
+        + attr(2, 0x00069005, props)
+    // File 2: short 8.3 name only (no attAttachment).
+    raw += attr(2, 0x00069002, [UInt8](repeating: 0, count: 14))
+        + attr(2, 0x00018010, Array("NOTES.TXT\0".utf8))
+        + attr(2, 0x0006800F, Array("hello".utf8))
+
+    // Detected by filename even when MIME type is generic application/octet-stream.
+    let b64 = Data(raw).base64EncodedString()
+    let mail = """
+    From: a@x\r
+    Subject: Test\r
+    Content-Type: multipart/mixed; boundary=b\r
+    \r
+    --b\r
+    Content-Type: text/plain\r
+    \r
+    hi\r
+    --b\r
+    Content-Type: application/octet-stream; name="winmail.dat"\r
+    Content-Disposition: attachment; filename="winmail.dat"\r
+    Content-Transfer-Encoding: base64\r
+    \r
+    \(b64)\r
+    --b--\r
+    """
+    let msg = ParsedMessage(data: Data(mail.utf8))
+    #expect(msg.attachments.map(\.displayName) == ["Preventivo caffè.pdf", "NOTES.TXT"])
+    #expect(msg.attachments[0].mimeType == "application/pdf")
+    #expect(msg.attachments[0].decodedData() == Data("pdf-bytes".utf8))
+    #expect(msg.attachments[1].decodedData() == Data("hello".utf8))
+
+    // Damaged, empty, truncated, or wrong checksum: no files extracted.
+    #expect(TNEF.extract(Data()).isEmpty)
+    #expect(TNEF.extract(Data("not a tnef file".utf8)).isEmpty)
+    #expect(TNEF.extract(Data(raw.prefix(raw.count - 3))).isEmpty)
+    var badChecksum = raw
+    badChecksum[badChecksum.count - 1] ^= 0xFF
+    #expect(TNEF.extract(Data(badChecksum)).isEmpty)
+}
