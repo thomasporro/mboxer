@@ -42,6 +42,13 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
             <key>LSItemContentTypes</key><array><string>local.mboxviewer.mbox</string><string>com.apple.mail.mbox</string></array>
         </dict>
     </array>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key><string>local.mboxviewer.open</string>
+            <key>CFBundleURLSchemes</key><array><string>mboxviewer</string></array>
+        </dict>
+    </array>
     <key>UTImportedTypeDeclarations</key>
     <array>
         <dict>
