@@ -32,6 +32,8 @@ final class AppModel {
     /// Everyone in the mailbox, for the suggestions under Search.
     private(set) var people = People()
     private(set) var labelCounts: [LabelCount] = []
+    /// Per-label match counts while a search is active (S-050); nil when Search is empty.
+    private(set) var searchCounts: SearchCounts?
     private(set) var failedCount = 0
     private(set) var indexing = false
     private(set) var progress = 0.0
@@ -116,7 +118,7 @@ final class AppModel {
         filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
-        file = nil; source = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
+        file = nil; source = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; bodySearching = false
         indexing = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
@@ -237,14 +239,16 @@ final class AppModel {
                 // Message-text hits are on their way and refilter when they land: show both at once, one list rebuild.
                 if let self, self.bodyIndex != nil, self.bodySearching { return }
             }
-            let (rows, top) = await Task.detached(priority: .userInitiated) {
+            let (rows, top, counts) = await Task.detached(priority: .userInitiated) {
                 let rows = MessageFilter.rows(messages, query: query, label: label, hits: hits, fields: fields, oneRowPerThread: group)
-                return (rows, MessageFilter.topSenders(rows))
+                let counts = query.isEmpty ? nil : MessageFilter.labelCounts(messages, query: query, hits: hits, fields: fields)
+                return (rows, MessageFilter.topSenders(rows), counts)
             }.value
             guard let self, !Task.isCancelled else { return }
             if rows.map(\.id) != self.filtered.map(\.id) { self.rowsVersion += 1 }
             self.filtered = rows
             if top != self.topSenders { self.topSenders = top }
+            if counts != self.searchCounts { self.searchCounts = counts }
             let shown = Set(rows.map(\.id))
             if !self.selection.isSubset(of: shown) { self.selection = self.selection.intersection(shown) }   // reader never shows a hidden row
         }
@@ -262,8 +266,11 @@ final class AppModel {
         }
     }
 
-    /// Waits for the latest refilter (tests and snapshots).
-    func filtersSettled() async { await filterTask?.value }
+    /// Waits for the latest body search and refilter (tests and snapshots).
+    func filtersSettled() async {
+        await bodySearchTask?.value
+        await filterTask?.value
+    }
 
 
     // MARK: reader
