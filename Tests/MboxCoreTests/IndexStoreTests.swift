@@ -168,3 +168,20 @@ import Testing
     #expect(s.newest.count == 10 && s.newest.allSatisfy { $0.subject.hasPrefix("n6") })
     #expect(Calendar.current.component(.year, from: s.first!) == 2018)
 }
+
+@Test func spotlightItemsLinkToTheirMessage() {
+    let ms = [
+        MessageMeta(id: 0, offset: 0, length: 1, date: Date(timeIntervalSince1970: 1e9), from: "Anna <anna@x.it>", subject: "Quote",
+                    labels: [], failed: false, thread: "t", sender: "Anna", to: "Bo <bo@x>", attachments: []),
+        MessageMeta(id: 1, offset: 0, length: 1, date: nil, from: "", subject: "", labels: [], failed: true, thread: "t", sender: "", to: "", attachments: []),
+        MessageMeta(id: 2, offset: 0, length: 1, date: nil, from: "c@x", subject: "", labels: [MailFlags.deleted], failed: false, thread: "t", sender: "", to: "", attachments: []),
+    ]
+    let items = SpotlightItems.items(path: "/m/My mail.mbox", mailbox: "My mail", ms)
+    #expect(items.count == 1)   // unreadable and deleted left out
+    let a = items[0].attributeSet
+    #expect(a.title == "Quote" && a.authorNames == ["Anna"] && a.authorEmailAddresses == ["anna@x.it"] && a.recipientNames == ["Bo"])
+    #expect(items[0].domainIdentifier == "/m/My mail.mbox")
+    let link = URLComponents(string: items[0].uniqueIdentifier)!
+    #expect(link.scheme == "mboxviewer" && link.host == "open")
+    #expect(link.queryItems == [URLQueryItem(name: "path", value: "/m/My mail.mbox"), URLQueryItem(name: "id", value: "0")])
+}

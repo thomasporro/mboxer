@@ -285,6 +285,7 @@ final class AppModel {
         }
         refilter()
         startBodyIndex(f, idx.messages)
+        SpotlightIndexer.index(opened: opened, mailbox: name, file: f, idx.messages)
         // Test hook: MBOXVIEWER_SELECT=<row> selects that row after opening.
         if let s = ProcessInfo.processInfo.environment["MBOXVIEWER_SELECT"], let i = Int(s) {
             Task { await filtersSettled(); if filtered.indices.contains(i) { selection = [filtered[i].id] } }
