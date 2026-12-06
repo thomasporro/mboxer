@@ -528,7 +528,7 @@ Acceptance:
 - [unit] `text/calendar` parts and `.ics` attachments give the event: title, start and end (time zone, all-day), location,
   organizer, and the kind: invitation (REQUEST), cancellation (CANCEL), reply (REPLY with the attendee's answer).
 - [unit] Folded lines and escaped text (`\n`, `\,`) decode; a calendar with no event gives nothing.
-- [snap] An event block above the body: title, "Tue 1 Dec 2026, 09:00–10:00", location, organizer; a cancelled event says so.
+- [snap] An event block above the body: title, "Wed, 9 Dec 2026, 09:00–10:00" (day format follows the Mac's language), location, organizer; a cancelled event says so.
 - [snap] The .ics chip stays (Quick Look and save).
 UX:
 - Flow: select the email → event block at the top of its card → its .ics chip still previews it in Quick Look (Calendar's view)
@@ -536,9 +536,9 @@ UX:
 - States: invitation; cancelled ("Cancelled" above the title, title struck through); reply ("Anna Rossi accepted",
   "declined", "might attend"); all-day ("all day"); several days ("1 Dec – 3 Dec 2026"); no location or organizer → row left out
 - Words: kind line "Invitation" / "Cancelled" / "Reply"; rows "When", "Where", "Organizer"; times in the Mac's time zone,
-  "Tue 1 Dec 2026, 09:00–10:00"
+  "Wed, 9 Dec 2026, 09:00–10:00" (day format follows the Mac's language)
 - Access: block is `role="group"` with `aria-label="Invitation: <title>"`; kind is a word, never colour alone
-Status: todo
+Status: done
 
 ### S-048 Open the files inside an Outlook winmail.dat
 As the user, an email from Outlook that arrives with a `winmail.dat` shows the files inside it as ordinary attachments.

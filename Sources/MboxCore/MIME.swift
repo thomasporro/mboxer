@@ -60,14 +60,18 @@ public struct ParsedMessage: @unchecked Sendable {
     public let hasRemoteImages: Bool
     /// Emails carried inside this one (message/rfc822 parts), parsed, up to `maxForwardDepth` levels deep.
     public let forwarded: [ParsedMessage]
+    /// The invitation, cancellation or reply this email carries (text/calendar or an .ics attachment).
+    public let event: CalendarEvent?
     public static let maxForwardDepth = 3
 
     public init(data: Data, forDisplay: Bool = true, depth: Int = 0) {
         root = MIME.parse(data)
-        var plain: MimePart?, htmlPart: MimePart?, att: [MimePart] = []
+        var plain: MimePart?, htmlPart: MimePart?, calendar: MimePart?, att: [MimePart] = []
         root.walk { p in
             if p.isMultipart { return }
-            if p.isAttachment { att.append(p) }
+            // An unnamed text/calendar part is the invitation's machine-readable copy: shown as the event, not as a chip.
+            if p.mimeType == "text/calendar", !p.isAttachment { if calendar == nil { calendar = p } }
+            else if p.isAttachment { att.append(p) }
             else if p.mimeType == "text/plain" { if plain == nil { plain = p } }
             else if p.mimeType == "text/html" { if htmlPart == nil { htmlPart = p } }
             else { att.append(p) }
@@ -81,6 +85,9 @@ public struct ParsedMessage: @unchecked Sendable {
         displayHTML = forDisplay ? source.map { MIME.safeHTML($0, inline: att) } : nil
         // The source, not displayHTML: inlined images can make that hundreds of MB of base64 for the regex to crawl.
         hasRemoteImages = forDisplay && (html.map(MIME.hasRemoteImages) ?? false)
+        let ics = calendar ?? att.first { $0.mimeType == "text/calendar" || $0.mimeType == "application/ics"
+            || $0.filename?.lowercased().hasSuffix(".ics") == true }
+        event = forDisplay ? ics.flatMap { CalendarEvent.parse($0.decodedText()) } : nil
         forwarded = depth < Self.maxForwardDepth
             ? att.filter { $0.mimeType == "message/rfc822" }.map { ParsedMessage(data: $0.decodedData(), forDisplay: forDisplay, depth: depth + 1) }
             : []
