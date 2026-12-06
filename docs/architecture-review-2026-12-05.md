@@ -128,3 +128,29 @@ Done: one `SystemLabel` table (S-067, also the shared category prefixes); the ex
 reader's stale-result guard (`Latest`) are pure MboxCore types with tests (S-068). 77 core tests, 14 CLI tests.
 Remaining untested app logic: the AppModel open/switch flow for folders (S-057), covered only by snapshots.
 AppModel.swift is ~515 lines; see "Mailbox opening out of AppModel" (Worth exploring) above. No Strong candidates.
+
+## Check-in at end of M13 (get more out of an archive)
+
+AppModel.swift is ~555 lines, Mbox.swift 438, MIME.swift 468; no file past 600. New logic is in MboxCore with tests
+(89 core tests): charset supersets, RFC 2231 continued names in the scanner, `Exporter.writeMbox` (moved from the CLI) and
+`Exporter.csv`, attachment text and the `.atts` index, `attachment:`, People counts per year.
+
+### Index scanner and MIME parser agree on attachment names  [Strong, done]
+Files: Sources/MboxCore/Mbox.swift (`attachmentNames`, byte level), Sources/MboxCore/MIME.swift (`MimePart.filename`).
+Signal: the same kind of bug twice (S-063 names only in Content-Type; S-069 continued names and name= beside filename*=).
+Proposal: no new module; one test over every fixture asserts both readers give the same names, with the by-design
+differences named (winmail.dat opened, S/MIME parts shown as a badge). Done: `NamesAgreeTests.swift`.
+Two behaviours it surfaced, for the user to decide (not changed):
+- A signed email with no attachments shows the paperclip in the list (`smime.p7s` counts) but no chip in the reader.
+- `filename:` finds `winmail.dat`, not the files inside it, which the reader lists.
+
+### Exporter in its own file  [Worth exploring]
+Files: Mbox.swift (`Exporter`: names, .eml, .mbox, CSV), BodyIndex.swift (`Exporter.saveAttachments`).
+Signal: export grew in M13 and is split across two unrelated files. Proposal: pure move to `Export.swift`.
+
+### MboxCore imports AppKit and PDFKit  [Speculative]
+Only for attachment text (Word/RTF importers, PDFKit). Fine while every target is macOS; a Linux CLI would need it behind a seam.
+
+Top recommendation: the names test (done). Considered, not recommended: splitting `BodyIndex` per kind into two types; the
+kinds share the file format, build loop and matcher.
+
