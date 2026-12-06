@@ -34,3 +34,11 @@ import Testing
     #expect(withDel.all == 1)
     #expect(withDel.labels[MailFlags.deleted] == 1)
 }
+
+@Test func highlightTermsPickPositivePlainWordsLongestFirst() {
+    #expect(SearchQuery("").highlightTerms == [])
+    #expect(SearchQuery("from:anna is:unread has:attachment after:2026/01/01 subject:quote").highlightTerms == [])
+    #expect(SearchQuery("-spam -\"bad news\"").highlightTerms == [])
+    #expect(SearchQuery("kitchen \"kitchen quote\" kitchen -spam from:anna").highlightTerms == ["kitchen quote", "kitchen"])
+    #expect(SearchQuery("Caffè OR fattura").highlightTerms == ["fattura", "caffe"])
+}

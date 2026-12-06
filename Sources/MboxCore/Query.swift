@@ -21,6 +21,14 @@ public struct SearchQuery: Sendable {
     /// The query asks for a label by name (`in:deleted`, `label:deleted`), so the list must not hide those messages.
     public func mentionsLabel(_ key: String) -> Bool { groups.joined().contains { $0.field == .label && $0.value == key } }
     public var textTerms: [String] { Array(Set(groups.joined().filter { $0.field == .text }.map(\.value))) }
+    /// Positive plain words and phrases to highlight in the reader body, longest first and deduplicated (S-051).
+    public var highlightTerms: [String] {
+        var seen = Set<String>(), out: [String] = []
+        for t in groups.joined() where !t.negated && t.field == .text && !t.value.isEmpty {
+            if seen.insert(t.value).inserted { out.append(t.value) }
+        }
+        return out.sorted { ($0.count, $1) > ($1.count, $0) }
+    }
 
     static let operators: Set<String> = ["from", "to", "cc", "bcc", "deliveredto", "subject", "label", "category", "in", "is",
         "has", "filename", "larger", "smaller", "size", "after", "before", "older", "newer", "older_than", "newer_than"]

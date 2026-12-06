@@ -208,6 +208,8 @@ enum ConversationHTML {
         .mbv-darkmode .mbv-body.mbv-simple{background:#1f1f22;color:#e6e6e6}
         .mbv-darkmode .mbv-body.mbv-simple *{color:inherit!important;background-color:transparent!important;border-color:#555!important}
         .mbv-darkmode .mbv-body.mbv-simple a,.mbv-darkmode .mbv-body.mbv-simple a *{color:#6cb6ff!important}
+        mark.mbv-hit{background:rgba(255,212,59,.55)!important;color:inherit!important;border-radius:4px;padding:0 2px}
+        .mbv-darkmode .mbv-body.mbv-simple mark.mbv-hit{background:rgba(255,200,40,.35)!important;color:inherit!important}
         </style>
         """
     }
@@ -254,6 +256,7 @@ struct ConversationView: View {
                      transparent: true,
                      topInset: headerHeight > 0 ? headerHeight + 12 : nil,
                      avatars: avatarURIs, darkBodies: darkSimpleEmails && colorScheme == .dark,
+                     highlights: SearchQuery(model.searchText).highlightTerms,
                      onHoverLink: { hoverLink = $0 },
                      onLoaded: { shownKey = pageKey })
                 .overlay(alignment: .bottomLeading) {

@@ -19,6 +19,8 @@ struct HTMLView: NSViewRepresentable {
     var avatars: [String: String] = [:]
     /// Recolour simple email bodies for Dark Mode, without reloading.
     var darkBodies = false
+    /// Normalized search words/phrases to highlight inside `.mbv-body`, without reloading (S-051).
+    var highlights: [String] = []
     /// The URL of the link under the pointer, nil when it leaves (shown so people see where a link really goes).
     var onHoverLink: ((String?) -> Void)? = nil
     /// Called once WebKit has laid out a loaded page (the reader hides its loading skeleton).
@@ -82,6 +84,10 @@ struct HTMLView: NSViewRepresentable {
             c.darkBodies = darkBodies
             c.applyExtras(view)
         }
+        if c.highlights != highlights {
+            c.highlights = highlights
+            c.applyHighlights(view)
+        }
         guard !html.isEmpty else { return }   // page still being built: keep showing the previous one
         // The CSP from MIME.safeHTML allows only data: images; widen it to https images on request.
         let html = remoteImages ? html.replacingOccurrences(of: "img-src data:", with: "img-src data: https:") : html
@@ -110,6 +116,46 @@ struct HTMLView: NSViewRepresentable {
         var topInset: CGFloat?
         var avatars: [String: String] = [:]
         var darkBodies = false
+        var highlights: [String] = []
+
+        /// Highlights active search terms in `.mbv-body` text nodes (case- and accent-insensitive), without reloading.
+        func applyHighlights(_ webView: WKWebView) {
+            let json = (try? JSONSerialization.data(withJSONObject: highlights)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+            webView.evaluateJavaScript("""
+                (function(terms){
+                document.querySelectorAll('mark.mbv-hit').forEach(function(m){var p=m.parentNode;if(!p)return;
+                while(m.firstChild)p.insertBefore(m.firstChild,m);p.removeChild(m);p.normalize();});
+                if(!terms||!terms.length)return;
+                function fold(s){var f='',st=[],en=[],sp=false;
+                for(var i=0;i<s.length;i++){var ch=s[i];
+                if(/\\s/.test(ch)){if(!sp){f+=' ';st.push(i);en.push(i+1);sp=true;}else if(en.length){en[en.length-1]=i+1;}continue;}
+                sp=false;var b=ch.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+                if(!b){if(en.length)en[en.length-1]=i+1;continue;}
+                for(var j=0;j<b.length;j++){f+=b[j];st.push(i);en.push(i+1);}}
+                return {f:f,s:st,e:en};}
+                var first=null;
+                document.querySelectorAll('.mbv-body').forEach(function(body){
+                if(body.querySelector('.mbv-enc'))return;
+                var nodes=[],w=document.createTreeWalker(body,NodeFilter.SHOW_TEXT,null),n;
+                while((n=w.nextNode())){var p=n.parentElement;if(!p||p.closest('script,style,mark,.mbv-enc'))continue;
+                if(n.nodeValue&&n.nodeValue.trim())nodes.push(n);}
+                nodes.forEach(function(node){var text=node.nodeValue,m=fold(text),ranges=[],pos=0;
+                while(pos<m.f.length){var ba=-1,bl=0;
+                for(var ti=0;ti<terms.length;ti++){var t=terms[ti],at=m.f.indexOf(t,pos);
+                if(at!==-1&&(ba===-1||at<ba||(at===ba&&t.length>bl))){ba=at;bl=t.length;}}
+                if(ba===-1)break;ranges.push([m.s[ba],m.e[ba+bl-1]]);pos=ba+bl;}
+                if(!ranges.length)return;
+                var frag=document.createDocumentFragment(),cur=0;
+                ranges.forEach(function(r){if(r[0]>cur)frag.appendChild(document.createTextNode(text.slice(cur,r[0])));
+                var mk=document.createElement('mark');mk.className='mbv-hit';mk.textContent=text.slice(r[0],r[1]);
+                if(!first&&node.parentElement&&node.parentElement.closest('.mbv-card[open]'))first=mk;
+                frag.appendChild(mk);cur=r[1];});
+                if(cur<text.length)frag.appendChild(document.createTextNode(text.slice(cur)));
+                node.parentNode.replaceChild(frag,node);});});
+                if(first)first.scrollIntoView({block:'nearest'});
+                })(\(json))
+                """)
+        }
 
         /// Dark bodies and sender pictures, applied to the loaded page (and again after each load).
         func applyExtras(_ webView: WKWebView) {
@@ -132,6 +178,7 @@ struct HTMLView: NSViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             applyExtras(webView)   // before the inset reveals the page, so Dark Mode never flashes white
             applyInset(webView)
+            applyHighlights(webView)
             onLoaded?()
             if scrollToOpenCard {
                 webView.evaluateJavaScript("document.querySelector('.mbv-card[open]')?.scrollIntoView()")
