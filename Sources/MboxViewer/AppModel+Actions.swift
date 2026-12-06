@@ -127,7 +127,7 @@ extension AppModel {
         guard !metas.isEmpty else { return }
         Task {
             let parts = await Task.detached(priority: .userInitiated) {
-                metas.flatMap { ParsedMessage(data: file.rawMessage($0)).attachments }
+                metas.flatMap { ParsedMessage(data: file.rawMessage($0)).allAttachments }   // forwarded emails' too
             }.value
             saveAll(parts)
         }

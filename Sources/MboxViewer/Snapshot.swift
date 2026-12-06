@@ -1,7 +1,7 @@
 import AppKit
 
 /// Snapshot mode: `MBOXVIEWER_SNAPSHOT=<dir> MboxViewer <fixture.mbox>` saves one PNG per page in light and dark, then quits.
-/// `MBOXVIEWER_SNAPSHOT_PAGES=list,reader` limits the pages. Never point it at a private mailbox.
+/// `MBOXVIEWER_SNAPSHOT_PAGES=list,reader` limits the pages; `MBOXVIEWER_READER=<subject words>` picks the reader's email. Never point it at a private mailbox.
 @MainActor
 enum Snapshot {
     static let dir = ProcessInfo.processInfo.environment["MBOXVIEWER_SNAPSHOT"]
@@ -37,7 +37,9 @@ enum Snapshot {
                 await model.filtersSettled()
                 let ids = model.filtered.map(\.id)
                 switch page {
-                case "reader": model.selection = Set(model.filtered.first { !$0.attachments.isEmpty }.map { [$0.id] } ?? [])   // To, Cc and attachments
+                case "reader":   // MBOXVIEWER_READER=<subject words> picks that email; else the first with attachments (To, Cc, chips)
+                    let want = ProcessInfo.processInfo.environment["MBOXVIEWER_READER"]
+                    model.selection = Set(model.filtered.first { want.map($0.subject.contains) ?? !$0.attachments.isEmpty }.map { [$0.id] } ?? [])
                 case "loading": model.selection = Set(ids.prefix(1))
                 case "find": model.selection = Set(ids.prefix(1))
                 case "conversation": model.selection = Set(model.filtered.first { model.threadCount($0) > 1 }.map { [$0.id] } ?? [])
