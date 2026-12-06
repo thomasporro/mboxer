@@ -11,6 +11,8 @@ let package = Package(
         // `mbox`: the command line for agents (docs/STORIES.md M8).
         .target(name: "MboxCLI", dependencies: ["MboxCore"]),
         .executableTarget(name: "mbox", dependencies: ["MboxCLI"]),
+        // Quick Look preview of .mbox files in Finder (S-061); build.sh wraps it as an .appex.
+        .executableTarget(name: "MboxQuickLook", dependencies: ["MboxCore"]),
         .testTarget(name: "MboxCoreTests", dependencies: ["MboxCore"]),
         .testTarget(name: "MboxCLITests", dependencies: ["MboxCLI", "MboxCore"]),
     ],

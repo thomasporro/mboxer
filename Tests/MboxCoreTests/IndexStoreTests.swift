@@ -143,3 +143,28 @@ import Testing
     IndexStore.record("/m/b.mbox", base: "newer", in: dir)        // still used by copy.mbox: stays
     #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted() == ["paths.json", "shared.index"])
 }
+
+@Test func summaryFromIndexOrFile() throws {
+    let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../Fixtures/sample.mbox").standardized
+    let empty = FileManager.default.temporaryDirectory.appendingPathComponent("noidx-\(UUID())")
+    let scanned = try MailboxSummary.make(opened: fixture, indexDir: empty)   // small file: scanned whole
+    #expect(scanned.name == "sample" && scanned.source == .gmail && scanned.count == 10)
+    #expect(scanned.newest.count == 10 && scanned.newest[0].sortDate >= scanned.newest[9].sortDate)
+    #expect(scanned.first! < scanned.last!)
+    let apple = fixture.deletingLastPathComponent().appendingPathComponent("Archive.mbox")
+    #expect(try MailboxSummary.make(opened: apple, indexDir: empty).name == "Archive")
+
+    // A big mailbox without an index: the first and last MB only, no count.
+    let big = FileManager.default.temporaryDirectory.appendingPathComponent("big-\(UUID()).mbox")
+    defer { try? FileManager.default.removeItem(at: big) }
+    var d = Data()
+    for i in 0 ..< 70_000 {
+        d.append(Data("From x@y Mon Jan  1 00:00:00 2024\nFrom: P\(i) <p@x>\nSubject: n\(i)\nDate: \(i < 35_000 ? "Mon, 1 Jan 2018" : "Tue, 2 Jan 2024") 10:00:00 +0000\n\n".utf8))
+        d.append(Data(repeating: 97, count: 900)); d.append(10)
+    }
+    try d.write(to: big)
+    let s = try MailboxSummary.make(opened: big, indexDir: empty)
+    #expect(s.count == nil && s.bytes == d.count)
+    #expect(s.newest.count == 10 && s.newest.allSatisfy { $0.subject.hasPrefix("n6") })
+    #expect(Calendar.current.component(.year, from: s.first!) == 2018)
+}
