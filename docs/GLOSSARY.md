@@ -11,7 +11,7 @@
 | Message text | The body of a message, searchable once indexed | body, content |
 | Search | The query in the toolbar field (Gmail syntax) | filter, find |
 | Find | Look for text inside the open message | search |
-| Export | Save a message or conversation as a PDF or as email files | Save As, Download, Share |
+| Export | Save a message or conversation as a PDF or as email files, or messages as a mailbox file or spreadsheet | Save As, Download, Share |
 | PDF | A paged document of messages, laid out for reading and printing | printout, report |
 | Email file (.eml) | One message saved exactly as it is in the mailbox; Mail opens it | raw message, source |
 | Whole Conversation | Every message of the open conversation | thread, all |
@@ -24,7 +24,7 @@
 | Unreadable message | A message whose headers could not be read | failed to parse, corrupt |
 | Folder of mailboxes | A folder holding several mailboxes (or several mailboxes opened together); the sidebar lists them under the folder's name | archive, collection, library |
 | Recent Mailboxes | Mailboxes opened before, newest first | History |
-| Person | Someone who sent or received messages in the mailbox: a name and an address | contact, people, user |
+| Person | Someone who sent or received messages in the mailbox: a name and an address; plural People | contact, user |
 | Suggestion | A person offered under Search while you type `from:`, `to:` or `@` | autocomplete, completion, hint |
 | @name | Search by a person's name only, as sender or recipient; addresses are ignored | mention, handle |
 | Source | Where a mailbox came from: Gmail, Apple Mail, Thunderbird or another mail app; shown as "From …" under the window title | type, format, provider, kind |
@@ -36,3 +36,12 @@
 | Encrypted | Only the recipient's key can read the email; MboxViewer can't show its text | locked, secure, protected |
 | Saved search | A search query (and optional mailbox or label) saved in the sidebar under Saved Searches | smart mailbox, bookmark, filter preset |
 | Match | A message that fits the active search, or a highlighted word in the reader body | hit, occurrence |
+| Original | A message's headers and text exactly as stored in the mailbox; Show Original opens it in a window | raw source, source, headers |
+| Mailbox (.mbox) | Several messages exported as one mailbox file that Mail, Thunderbird and MboxViewer open | archive, bundle, backup |
+| Spreadsheet (.csv) | The list's messages as rows (date, from, to, subject, labels, attachments, size) for Numbers or Excel | table, report, CSV export |
+| Export List | Export every message the list shows (a label, a search, a year) | Export All, Export View |
+| Duplicate | The same email in more than one mailbox of a folder; shown once, with every copy's labels | copy, double, dupe |
+| Hide Duplicates | Show each duplicated email once (View menu, on by default) | merge, dedupe |
+| Attachment text | Words inside PDF, Word, RTF, text and HTML attachments; searchable once prepared | attachment content, contents |
+| People | The sidebar page listing every person in the mailbox with message counts | Contacts, Correspondents, Address Book |
+| Show Messages | Search all mail for one person's messages, from or to them | Filter, View Mail |

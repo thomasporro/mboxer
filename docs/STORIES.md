@@ -834,8 +834,16 @@ Acceptance:
 - [snap] A new `original` snapshot page shows headers and source in a monospaced, selectable text view, in both appearances.
 - [self] The text equals the message's bytes in the mailbox; a 20 MB message opens without freezing the window (bytes
   past a limit load on scroll or show "Show All").
-- [self] Find (⌘F) and Copy work inside it; Escape or ⌥⌘U again returns to the formatted message.
+- [self] Find (⌘F) and Copy work inside it; ⌘W closes it.
 - [unit] Context menu and Message menu offer it only for one message.
+UX:
+- Flow: Message › Show Original (⌥⌘U), or right-click a row › Show Original -> a window "Original of “Subject”" opens beside
+  the main window -> ⌘F finds, ⌘C copies -> ⌘W closes. On a conversation it opens the newest message; each reader card's
+  menu offers it for that message.
+- Surface: new window (long text people keep open beside the formatted message to compare; Mail does the same).
+- States: over 2 MB shows the first 2 MB and a "Show All (20 MB)" button at the end; an unreadable message still opens.
+- Words: "Show Original", window title "Original of “Subject”", "Show All (20 MB)".
+- Access: keyboard-only (⌥⌘U, ⌘F, ⌘W); VoiceOver reads "Original of Subject, text"; monospaced 12 pt, Increase Contrast safe.
 Status: todo
 
 ### S-071 Export messages as one mailbox file
@@ -847,6 +855,14 @@ Acceptance:
   (moved to MboxCore), never overwrites, and keeps each message's bytes as they are in the source (From_ lines escaped).
 - [self] Exporting 10,000 messages from the 3.9 GB mailbox shows progress in the window, can be cancelled, and never freezes it.
 - [unit] Re-opening the exported file gives the same message count, subjects and labels.
+UX:
+- Flow: selected rows -> right-click › Export as Mailbox (.mbox)…, or Export toolbar menu › Mailbox (.mbox)…; whole list ->
+  File › Export List › Mailbox (.mbox)… -> save panel named after the list ("Inbox.mbox", "from bank.mbox") -> status bar
+  "Exporting 1,200 of 10,000" with Cancel (removes the partial file) -> done: "Exported 10,000 messages" with Show in Finder.
+- Surface: system save panel (sheet: one short task), progress inline in the status bar (no action needed).
+- States: Cancel leaves nothing behind; an error alert names the file and the reason ("The disk is full.") with OK.
+- Words: "Mailbox (.mbox)…", "Export as Mailbox (.mbox)…", "Export List", "Exporting 1,200 of 10,000", "Exported 10,000 messages".
+- Access: menus reachable by keyboard; Cancel is a button VoiceOver reads as "Cancel export".
 Status: todo
 
 ### S-072 Export the message list as a spreadsheet
@@ -858,6 +874,12 @@ Acceptance:
   Excel reads accents.
 - [unit] The CSV has one row per message, also when the list shows conversations.
 - [self] A 100,000-row export finishes without freezing the window.
+UX:
+- Flow: File › Export List › Spreadsheet (.csv)…, or right-click selected rows › Export as Spreadsheet (.csv)… -> save
+  panel ("Inbox.csv") -> status bar progress -> "Exported 10,000 messages" with Show in Finder.
+- Surface: same as S-071 (save panel, progress in the status bar).
+- Words: "Spreadsheet (.csv)…", "Export as Spreadsheet (.csv)…"; columns Date, From, To, Subject, Labels, Attachments, Size.
+- Access: as S-071.
 Status: todo
 
 ### S-073 See each email once when mailboxes overlap
@@ -868,8 +890,17 @@ Acceptance:
 - [unit] Duplicates are found by Message-ID; messages without one match on date, from, subject and the first 4 KB of text.
   Same Message-ID with different text is not a duplicate.
 - [unit] The kept copy carries the union of labels and flags; Export and `mbox` use the kept copy.
-- [snap] The status bar says "312 duplicates hidden" with a Show button that lists every copy; the setting is per folder.
+- [snap] The status bar says "312 duplicates hidden"; clicking it or View › Hide Duplicates shows every copy; the setting is per folder.
 - [self] Folder index time on the test folder grows by under 10 %.
+UX:
+- Flow: open a folder of mailboxes -> duplicates are hidden at once -> status bar "312 duplicates hidden" -> click it (or
+  View › Hide Duplicates, a checkmark item) to show every copy -> click again to hide. Remembered per folder.
+- Surface: inline in the status bar (information that needs no action) plus a View menu toggle.
+- States: nothing shows when there are no duplicates or a single mailbox is open. In the reader a message found more than
+  once says "Also in “Archive”" under its headers.
+- Words: "Hide Duplicates", "312 duplicates hidden", help "Show every copy of messages found in more than one mailbox",
+  "Also in “Archive”".
+- Access: the status bar item is a button VoiceOver reads "312 duplicates hidden, button"; View menu item has a checkmark.
 Status: todo
 
 ### S-074 Search the text inside attachments
@@ -883,18 +914,37 @@ Acceptance:
 - [self] Indexing the 3.9 GB mailbox stays within M4's time and disk budget, with attachment text indexed after the
   list is ready and its progress shown; searches stay instant.
 - [unit] Encrypted, image-only and broken attachments are skipped without failing the message.
+UX:
+- Flow: type words -> list shows matches in message text and attachment text -> a row matched only in an attachment shows
+  "📎 Invoice.pdf: …matched words…" as its snippet -> the reader marks that attachment chip with the match colour and help
+  "Contains “words”". `attachment:words` searches attachments only; Search Options gets an "In attachments" field.
+- Surface: inline (the existing search field, list and reader).
+- States: while attachment text is prepared, the status bar says "Preparing search in attachments 42%" after the list is
+  ready; searches meanwhile cover message text, and results refresh when it finishes.
+- Words: "attachment:", "In attachments", "Preparing search in attachments 42%", "Contains “words”".
+- Access: the marked chip says "matches search" to VoiceOver, not colour only.
 Status: todo
 
 ### S-075 See who I wrote with most
-As the user, I open People in the sidebar and see everyone in the mailbox with message counts and a small per-year bar;
-clicking a person searches their mail.
+As the user, I open People in the sidebar and see everyone in the mailbox with message counts; selecting one shows a
+bar per year, and Show Messages searches their mail.
 Screens: people
 Acceptance:
 - [snap] A `people` snapshot page lists people sorted by messages, with a sent / received split and the years active;
   sorting by name and by last message works.
 - [unit] Counts come from the people index the picker (S-037) already builds; the same person with several addresses or
   name spellings is one row when the address matches.
-- [self] Clicking a person runs `@name` search; the list of 20,000 people scrolls smoothly.
+- [self] Show Messages runs `from:address OR to:address`; the list of 20,000 people scrolls smoothly.
+UX:
+- Flow: sidebar People (under All Mail) -> table of people sorted by Messages -> select one -> the reader pane shows name,
+  addresses, counts and a bar per year -> Return, double-click or "Show Messages" -> All Mail with Search
+  `from:address OR to:address`; Clear Search returns to all mail.
+- Surface: sidebar page (a place people come back to); detail in the reader pane, as for a message.
+- States: a person with one message still shows a one-year chart; 20,000 rows scroll in the native table; long names
+  truncate with the full name in a tooltip.
+- Words: "People", columns Name, Address, Messages, From Them, To Them, Last Message; button "Show Messages".
+- Access: type-select in the table; VoiceOver row "Anna Rossi, anna@example.com, 412 messages"; the chart has an
+  accessibility label per year ("2024, 38 messages").
 Status: todo
 
 ## Later
