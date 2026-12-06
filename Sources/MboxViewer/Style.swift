@@ -56,6 +56,7 @@ enum GmailLabels {
         (["Chat"], "bubble.left"),
         (["Spam"], "xmark.bin"),
         (["Trash", "Cestino"], "trash"),
+        (["Deleted"], "trash.slash"),   // deleted in Thunderbird or another mail app, still in the file (S-043)
     ]
     static let categoryPrefixes = ["Categoria: ", "Category ", "Category: "]
 
