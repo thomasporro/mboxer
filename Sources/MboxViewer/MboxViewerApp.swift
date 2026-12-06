@@ -281,6 +281,10 @@ struct AppCommands: Commands {
             Button("Export as Email Files (.eml)…") { model.exportSelected() }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(model.selection.isEmpty || model.exportProgress != nil)
+            Menu("Export List") {
+                Button("Mailbox (.mbox)…") { model.exportMailbox(wholeList: true) }
+            }
+            .disabled(model.filtered.isEmpty || model.exportProgress != nil)
             Button("Save Attachments…") { model.saveAll(model.shownMessages.flatMap(\.allAttachments)) }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
                 .disabled(model.shownMessages.allSatisfy { $0.attachments.isEmpty })

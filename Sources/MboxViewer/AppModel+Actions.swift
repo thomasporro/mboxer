@@ -1,6 +1,7 @@
 import AppKit
 import MboxCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// What the user does with messages: reader commands, export (.eml and PDF), Quick Look and attachments.
 extension AppModel {
@@ -73,6 +74,57 @@ extension AppModel {
                 if i % 20 == 0 { await self?.setExportProgress(i + 1, metas.count) }
             }
             await self?.finishExport(urls, dir: dir, failure: failure)
+        }
+    }
+
+    /// Label, year or All Messages: what the list shows before any search.
+    var listName: String {
+        if let y = selectedYear { return String(y) }
+        let l = selectedLabel
+        return l.isEmpty ? "All Messages" : GmailLabels.isCategory(l) ? GmailLabels.categoryName(l) : l
+    }
+
+    /// Default export file name: the saved search, the search, or the list ("Inbox", "from bank").
+    var exportName: String {
+        Exporter.safeName(activeSavedSearch?.name ?? (searchText.isEmpty ? listName : searchText), fallback: mailboxName)
+    }
+
+    /// The messages of `rows` (right-clicked or selected), or every message the list shows, in file order.
+    func exportMetas(_ rows: Set<Int>?, wholeList: Bool) -> [MessageMeta] {
+        messageIDs(wholeList ? Set(filtered.map(\.id)) : rows ?? selection).sorted().compactMap(meta)
+    }
+
+    /// Exports the rows, or the whole list, as one .mbox file (S-071); progress and Cancel in the status bar.
+    func exportMailbox(_ rows: Set<Int>? = nil, wholeList: Bool = false) {
+        let metas = exportMetas(rows, wholeList: wholeList)
+        guard let file, !metas.isEmpty, exportProgress == nil else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "mbox") ?? .data]
+        panel.canCreateDirectories = true
+        panel.nameFieldStringValue = exportName + ".mbox"
+        Task {
+            guard let url = await runSheet(panel) else { return }
+            if FileManager.default.fileExists(atPath: url.path) { try? FileManager.default.removeItem(at: url) }   // the panel asked to replace
+            let flag = CancelFlag()
+            exportFlag = flag
+            exportProgress = (0, metas.count)
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<Bool, Error> in
+                Result {
+                    try Exporter.writeMbox(file, metas, to: url, progress: { n in Task { @MainActor in self.setExportProgress(n, metas.count) } },
+                                           cancelled: { flag.cancelled })
+                }
+            }.value
+            exportProgress = nil
+            exportFlag = nil
+            switch result {
+            case .success(true):
+                NSWorkspace.shared.activateFileViewerSelecting([url])
+                info = "Exported \(metas.count.formatted()) message\(metas.count == 1 ? "" : "s")"
+            case .success(false): info = "Export cancelled"
+            case .failure(let error):
+                errorTitle = "Couldn't Export “\(url.lastPathComponent)”"
+                errorMessage = error.localizedDescription
+            }
         }
     }
 

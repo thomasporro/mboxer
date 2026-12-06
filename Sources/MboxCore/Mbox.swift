@@ -378,6 +378,39 @@ public enum Exporter {
         return safeName("\(d) \(m.subject.isEmpty ? "no subject" : m.subject)") + ".eml"
     }
 
+    /// Writes the messages as one new mbox file (S-071): each message's stored bytes (">From " escapes kept) after its own
+    /// "From " line, so Mail, Thunderbird and MboxViewer read it with labels and flags. Never overwrites. `progress` gets
+    /// the count written; when `cancelled` returns true the partial file is removed and the result is false.
+    @discardableResult
+    public static func writeMbox(_ f: MboxFile, _ metas: [MessageMeta], to url: URL,
+                                 progress: (Int) -> Void = { _ in }, cancelled: () -> Bool = { false }) throws -> Bool {
+        let fm = FileManager.default
+        guard !fm.fileExists(atPath: url.path) else { throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: url.path]) }
+        guard fm.createFile(atPath: url.path, contents: nil) else { throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: url.path]) }
+        let h = try FileHandle(forWritingTo: url)
+        var done = false
+        defer {
+            try? h.close()
+            if !done { try? fm.removeItem(at: url) }
+        }
+        let data = f.data
+        for (i, m) in metas.enumerated() {
+            if cancelled() { return false }
+            // The separator line ends just before the message; walk back to its start.
+            var start = m.offset - 1
+            while start > 0, data[data.startIndex + start - 1] != 10 { start -= 1 }
+            var chunk = m.offset > 0 ? Data(data[data.startIndex + max(start, 0) ..< data.startIndex + m.offset])
+                : Data("From MAILER-DAEMON Thu Jan  1 00:00:00 1970\n".utf8)
+            chunk.append(data[data.startIndex + m.offset ..< data.startIndex + min(m.offset + m.length, data.count)])
+            chunk.append(contentsOf: chunk.last == 10 ? [10] : [10, 10])   // a blank line before the next "From " line
+            try h.write(contentsOf: chunk)
+            if i % 100 == 99 { progress(i + 1) }
+        }
+        progress(metas.count)
+        done = true
+        return true
+    }
+
     /// Writes one .eml per message; never overwrites existing files.
     @discardableResult
     public static func export(_ f: MboxFile, _ metas: [MessageMeta], to dir: URL) throws -> [URL] {
