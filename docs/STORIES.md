@@ -812,7 +812,98 @@ Acceptance:
   one tested ticket counter, `Latest`. Search and sort keep their task cancellation, which already drops stale results.
 Status: done
 
+## M13 Get more out of an archive (research: `docs/research/next-milestone.md`)
+
+### S-069 Accented and Chinese names and subjects read right everywhere
+As the user, subjects, sender names and attachment names in any charset read the same in the list, the reader, Save
+Attachments…, exports and `mbox`.
+Screens: list, reader
+Acceptance:
+- [unit] A fixture with RFC 2047 subjects and names (UTF-8, ISO-8859-1, GB2312, Shift_JIS, split encoded words) and RFC 2231
+  attachment names (`filename*=UTF-8''%E6%96%87…`, continuations `filename*0*=`) decodes to the expected strings in the
+  index, in `ParsedMessage` and in the saved file's name.
+- [unit] An unknown or wrong charset falls back to Latin-1 without dropping the message.
+- [snap] `list` and `reader` with that fixture show no `=?` or `%` sequences.
+Status: todo
+
+### S-070 Show a message's original source
+As the user, I choose View › Message › Show Original (⌥⌘U, as Mail's Raw Source) and see every header and the message
+exactly as it is in the mailbox.
+Screens: reader (original)
+Acceptance:
+- [snap] A new `original` snapshot page shows headers and source in a monospaced, selectable text view, in both appearances.
+- [self] The text equals the message's bytes in the mailbox; a 20 MB message opens without freezing the window (bytes
+  past a limit load on scroll or show "Show All").
+- [self] Find (⌘F) and Copy work inside it; Escape or ⌥⌘U again returns to the formatted message.
+- [unit] Context menu and Message menu offer it only for one message.
+Status: todo
+
+### S-071 Export messages as one mailbox file
+As the user, I export the selected rows, or every message the list shows (a label, a search, a year), as one .mbox file
+that Mail, Thunderbird and MboxViewer open.
+Screens: list, export
+Acceptance:
+- [unit] `ExportChoice` offers "Mailbox (.mbox)" for selected rows and for the whole list; the app uses the CLI's mbox writer
+  (moved to MboxCore), never overwrites, and keeps each message's bytes as they are in the source (From_ lines escaped).
+- [self] Exporting 10,000 messages from the 3.9 GB mailbox shows progress in the window, can be cancelled, and never freezes it.
+- [unit] Re-opening the exported file gives the same message count, subjects and labels.
+Status: todo
+
+### S-072 Export the message list as a spreadsheet
+As the user, I export the list I see as a CSV file (date, from, to, subject, labels, attachment names, size) to open in Numbers or Excel.
+Screens: export
+Depends: S-071
+Acceptance:
+- [unit] Fields with commas, quotes and newlines are quoted per RFC 4180; dates are ISO 8601; the file is UTF-8 with a BOM so
+  Excel reads accents.
+- [unit] The CSV has one row per message, also when the list shows conversations.
+- [self] A 100,000-row export finishes without freezing the window.
+Status: todo
+
+### S-073 See each email once when mailboxes overlap
+As the user with a folder holding overlapping exports (a Takeout and an Apple Mail export, or two Takeouts), each email shows
+once, with the labels of every copy.
+Screens: mailboxes, list
+Acceptance:
+- [unit] Duplicates are found by Message-ID; messages without one match on date, from, subject and the first 4 KB of text.
+  Same Message-ID with different text is not a duplicate.
+- [unit] The kept copy carries the union of labels and flags; Export and `mbox` use the kept copy.
+- [snap] The status bar says "312 duplicates hidden" with a Show button that lists every copy; the setting is per folder.
+- [self] Folder index time on the test folder grows by under 10 %.
+Status: todo
+
+### S-074 Search the text inside attachments
+As the user, searching finds words inside PDF, Word, RTF, text and HTML attachments, and the row and reader show which
+attachment matched.
+Screens: search, reader
+Acceptance:
+- [unit] Attachment text (the CLI's `attachmentText`, moved to MboxCore) is indexed beside the message text; plain words
+  search both; a new operator searches attachments only (name it in the UX pass, e.g. `attachment:`).
+- [snap] A matching row shows the paperclip tinted with the attachment's name in the snippet; the reader marks the attachment.
+- [self] Indexing the 3.9 GB mailbox stays within M4's time and disk budget, with attachment text indexed after the
+  list is ready and its progress shown; searches stay instant.
+- [unit] Encrypted, image-only and broken attachments are skipped without failing the message.
+Status: todo
+
+### S-075 See who I wrote with most
+As the user, I open People in the sidebar and see everyone in the mailbox with message counts and a small per-year bar;
+clicking a person searches their mail.
+Screens: people
+Acceptance:
+- [snap] A `people` snapshot page lists people sorted by messages, with a sent / received split and the years active;
+  sorting by name and by last message works.
+- [unit] Counts come from the people index the picker (S-037) already builds; the same person with several addresses or
+  name spellings is one row when the address matches.
+- [self] Clicking a person runs `@name` search; the list of 20,000 people scrolls smoothly.
+Status: todo
+
+## Later
+- Local tags and notes in a file beside the mailbox: three leaders have them, but they change the read-only brief; waiting on the user.
+- Wildcards and searching any header: few people ask for them.
+- Repairing a damaged mbox: S-064 already reads past one broken email.
+
 ## Dropped
 - Sending, replying, editing mail: brief says read-only viewer.
 - Accounts, sync, sharing: no network by design.
 - Upload to Outlook, PST export: out of scope in brief.
+- Password lock and portable app: macOS FileVault and the user's own folders cover it.
