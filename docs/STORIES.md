@@ -608,7 +608,7 @@ UX:
 - States: search active with plain words -> soft amber highlights (legible in Light and Dark Mode, matching case- and accent-insensitively); search with only operators (`has:attachment`, `from:`) or cleared -> no highlights; encrypted notice never highlighted
 - Words: no added text
 - Access: native `<mark>` element preserves text contrast in both Light and Dark Mode and does not alter reading order
-Status: todo
+Status: done
 
 ### S-052 Save searches as sidebar items
 As the user, I save a search I run often so it sits in the sidebar under Saved Searches, and click it anytime to run that search again.
