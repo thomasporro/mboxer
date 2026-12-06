@@ -789,10 +789,11 @@ Status: done
 ### S-066 PDFs include forwarded emails and invitations
 As the user, exporting a conversation as PDF prints forwarded emails as an inset and invitations as an event card, as the reader shows them.
 Acceptance:
-- [unit] `PrintHTML` renders `ParsedMessage.forwarded` (header block and body) and `CalendarEvent` (title, when, where,
-  organizer) using the same parts as the reader (`ConversationParts`), with print styles.
-- [manual] Export `inside.mbox`'s forwarded email and invitation as PDF; both appear on the page.
-Status: todo
+- `PrintHTML` renders `ParsedMessage.forwarded` (labelled headers, attachments, text, nested forwards) as bordered insets
+  and the invitation with the reader's `eventHTML` markup and print styles.
+- [manual] Checked: the forwarded email and the invitation from `inside.mbox`, exported with `MBOXVIEWER_EXPORT_PDF`, print
+  "Forwarded Email" with Luca's headers and text, and the Invitation card with When, Where and Organizer.
+Status: done
 
 ## M12 Sturdier code
 

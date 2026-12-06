@@ -55,17 +55,33 @@ enum PrintHTML {
             }.joined(separator: "<br>")))
         }
         let meta = rows.map { "<tr><th>\($0.0)</th><td>\($0.1)</td></tr>" }.joined()
-        let body: String
-        if it.msg.security == .encrypted {
-            body = "<p class=\"p-dim\">This email is encrypted. MboxViewer can't read it. Export it as an email file (.eml) and open it in Mail with your key.</p>"
-        } else if let h = it.msg.displayHTML, !h.isEmpty {
-            body = HTMLBalance.balance(h)   // stays inside its own article (S-064)
-        } else if let t = it.msg.plainText, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            body = "<pre>\(esc(t))</pre>"
-        } else {
-            body = "<p class=\"p-dim\"><i>(no text)</i></p>"
+        return "<article class=\"p-msg\"><table class=\"p-head\">\(meta)</table>\(ConversationHTML.eventHTML(it.msg.event))"
+            + "<div class=\"p-body\">\(body(it.msg))</div>\(forwarded(it.msg))</article>"
+    }
+
+    static func body(_ msg: ParsedMessage) -> String {
+        if msg.security == .encrypted {
+            return "<p class=\"p-dim\">This email is encrypted. MboxViewer can't read it. Export it as an email file (.eml) and open it in Mail with your key.</p>"
+        } else if let h = msg.displayHTML, !h.isEmpty {
+            return HTMLBalance.balance(h)   // stays inside its own article (S-064)
+        } else if let t = msg.plainText, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "<pre>\(esc(t))</pre>"
         }
-        return "<article class=\"p-msg\"><table class=\"p-head\">\(meta)</table><div class=\"p-body\">\(body)</div></article>"
+        return "<p class=\"p-dim\"><i>(no text)</i></p>"
+    }
+
+    /// Forwarded emails as insets, as the reader shows them (S-066): labelled headers, attachments, text, their own forwards.
+    static func forwarded(_ msg: ParsedMessage) -> String {
+        msg.forwarded.map { fw in
+            var rows: [(String, String)] = [("From", people(fw.header("From") ?? ""))]
+            if let d = fw.root.header("Date").flatMap(MIME.parseDate) { rows.append(("Date", esc(dateFormat.string(from: d)))) }
+            for h in ["To", "Cc"] { if let raw = fw.header(h), !raw.isEmpty { rows.append((h, people(raw))) } }
+            if let s = fw.header("Subject"), !s.isEmpty { rows.append(("Subject", esc(s))) }
+            if !fw.attachments.isEmpty { rows.append(("Attachments", fw.attachments.map { esc($0.displayName) }.joined(separator: "<br>"))) }
+            let meta = rows.map { "<tr><th>\($0.0)</th><td>\($0.1)</td></tr>" }.joined()
+            return "<section class=\"p-fw\"><div class=\"p-fw-head\">Forwarded Email</div><table class=\"p-head\">\(meta)</table>"
+                + "\(ConversationHTML.eventHTML(fw.event))<div class=\"p-body\">\(body(fw))</div>\(forwarded(fw))</section>"
+        }.joined()
     }
 
     /// "Anna Rossi <anna@example.com>, Bruno <b@x.it>": every recipient with the address, nothing folded.
@@ -97,6 +113,17 @@ enum PrintHTML {
     .p-body img{max-width:100%!important;height:auto!important}
     .p-body table{max-width:100%!important}
     .p-body blockquote{margin:8px 0;padding-left:12px;border-left:2px solid #c7c7cc;color:#3a3a3c}
+    .p-fw{margin:14px 0 0;padding:10px 12px;border:1px solid #d1d1d6;border-radius:8px;break-inside:avoid-page}
+    .p-fw-head{font-weight:600;font-size:11px;color:#5e5e63;margin:0 0 6px}
+    .mbv-event{display:flex;gap:12px;margin:0 0 12px;padding:10px 12px;border:1px solid #d1d1d6;border-radius:8px;break-inside:avoid}
+    .mbv-ev-cancel .mbv-ev-title{text-decoration:line-through}
+    .mbv-ev-tile{width:44px;text-align:center;border:1px solid #d1d1d6;border-radius:6px;padding:2px 0;flex:none}
+    .mbv-ev-tile span{display:block;font-size:9px;font-weight:600;color:#c0392b}
+    .mbv-ev-tile b{display:block;font-size:18px;line-height:22px}
+    .mbv-ev-kind{font-size:10px;font-weight:600;color:#5e5e63;text-transform:uppercase}
+    .mbv-ev-title{font-weight:600;font-size:13px;margin:0 0 4px}
+    .mbv-ev-meta{display:grid;grid-template-columns:auto 1fr;gap:0 10px;margin:0;font-size:11px}
+    .mbv-ev-meta dt{color:#5e5e63} .mbv-ev-meta dd{margin:0}
     </style>
     """
 }
