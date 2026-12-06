@@ -128,3 +128,19 @@ quirks mode `<body>` is at least as tall as the 800 px off-screen view, taller t
 Fix: measure the bottom of `<body>`'s children instead. A one-email export is one page; a 300-paragraph email still prints
 22 pages ending with its last line.
 Rule: Measure content by its elements, never by `<body>` or `<html>` in a page without a doctype.
+
+## Classic scroll bars came back
+Symptom: the message list showed always-visible scroll bars with a track instead of overlay scrollers.
+Cause: not the app. "Show scroll bars: Automatically" picks classic bars while a mouse is connected (here a Bluetooth mouse
+plus Karabiner's virtual pointer). Inside the app `NSScroller.preferredScrollerStyle` was legacy; a blank AppKit app flipped
+to legacy too, ~2 s after launch.
+Fix: none in code. System Settings > Appearance > Show scroll bars > When scrolling, or for this app only
+`defaults write local.mboxviewer AppleShowScrollBars -string WhenScrolling`.
+Rule: Check `preferredScrollerStyle` in a blank AppKit app before changing scroll code; never force a scroller style.
+
+## Reader cards vanished in Light mode
+Symptom: in Light mode the email cards, their white body and the attachment chips blended into the white page.
+Cause: light tokens were white on white: 55 % white cards with a white edge, and a white hover.
+Fix: light cards are a grey glass (`rgba(242,242,247,.78)`) with a dark 10 % edge; hover darkens (5 % black); the empty-body
+note is #6e6e73 (4.5:1 on white).
+Rule: In Light mode a surface and its edge differ from what sits behind and inside them; never a white edge or white hover.
