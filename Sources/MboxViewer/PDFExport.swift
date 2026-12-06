@@ -54,12 +54,10 @@ final class PDFExport: NSObject, WKNavigationDelegate {
               out.push(b.top+scrollY-24,b.bottom+scrollY+48)});   /* a header block keeps its first lines */
             out
             """) as? [Double] ?? []
-        guard let height = spans.first else { throw CocoaError(.fileWriteUnknown) }
-        var blocked: [(Double, Double)] = []
-        var i = 1
-        while i + 1 < spans.count { blocked.append((spans[i], spans[i + 1])); i += 2 }
+        guard let cuts = PageBreaks.cuts(measured: spans, pageHeight: Self.usableHeight) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
         // One WebKit PDF per page slice: a single tall page would be cut off at PDF's 14,400 pt page limit.
-        let cuts = Self.cuts(height: height, blocked: blocked)
         var slices: [Data] = []
         for k in 0 ..< cuts.count - 1 {
             let c = WKPDFConfiguration()
@@ -72,6 +70,8 @@ final class PDFExport: NSObject, WKNavigationDelegate {
     static let paper = CGSize(width: 595, height: 842)   // grid: ok A4 paper in points
     static let margin: CGFloat = 36                       // grid: ok half-inch print margin
     static let footerHeight: CGFloat = 24                 // room above the bottom margin for "Page N of M"
+    /// Page content height in CSS pixels (1 px = 1 pt at page zoom 1): paper less margins and footer.
+    static var usableHeight: Double { Double(paper.height - 2 * margin - footerHeight) }
 
     /// "Subject" on the left, "Page N of M" on the right, under a hairline.
     static func drawFooter(_ subject: String, page: Int, of total: Int, in ctx: CGContext) {
@@ -91,24 +91,6 @@ final class PDFExport: NSObject, WKNavigationDelegate {
         NSAttributedString(string: subject, attributes: [.font: font, .foregroundColor: grey, .paragraphStyle: para])
             .draw(in: NSRect(x: margin, y: y, width: paper.width - 2 * margin - rw - 16, height: 12))   // grid: ok footer line
         NSGraphicsContext.restoreGraphicsState()
-    }
-
-    /// Where the pages break, in CSS pixels (1 px = 1 pt at page zoom 1): each cut in a gap between lines and images,
-    /// moved up out of anything it would split, but never by more than a third of a page.
-    static func cuts(height: Double, blocked: [(Double, Double)]) -> [Double] {
-        let usable = Double(paper.height - 2 * margin - footerHeight)
-        var cuts: [Double] = [0]
-        while let last = cuts.last, last + usable < height {
-            var y = last + usable
-            var moved = true
-            while moved {
-                moved = false
-                for (a, b) in blocked where a < y && y < b && a > last + usable * 0.66 { y = a; moved = true }
-            }
-            cuts.append(y)
-        }
-        cuts.append(height)
-        return cuts
     }
 
     /// Places each slice at the top of an A4 page, with the footer.
