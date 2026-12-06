@@ -96,13 +96,13 @@ enum ConversationHTML {
     static func css(topInset: Int, hues: [Double], opaque: Bool) -> String {
         let h = (hues + [0.58, 0.83, 0.12]).prefix(3).map { Int($0 * 360) }
         // Reduce Transparency: solid cards, no blur.
-        let lightCard = opaque ? "#f5f5f7" : "rgba(255,255,255,.55)"
+        let lightCard = opaque ? "#f2f2f5" : "rgba(242,242,247,.78)"   // grey, not white: the white body and chips stand out on it
         let darkCard = opaque ? "#2c2c30" : "rgba(44,44,48,.55)"
         let blur = opaque ? "none" : "blur(28px) saturate(180%)"
         return """
         <style>
-        :root{color-scheme:light dark;--card:\(lightCard);--edge:rgba(255,255,255,.75);--text:#1d1d1f;--dim:#5e5e63;
-        --chip:rgba(255,255,255,.7);--chip-edge:rgba(0,0,0,.12);--hover:rgba(255,255,255,.3);--focus:#0064d1}
+        :root{color-scheme:light dark;--card:\(lightCard);--edge:rgba(0,0,0,.1);--text:#1d1d1f;--dim:#5e5e63;
+        --chip:rgba(255,255,255,.85);--chip-edge:rgba(0,0,0,.14);--hover:rgba(0,0,0,.05);--focus:#0064d1}
         @media (prefers-color-scheme:dark){:root{--card:\(darkCard);--edge:rgba(255,255,255,.16);--text:#f5f5f7;--dim:#b4b4b9;
         --chip:rgba(255,255,255,.12);--chip-edge:rgba(255,255,255,.22);--hover:rgba(255,255,255,.07);--focus:#4da3ff}}
         @media (prefers-contrast:more){:root{--edge:#888;--dim:var(--text);--chip-edge:#888}}
@@ -152,7 +152,7 @@ enum ConversationHTML {
         .mbv-rcpt>summary{cursor:pointer;color:var(--dim)!important;border-radius:6px;padding:0 4px;list-style:none;
         display:grid;grid-template-columns:28px minmax(0,1fr);width:fit-content;max-width:100%;box-sizing:border-box}
         .mbv-rcpt>summary::-webkit-details-marker{display:none}
-        .mbv-rcpt>summary:hover{background:var(--chip)}
+        .mbv-rcpt>summary:hover{background:var(--hover)}
         .mbv-rcpt>summary .mbv-names{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
         .mbv-rcpt>summary .mbv-names::after{content:"";display:inline-block;width:4px;height:4px;margin:0 2px 2px 7px;
         border-right:1.5px solid var(--dim);border-bottom:1.5px solid var(--dim);transform:rotate(-45deg);transition:transform .15s}
@@ -171,7 +171,7 @@ enum ConversationHTML {
         columns:2 260px;column-gap:16px;color:var(--text)!important}
         .mbv-full li{break-inside:avoid;padding:1px 0}
         .mbv-mail{color:var(--dim)!important}
-        .mbv-empty{color:#888;font-style:italic;margin:0}
+        .mbv-empty{color:#6e6e73;font-style:italic;margin:0}
         .mbv-darkmode .mbv-body.mbv-simple{background:#1f1f22;color:#e6e6e6}
         .mbv-darkmode .mbv-body.mbv-simple *{color:inherit!important;background-color:transparent!important;border-color:#555!important}
         .mbv-darkmode .mbv-body.mbv-simple a,.mbv-darkmode .mbv-body.mbv-simple a *{color:#6cb6ff!important}
