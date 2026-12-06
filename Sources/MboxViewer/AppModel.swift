@@ -18,6 +18,8 @@ final class AppModel {
     private(set) var file: MboxFile?
     /// The open mailbox's name: file name without .mbox, or the Apple Mail export folder's name (window title, PDF header).
     private(set) var mailboxName = ""
+    /// Read state, stars and Important the open mailbox records: the list offers only those filter chips.
+    private(set) var recorded = RecordedStates()
     /// Where the open mailbox came from (window subtitle); nil while nothing is open.
     private(set) var source: MailboxSource?
     private(set) var messages: [MessageMeta] = []   // in sortOrder
@@ -114,7 +116,7 @@ final class AppModel {
         filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
-        file = nil; source = nil; mailboxName = ""; messages = []; filtered = []; topSenders = []; people = People(); labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
+        file = nil; source = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; bodySearching = false
         indexing = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
@@ -142,9 +144,10 @@ final class AppModel {
                     Task { @MainActor in if let self, self.openFlag === flag { self.progress = p; self.indexingFound = n } }
                 }, isCancelled: { flag.cancelled })
                 let fields = SearchFields.all(idx.messages)
+                let recorded = RecordedStates(fields)
                 let sorted = idx.messages.sorted(using: order)
                 let secs = Date().timeIntervalSince(t0)
-                await self?.finishOpen(f, idx, opened: url, name: name, source: source, sorted: sorted, order: order, fields: fields, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs), flag)
+                await self?.finishOpen(f, idx, opened: url, name: name, source: source, recorded: recorded, sorted: sorted, order: order, fields: fields, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs), flag)
             } catch {
                 await self?.fail(error.localizedDescription, flag)
             }
@@ -158,7 +161,7 @@ final class AppModel {
         errorMessage = msg
     }
 
-    private func finishOpen(_ f: MboxFile, _ idx: MboxIndex, opened: URL, name: String, source: MailboxSource, sorted: [MessageMeta], order: [KeyPathComparator<MessageMeta>],
+    private func finishOpen(_ f: MboxFile, _ idx: MboxIndex, opened: URL, name: String, source: MailboxSource, recorded: RecordedStates, sorted: [MessageMeta], order: [KeyPathComparator<MessageMeta>],
                             fields: [SearchFields], info: String, _ flag: CancelFlag) {
         guard openFlag === flag, !flag.cancelled else { return }   // superseded by a newer open or close
         guard !idx.messages.isEmpty else {
@@ -182,6 +185,7 @@ final class AppModel {
         self.info = info
         file = f
         self.source = source
+        self.recorded = recorded
         mailboxName = name
         snippets.file = f
         indexing = false
