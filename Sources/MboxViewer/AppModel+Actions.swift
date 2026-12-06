@@ -209,6 +209,25 @@ extension AppModel {
             }
         }
     }
+
+    // MARK: saved searches
+
+    func applySavedSearch(_ s: SavedSearch) {
+        selectedLabel = s.label
+        searchText = s.query
+    }
+
+    func saveCurrentSearch(named name: String) {
+        savedSearches = SavedSearchStore.adding(savedSearches, name: name, query: searchText, label: selectedLabel)
+    }
+
+    func renameSavedSearch(_ id: UUID, to name: String) {
+        savedSearches = SavedSearchStore.renaming(savedSearches, id: id, to: name)
+    }
+
+    func deleteSavedSearch(_ id: UUID) {
+        savedSearches = SavedSearchStore.removing(savedSearches, id: id)
+    }
 }
 
 /// Runs a save/open panel as a sheet on the main window (a free panel when there is none).

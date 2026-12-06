@@ -212,6 +212,11 @@ struct AppCommands: Commands {
             }
             .disabled(model.recentMailboxes.isEmpty)
         }
+        CommandGroup(replacing: .saveItem) {
+            Button("Save Search…") { model.savedSearchSheet = .save }
+                .keyboardShortcut("s")
+                .disabled(!model.canSaveSearch)
+        }
         CommandGroup(replacing: .importExport) {
             Button(model.shownItems.count > 1 ? "Export Conversation as PDF…" : "Export as PDF…") {
                 model.exportShown(conversation: true, pdf: true)
