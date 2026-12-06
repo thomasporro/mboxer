@@ -65,3 +65,18 @@ private func source(_ dir: URL) throws -> (MboxFile, [MessageMeta]) {
     #expect(try Exporter.writeMbox(f, metas, to: other, cancelled: { true }) == false)
     #expect(!FileManager.default.fileExists(atPath: other.path))
 }
+
+// S-072: export the message list as a spreadsheet.
+
+@Test func spreadsheetQuotesFieldsAndStartsWithBOM() throws {
+    let dir = try tempDir()
+    let (_, metas) = try source(dir)
+    var m = metas[0]
+    m.subject = "Hi, \"you\"\nthere"
+    m.date = Date(timeIntervalSince1970: 0)
+    m.attachments = ["a.pdf", "b.txt"]
+    let text = String(decoding: Exporter.csv([m, metas[1]]), as: UTF8.self)
+    #expect(text.hasPrefix("\u{FEFF}Date,From,To,Subject,Labels,Attachments,Size\r\n"))
+    #expect(text.contains("1970-01-01T00:00:00Z,Anna <a@x>,,\"Hi, \"\"you\"\"\nthere\",Inbox; Work,a.pdf; b.txt,\(m.length)\r\n"))
+    #expect(text.components(separatedBy: "\r\n").count == 4)   // header, two rows, trailing empty
+}

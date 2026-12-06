@@ -881,7 +881,7 @@ UX:
 - Surface: same as S-071 (save panel, progress in the status bar).
 - Words: "Spreadsheet (.csv)…", "Export as Spreadsheet (.csv)…"; columns Date, From, To, Subject, Labels, Attachments, Size.
 - Access: as S-071.
-Status: todo
+Status: done (100,000 rows in 0.33 s, written off the main thread; File › Export List, row menu, toolbar Export menu)
 
 ### S-073 See each email once when mailboxes overlap
 As the user with a folder holding overlapping exports (a Takeout and an Apple Mail export, or two Takeouts), each email shows
