@@ -99,3 +99,14 @@ No file near 600 lines (MIME 454, AppModel 451, Conversation 371, ContentView 33
 Per-label search counts (`MessageFilter.labelCounts`), highlight term extraction (`SearchQuery.highlightTerms`) and saved-search
 persistence (`SavedSearch`, `SavedSearchStore`) all live in MboxCore with 61 passing tests; DOM highlighting runs in-place in
 `ReaderView` without reloading the WebView. No Strong candidates.
+
+## Check-in at end of M9 (many mailboxes)
+
+AppModel.swift is 508 lines (folder of mailboxes, years), the only file past 400; MIME 454, ContentView 379.
+New logic (folder listing, cached counts, year counts and filter, index pruning, In-Reply-To threading) lives in MboxCore
+with tests (66 passing). No Strong candidates.
+
+### Mailbox opening out of AppModel  [Worth exploring]
+Files: Sources/MboxViewer/AppModel.swift (open, load, finishOpen, folder, recents: ~150 lines).
+Signal: AppModel heads for 600 lines; opening is the part that grew in M4, M5 and M9.
+Proposal: `AppModel+Open.swift` extension (pure move, like `AppModel+Actions`), when AppModel passes 600 lines.
