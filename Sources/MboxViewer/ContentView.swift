@@ -67,6 +67,14 @@ struct ContentView: View {
         }
     }
 
+    @ViewBuilder var listPane: some View {
+        if model.showPeople { PeopleTable() } else { messageList }
+    }
+
+    @ViewBuilder var readerPane: some View {
+        if model.showPeople { PersonDetail() } else { Reader() }
+    }
+
     var messageList: some View {
         Group {
             // No results: replace the table (headers too) instead of drawing over it.
@@ -120,16 +128,16 @@ struct ContentView: View {
             GeometryReader { geo in
                 if readerOnRight {
                     HStack(spacing: 0) {
-                        messageList.frame(width: min(max(listWidth, 320), max(geo.size.width - 420, 320)))
+                        listPane.frame(width: min(max(listWidth, 320), max(geo.size.width - 420, 320)))
                         SplitHandle(size: $listWidth, vertical: false)
-                        Reader().frame(maxWidth: .infinity, maxHeight: .infinity).paneCard()
+                        readerPane.frame(maxWidth: .infinity, maxHeight: .infinity).paneCard()
                     }
                 } else {
                     VStack(spacing: 0) {
-                        messageList.frame(height: min(max(listHeight, 160), max(geo.size.height - 200, 160)))
+                        listPane.frame(height: min(max(listHeight, 160), max(geo.size.height - 200, 160)))
                             .gridProbe("list pane", area: "panes")
                         SplitHandle(size: $listHeight, vertical: true)
-                        Reader().frame(maxWidth: .infinity, maxHeight: .infinity).paneCard()
+                        readerPane.frame(maxWidth: .infinity, maxHeight: .infinity).paneCard()
                             .gridProbe("reader pane", area: "panes")
                     }
                 }
@@ -198,6 +206,7 @@ struct Sidebar: View {
     static let savedPrefix = "\u{1}saved:"
     static let boxPrefix = "\u{1}box:"
     static let yearPrefix = "\u{1}year:"
+    static let people = "\u{1}people"     // sidebar tag of the People page (S-075)
     @AppStorage("sidebarYearsExpanded") private var yearsExpanded = false
 
     @ViewBuilder var body: some View {
@@ -242,17 +251,22 @@ struct Sidebar: View {
         // Rows are selected by their ForEach id: a static "All Messages" row (tag "") could never be selected, so clicking it
         // did nothing. It is a ForEach row with a sentinel id instead.
         let deleted = model.labelCounts.first { $0.name == MailFlags.deleted }?.count ?? 0   // not in All Messages
-        let mailboxes = [LabelCount(name: Self.all, count: model.messages.count - deleted)] + system
+        let mailboxes = [LabelCount(name: Self.all, count: model.messages.count - deleted),
+                         LabelCount(name: Self.people, count: model.people.all.count)] + system
         let sc = model.searchCounts
         List(selection: Binding<String?>(
             get: {
+                if model.showPeople { return Self.people }
                 if let saved = model.activeSavedSearch { return Self.savedPrefix + saved.id.uuidString }
                 if let y = model.selectedYear { return Self.yearPrefix + String(y) }
                 return model.selectedLabel.isEmpty ? Self.all : model.selectedLabel
             },
             set: { tag in
                 guard let tag else { return }
-                if tag.hasPrefix(Self.yearPrefix) {
+                if tag == Self.people {
+                    model.showPeople = true
+                    if model.selectedPerson == nil { model.selectedPerson = model.people.all.first?.id }
+                } else if tag.hasPrefix(Self.yearPrefix) {
                     model.selectedYear = Int(tag.dropFirst(Self.yearPrefix.count))
                 } else if tag.hasPrefix(Self.boxPrefix) {
                     model.switchMailbox(URL(fileURLWithPath: String(tag.dropFirst(Self.boxPrefix.count))))
@@ -271,9 +285,10 @@ struct Sidebar: View {
             folderSection
             Section("Mailboxes") {
                 ForEach(mailboxes) { l in
-                    let all = l.name == Self.all
-                    let c = count(l)
-                    Label(all ? "All Messages" : l.name, systemImage: all ? "tray.full" : GmailLabels.icon(l.name))
+                    let all = l.name == Self.all, people = l.name == Self.people
+                    let c = people ? l.count : count(l)
+                    Label(all ? "All Messages" : people ? "People" : l.name,
+                          systemImage: all ? "tray.full" : people ? "person.2" : GmailLabels.icon(l.name))
                         .opacity(sc != nil && c == 0 ? 0.45 : 1)
                         .badge(c).tag(Optional(l.name))
                 }

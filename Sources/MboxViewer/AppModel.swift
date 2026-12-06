@@ -60,12 +60,15 @@ final class AppModel {
         didSet { resort() }
     }
     var selection = Set<Int>() { didSet { if selection != oldValue { loadReader() } } }
-    var selectedLabel = "" { didSet { if !selectedLabel.isEmpty { selectedYear = nil }; refilter() } }   // "" = all messages
+    var selectedLabel = "" { didSet { showPeople = false; if !selectedLabel.isEmpty { selectedYear = nil }; refilter() } }   // "" = all messages
     /// A year picked in the sidebar's Years section: all of that year's mail, instead of a label (S-058).
-    var selectedYear: Int? { didSet { if selectedYear != nil, !selectedLabel.isEmpty { selectedLabel = "" }; if selectedYear != oldValue { refilter() } } }
+    var selectedYear: Int? { didSet { if selectedYear != nil { showPeople = false }; if selectedYear != nil, !selectedLabel.isEmpty { selectedLabel = "" }; if selectedYear != oldValue { refilter() } } }
     /// Messages per year, newest first (sidebar Years section).
     private(set) var yearCounts: [(year: Int, count: Int)] = []
-    var searchText = "" { didSet { scheduleBodySearch(); refilter(debounce: true) } }
+    var searchText = "" { didSet { if !searchText.isEmpty { showPeople = false }; scheduleBodySearch(); refilter(debounce: true) } }
+    /// The People page replaces the message list (S-075); any label, year or search goes back to messages.
+    var showPeople = false
+    var selectedPerson: Person.ID?
     /// Set by Show Original; ContentView opens the window and clears it.
     var originalRequest: OriginalRef?
     /// Find in Message bar over the reader, and its text (kept between messages).
@@ -207,7 +210,7 @@ final class AppModel {
         filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
-        file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
+        file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); showPeople = false; selectedPerson = nil; labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; selectedYear = nil; yearCounts = []; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; attachmentIndex = nil; attachmentIndexProgress = nil; bodySearching = false
         indexing = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }

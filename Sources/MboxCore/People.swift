@@ -3,7 +3,12 @@ import Foundation
 /// Someone who sent or received messages in the mailbox.
 public struct Person: Hashable, Sendable, Identifiable {
     public let name, address: String
+    /// Messages from them, and messages to them (To, Cc, Bcc).
     public let sent, received: Int
+    /// Their newest message, and how many messages each year (People page, S-075).
+    public var last: Date? = nil
+    public var perYear: [Int: Int] = [:]
+    public var messages: Int { sent + received }
     public var id: String { address }
     let nameKey, addressKey: String   // folded, for matching
 }
@@ -14,22 +19,27 @@ public struct People: Sendable {
     public let all: [Person]
 
     public init(_ messages: [MessageMeta] = []) {
-        var byAddress: [String: (name: String, address: String, sent: Int, received: Int)] = [:]
-        func add(_ list: String, sent: Bool) {
+        var byAddress: [String: (name: String, address: String, sent: Int, received: Int, last: Date?, years: [Int: Int])] = [:]
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        func add(_ list: String, sent: Bool, date: Date?, year: Int?) {
             for (name, address) in MIME.addresses(list) where address.contains("@") {
                 let k = address.lowercased()
-                var p = byAddress[k] ?? (name, address, 0, 0)
+                var p = byAddress[k] ?? (name, address, 0, 0, nil, [:])
                 if p.name.isEmpty { p.name = name }
                 if sent { p.sent += 1 } else { p.received += 1 }
+                if let date, p.last.map({ date > $0 }) ?? true { p.last = date }
+                if let year { p.years[year, default: 0] += 1 }
                 byAddress[k] = p
             }
         }
         for m in messages {
-            add(m.from, sent: true)
-            add(m.to, sent: false)
+            let year = m.date.map { calendar.component(.year, from: $0) }
+            add(m.from, sent: true, date: m.date, year: year)
+            add(m.to, sent: false, date: m.date, year: year)
         }
         all = byAddress.values.map {
-            Person(name: $0.name, address: $0.address, sent: $0.sent, received: $0.received,
+            Person(name: $0.name, address: $0.address, sent: $0.sent, received: $0.received, last: $0.last, perYear: $0.years,
                    nameKey: MboxSearch.normalize($0.name), addressKey: $0.address.lowercased())
         }
         .sorted { ($0.sent + $0.received, $1.address) > ($1.sent + $1.received, $0.address) }

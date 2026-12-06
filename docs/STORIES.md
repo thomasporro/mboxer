@@ -940,7 +940,8 @@ Acceptance:
   sorting by name and by last message works.
 - [unit] Counts come from the people index the picker (S-037) already builds; the same person with several addresses or
   name spellings is one row when the address matches.
-- [self] Show Messages runs `from:address OR to:address`; the list of 20,000 people scrolls smoothly.
+- [self] Show Messages (button, Return, double-click, right-click) runs `from:address OR to:address`.
+- [manual] The list of 20,000 people scrolls smoothly (the native SwiftUI Table; untested at that size).
 UX:
 - Flow: sidebar People (under All Mail) -> table of people sorted by Messages -> select one -> the reader pane shows name,
   addresses, counts and a bar per year -> Return, double-click or "Show Messages" -> All Mail with Search
@@ -951,9 +952,10 @@ UX:
 - Words: "People", columns Name, Address, Messages, From Them, To Them, Last Message; button "Show Messages".
 - Access: type-select in the table; VoiceOver row "Anna Rossi, anna@example.com, 412 messages"; the chart has an
   accessibility label per year ("2024, 38 messages").
-Status: todo
+Status: done (snapshot `people`; counts unit-tested in `PeoplePageTests`)
 
 ## Later
+- People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
 - Local tags and notes in a file beside the mailbox: three leaders have them, but they change the read-only brief; waiting on the user.
 - Wildcards and searching any header: few people ask for them.

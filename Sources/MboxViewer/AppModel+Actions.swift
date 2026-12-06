@@ -50,6 +50,14 @@ extension AppModel {
         originalRequest = OriginalRef(path: file.url.path, meta: newest ?? m)
     }
 
+    /// Show Messages on the People page: all mail from or to that address.
+    func showMessages(of address: String) {
+        selectedYear = nil
+        selectedLabel = ""
+        searchText = "from:\(address) OR to:\(address)"
+        showPeople = false
+    }
+
     // MARK: export
 
     /// Exports `rows` (the right-clicked rows), or the selection.
