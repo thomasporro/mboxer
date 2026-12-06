@@ -58,8 +58,11 @@ public struct ParsedMessage: @unchecked Sendable {
     public let displayHTML: String?
     /// The shown HTML asks for pictures from the internet (blocked until the user loads them).
     public let hasRemoteImages: Bool
+    /// Emails carried inside this one (message/rfc822 parts), parsed, up to `maxForwardDepth` levels deep.
+    public let forwarded: [ParsedMessage]
+    public static let maxForwardDepth = 3
 
-    public init(data: Data, forDisplay: Bool = true) {
+    public init(data: Data, forDisplay: Bool = true, depth: Int = 0) {
         root = MIME.parse(data)
         var plain: MimePart?, htmlPart: MimePart?, att: [MimePart] = []
         root.walk { p in
@@ -78,7 +81,14 @@ public struct ParsedMessage: @unchecked Sendable {
         displayHTML = forDisplay ? source.map { MIME.safeHTML($0, inline: att) } : nil
         // The source, not displayHTML: inlined images can make that hundreds of MB of base64 for the regex to crawl.
         hasRemoteImages = forDisplay && (html.map(MIME.hasRemoteImages) ?? false)
+        forwarded = depth < Self.maxForwardDepth
+            ? att.filter { $0.mimeType == "message/rfc822" }.map { ParsedMessage(data: $0.decodedData(), forDisplay: forDisplay, depth: depth + 1) }
+            : []
     }
+
+    /// This email's attachments, then those of the emails it carries (depth first): what Save All saves,
+    /// and what reader links index (`mboxviewer-open:<card>/<index>`).
+    public var allAttachments: [MimePart] { attachments + forwarded.flatMap(\.allAttachments) }
 
     public func header(_ name: String) -> String? { root.header(name).map(MIME.decodeWords) }
     public var searchText: String { plainText ?? html.map(MIME.stripTags) ?? "" }
