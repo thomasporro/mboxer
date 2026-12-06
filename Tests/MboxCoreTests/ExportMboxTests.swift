@@ -1,0 +1,67 @@
+import Foundation
+import Testing
+@testable import MboxCore
+
+// S-071: export messages as one mailbox file.
+
+private func tempDir() throws -> URL {
+    let d = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+    return d
+}
+
+private func source(_ dir: URL) throws -> (MboxFile, [MessageMeta]) {
+    let text = """
+    From a@x Mon Nov 02 10:00:00 2026
+    From: Anna <a@x>
+    Subject: One
+    X-Gmail-Labels: Inbox,Work
+
+    Hello
+    >From the top, a quoted From line.
+
+    From b@x Tue Nov 03 10:00:00 2026
+    From: Bob <b@x>
+    Subject: Two
+    X-Gmail-Labels: Starred
+
+    Second
+
+    From c@x Wed Nov 04 10:00:00 2026
+    From: Cara <c@x>
+    Subject: Three
+
+    Third
+    """
+    let url = dir.appendingPathComponent("src.mbox")
+    try Data(text.utf8).write(to: url)
+    let f = try MboxFile(url: url)
+    return (f, MboxScanner.scan(f.data))
+}
+
+@Test func exportedMailboxReopensWithSameMessages() throws {
+    let dir = try tempDir()
+    let (f, metas) = try source(dir)
+    let out = dir.appendingPathComponent("out.mbox")
+    var seen = 0
+    #expect(try Exporter.writeMbox(f, [metas[0], metas[2]], to: out, progress: { seen = $0 }))
+    #expect(seen == 2)
+    let g = try MboxFile(url: out)
+    let back = MboxScanner.scan(g.data)
+    #expect(back.map(\.subject) == ["One", "Three"])
+    #expect(back.map(\.labels) == [metas[0].labels, metas[2].labels])
+    #expect(String(decoding: g.data, as: UTF8.self).contains("\n>From the top"))     // stored escape kept
+    #expect(ParsedMessage(data: g.rawMessage(back[0])).plainText?.contains("\nFrom the top") == true)
+}
+
+@Test func exportNeverOverwritesAndCancelLeavesNothing() throws {
+    let dir = try tempDir()
+    let (f, metas) = try source(dir)
+    let out = dir.appendingPathComponent("out.mbox")
+    try Data("keep".utf8).write(to: out)
+    #expect(throws: CocoaError.self) { try Exporter.writeMbox(f, metas, to: out) }
+    #expect(try String(contentsOf: out, encoding: .utf8) == "keep")
+    let other = dir.appendingPathComponent("cancelled.mbox")
+    #expect(try Exporter.writeMbox(f, metas, to: other, cancelled: { true }) == false)
+    #expect(!FileManager.default.fileExists(atPath: other.path))
+}
