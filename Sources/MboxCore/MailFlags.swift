@@ -3,7 +3,8 @@ import Foundation
 /// Read, starred and deleted state that mail apps other than Gmail write into the mbox, as labels:
 /// "Unread", "Starred", "Deleted", plus Thunderbird's tags. Gmail messages keep their own labels (X-Gmail-Labels).
 public enum MailFlags {
-    public static let unread = "Unread", starred = "Starred", deleted = "Deleted"
+    public static let unread = SystemLabel.key("unread")!.names[0], starred = SystemLabel.key("starred")!.names[0],
+                      deleted = SystemLabel.key("deleted")!.names[0]
 
     /// Thunderbird's built-in tags by keyword; other `$` keywords (forwarded, receipts) and junk marks are not tags.
     static let thunderbirdTags = ["$label1": "Important", "$label2": "Work", "$label3": "Personal", "$label4": "To Do", "$label5": "Later"]
@@ -42,10 +43,10 @@ public enum MailFlags {
         return keys.contains { gmailReceivedKeys.contains($0) }
     }
 
-    static let unreadKeys: Set = ["unread", "non-letti"]
-    static let readKeys: Set = ["opened", "aperto"]
-    /// Where Gmail keeps received mail: Inbox, archive, Spam, Trash (English and Italian, as Takeout writes them).
-    static let gmailReceivedKeys: Set = ["inbox", "posta-in-arrivo", "archived", "archiviata", "spam", "trash", "cestino"]
+    static let unreadKeys = Set(SystemLabel.key("unread")!.keys)
+    static let readKeys = Set(SystemLabel.key("read")!.keys)
+    /// Where Gmail keeps received mail: Inbox, archive, Spam, Trash.
+    static let gmailReceivedKeys = Set(SystemLabel.all.filter(\.holdsReceived).flatMap(\.keys))
 }
 
 extension MessageMeta {

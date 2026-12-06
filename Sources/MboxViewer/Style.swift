@@ -42,26 +42,12 @@ enum Fmt {
     }
 }
 
-/// Gmail's built-in labels as Takeout writes them (English and Italian), in sidebar order.
+/// Gmail's built-in labels in the sidebar: order and icons from `SystemLabel`.
 enum GmailLabels {
-    static let system: [(names: [String], icon: String)] = [
-        (["Inbox", "Posta in arrivo"], "tray"),
-        (["Starred", "Speciali"], "star"),
-        (["Important", "Importanti"], "flag"),
-        (["Sent", "Posta inviata"], "paperplane"),
-        (["Drafts", "Bozze"], "doc"),
-        (["Archived", "Archiviata"], "archivebox"),
-        (["Opened", "Aperto"], "envelope.open"),
-        (["Unread", "Non letti"], "envelope.badge"),
-        (["Chat"], "bubble.left"),
-        (["Spam"], "xmark.bin"),
-        (["Trash", "Cestino"], "trash"),
-        (["Deleted"], "trash.slash"),   // deleted in Thunderbird or another mail app, still in the file (S-043)
-    ]
-    static let categoryPrefixes = ["Categoria: ", "Category ", "Category: "]
+    static let categoryPrefixes = SearchQuery.categoryPrefixes
 
-    static func systemRank(_ l: String) -> Int? { system.firstIndex { $0.names.contains(l) } }
-    static func icon(_ l: String) -> String { systemRank(l).map { system[$0].icon } ?? "tag" }
+    static func systemRank(_ l: String) -> Int? { SystemLabel.all.firstIndex { $0.names.contains(l) } }
+    static func icon(_ l: String) -> String { SystemLabel.named(l)?.icon ?? "tag" }
     static func isCategory(_ l: String) -> Bool { categoryPrefixes.contains { l.hasPrefix($0) } }
     static func categoryName(_ l: String) -> String {
         categoryPrefixes.first { l.hasPrefix($0) }.map { String(l.dropFirst($0.count)) } ?? l
