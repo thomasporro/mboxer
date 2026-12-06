@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidBecomeActive(_ notification: Notification) { model.reloadSavedSearches() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppAppearance.apply()   // snapshot mode sets its own light and dark later
         if Snapshot.dir == nil {   // once per launch, after the launch open has touched its index
             Task.detached(priority: .background) { try? await Task.sleep(for: .seconds(10)); IndexStore.prune() }
         }
@@ -81,9 +82,21 @@ private struct GeneralSettings: View {
     @AppStorage("groupThreads") private var groupThreads = false
     @AppStorage("twoLineRows") private var twoLineRows = false
     @AppStorage("readerOnRight") private var readerOnRight = false
+    @AppStorage(AppAppearance.key) private var appearance = ""
 
     var body: some View {
         Form {
+            Section {
+                Picker("Appearance", selection: $appearance) {
+                    Text("System").tag("")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: appearance) { _, v in AppAppearance.apply(v) }
+            } footer: {
+                Text("System follows the Light or Dark setting of your Mac.").settingsFooter()
+            }
             Section {
                 Picker("Show", selection: $groupThreads) {
                     Text("Messages").tag(false)
@@ -212,6 +225,20 @@ private struct PrivacySettings: View {
     static func folderSize(_ url: URL) -> Int64 {
         let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey])
         return (files?.allObjects as? [URL] ?? []).reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+}
+
+/// The app's own Light or Dark look (Settings > General). NSApp.appearance, not preferredColorScheme,
+/// so every window and the reader's web page (prefers-color-scheme) follow it, and "" goes back to the system.
+enum AppAppearance {
+    static let key = "appearance"
+
+    static func apply(_ value: String? = UserDefaults.standard.string(forKey: key)) {
+        NSApp.appearance = switch value {
+        case "light": NSAppearance(named: .aqua)
+        case "dark": NSAppearance(named: .darkAqua)
+        default: nil
+        }
     }
 }
 
