@@ -194,7 +194,8 @@ struct Sidebar: View {
         let own = model.labelCounts.filter { GmailLabels.isUser($0.name) }
         // Rows are selected by their ForEach id: a static "All Messages" row (tag "") could never be selected, so clicking it
         // did nothing. It is a ForEach row with a sentinel id instead.
-        let mailboxes = [LabelCount(name: Self.all, count: model.messages.count)] + system
+        let deleted = model.labelCounts.first { $0.name == MailFlags.deleted }?.count ?? 0   // not in All Messages
+        let mailboxes = [LabelCount(name: Self.all, count: model.messages.count - deleted)] + system
         List(selection: Binding<String?>(get: { model.selectedLabel.isEmpty ? Self.all : model.selectedLabel },
                                          set: { if let l = $0 { model.selectedLabel = l == Self.all ? "" : l } })) {
             Section("Mailboxes") {

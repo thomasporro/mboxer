@@ -139,8 +139,8 @@ import Testing
     #expect(ids("subject:\"fattura marzo\"") == [0])
     #expect(ids("in:inbox") == [0])
     #expect(ids("in:sent") == [1])
-    #expect(ids("is:read") == [0])
-    #expect(ids("is:unread") == [1])
+    #expect(ids("is:read") == [0, 1])                   // Opened, and sent mail is never unread
+    #expect(ids("is:unread") == [])
     #expect(ids("category:promotions") == [0])
     #expect(ids("label:progetti-casa") == [0])
     #expect(ids("after:2025/01/01") == [0])

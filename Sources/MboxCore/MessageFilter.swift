@@ -24,8 +24,10 @@ public enum MessageFilter {
                             fields: [SearchFields], oneRowPerThread: Bool) -> [MessageMeta] {
         // One core on purpose: on all cores the threads contend on the shared query and rows' reference counts
         // and it ran 2x slower (11 vs 5 ms on 21k messages).
+        // All Messages leaves out messages deleted in Thunderbird or another mail app, unless the search asks for them.
+        let hideDeleted = label.isEmpty && !query.mentionsLabel("deleted")
         let matches = messages.filter { m in
-            (label.isEmpty || m.labels.contains(label))
+            (label.isEmpty ? !(hideDeleted && m.isDeleted) : m.labels.contains(label))
                 && (query.isEmpty || query.matches(fields[m.id]) { hits[$0]?.contains(m.id) == true })
         }
         guard oneRowPerThread else { return matches }

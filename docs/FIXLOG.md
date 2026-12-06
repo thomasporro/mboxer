@@ -94,3 +94,12 @@ everything below that was lost.
 Fix: page breaks are computed from the layout first, then WebKit renders one PDF per page slice (`WKPDFConfiguration.rect`),
 each placed on its A4 page. Checked with a 38-page export: both emails end on the last page.
 Rule: Never build a single PDF page taller than 14,400 pt; render page-sized slices.
+
+## Unread mail showed no dot in a real Takeout mailbox
+Symptom: on the 21k-message Takeout file no row was ever bold with a blue dot, though Search `is:unread` found thousands.
+Cause: rows looked for a label "Unread"/"Non letti", which the fixture has but real Takeout files never write: Gmail marks read mail
+"Opened"/"Aperto" and writes nothing for unread mail. Search used "no Opened", so it also called sent mail unread.
+Fix: one rule in MboxCore (`MailFlags.isUnread`) for rows and `is:unread`: an Unread label, else no Opened on received Gmail mail
+(Inbox, archive, Spam, Trash); sent mail, chats and mailboxes with no read state are never unread. Checked on the real file's
+label counts: 8,486 received messages without Opened.
+Rule: Read a flag from one shared function in MboxCore; check a fixture's labels against the real file's label counts (mboxcheck --labels).

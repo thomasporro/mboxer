@@ -164,7 +164,7 @@ public enum MboxScanner {
         return MessageMeta(id: id, offset: start, length: end - start, date: date,
                            from: MIME.decodeWords(get("From") ?? ""),
                            subject: MIME.decodeWords(get("Subject") ?? ""),
-                           labels: MIME.parseLabels(get("X-Gmail-Labels")),
+                           labels: MIME.parseLabels(get("X-Gmail-Labels")) + MailFlags.labels(get),   // Gmail's, or Thunderbird/Status flags
                            failed: failed,
                            thread: threadKey(get, id: id),
                            sender: MIME.displayNames(get("From") ?? "").first ?? "",

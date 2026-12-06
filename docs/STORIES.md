@@ -462,7 +462,7 @@ UX:
 - Words: sidebar "Unread", "Starred", "Deleted"; Search `in:deleted`; Thunderbird tags keep their names
   (Important, Work, Personal, To Do, Later, or the user's own)
 - Access: unread stays bold plus a dot (not colour alone); Deleted row uses the trash symbol and its word
-Status: todo
+Status: done
 
 ### S-044 Sidebar shows only what the mailbox has
 As the user, a mailbox without Gmail labels has a short sidebar with no empty or Gmail-only sections.

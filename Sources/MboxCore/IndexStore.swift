@@ -4,7 +4,7 @@ import Foundation
 /// so a mailbox that is moved or renamed (mtime kept) reuses its index.
 /// shortcut: an index whose mailbox changed is never deleted; prune by age if the folder grows.
 public enum IndexStore {
-    static let magic: UInt64 = 0x4D42_5649_4458_3032  // "MBVIDX02"
+    static let magic: UInt64 = 0x4D42_5649_4458_3033  // "MBVIDX03": labels include Thunderbird/Status flags (S-043)
 
     public static var directory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

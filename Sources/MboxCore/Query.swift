@@ -4,7 +4,7 @@ import Foundation
 /// "exact phrase", -exclude, OR, and the operators from: to: cc: bcc: subject: label: category: in: is:
 /// is:unreadable has:attachment filename: larger: smaller: size: after: before: older: newer: older_than: newer_than:.
 public struct SearchQuery: Sendable {
-    public enum Field: Sendable { case text, from, to, subject, name, label, category, filename, attachment, unreadable, larger, smaller, after, before }
+    public enum Field: Sendable { case text, from, to, subject, name, label, category, filename, attachment, unreadable, unread, larger, smaller, after, before }
 
     public struct Term: Sendable {
         public var field: Field
@@ -18,6 +18,8 @@ public struct SearchQuery: Sendable {
     public private(set) var groups: [[Term]] = []
     public var isEmpty: Bool { groups.isEmpty }
     /// Plain words and phrases, which also need the body index.
+    /// The query asks for a label by name (`in:deleted`, `label:deleted`), so the list must not hide those messages.
+    public func mentionsLabel(_ key: String) -> Bool { groups.joined().contains { $0.field == .label && $0.value == key } }
     public var textTerms: [String] { Array(Set(groups.joined().filter { $0.field == .text }.map(\.value))) }
 
     static let operators: Set<String> = ["from", "to", "cc", "bcc", "deliveredto", "subject", "label", "category", "in", "is",
@@ -120,7 +122,8 @@ public struct SearchQuery: Sendable {
         case "in", "is":
             let k = labelKey(raw)
             if k == "anywhere" || k == "all" { return nil }
-            if k == "unread" { return Term(field: .label, value: "read", negated: true) }
+            if k == "unread" { return Term(field: .unread) }                  // MailFlags.isUnread: Gmail, Thunderbird, Status
+            if k == "read" { return Term(field: .unread, negated: true) }
             if k == "unreadable" { return Term(field: .unreadable) }   // headers could not be read
             return Term(field: .label, value: k)
         case "has":
@@ -190,6 +193,7 @@ extension SearchQuery.Term {
         case .filename: has(f.files)
         case .attachment: f.hasAttachment
         case .unreadable: f.failed
+        case .unread: MailFlags.isUnread(keys: f.labels)
         case .label:
             f.labels.contains { $0 == value || SearchQuery.systemLabels[value]?.contains($0) == true }
         case .category:
