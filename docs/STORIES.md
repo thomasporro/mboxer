@@ -660,7 +660,7 @@ Acceptance:
 - [unit] `saved list|add|rename|rm|run` edit the app's saved searches; `rm` reports what it would delete until `--yes`. The app
   reloads saved searches when it becomes active, so it neither misses nor overwrites a change from the CLI.
 - [manual] `mbox open <id> [--query q]` opens `mboxviewer://open?...`: the app opens the mailbox, runs the search and selects the message.
-Status: todo
+Status: done except the [manual] check of `mbox open` against the installed app
 
 ### S-056 Agents learn `mbox` cheaply
 Acceptance:
