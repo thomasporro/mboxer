@@ -210,16 +210,24 @@ public enum MboxScanner {
                     guard before == 59 || before == 32 || before == 9, pos < end, p[pos] == 61 || p[pos] == 42,
                           isNameParam(p, at, start, end) else { continue }
                 }
-                if let v = paramValue(p, pos, end) { add(v) }
+                if let v = paramValue(p, pos, start, end, key: isFilename ? "filename" : "name") { add(v) }
             }
         }
         return out
     }
 
-    /// The value after `name` / `filename` at `pos` ("=" or RFC 2231 "*=" / "*0*="), decoded.
-    static func paramValue(_ p: BytePtr, _ pos: Int, _ end: Int) -> String? {
+    static func isDigit(_ c: UInt8) -> Bool { c >= 48 && c <= 57 }
+
+    /// The value after `name` / `filename` at `pos` ("=" or RFC 2231 "*=" / "*0*="), decoded. A value split into
+    /// RFC 2231 continuations (`*0*=`, `*1*=`, …) is read once, at `*0`, from the whole unfolded header.
+    static func paramValue(_ p: BytePtr, _ pos: Int, _ start: Int, _ end: Int, key: String) -> String? {
+        if pos + 1 < end, p[pos] == UInt8(ascii: "*"), isDigit(p[pos + 1]) {
+            guard p[pos + 1] == 48, pos + 2 < end, !isDigit(p[pos + 2]) else { return nil }
+            return MIME.parseParams(headerLine(p, pos, start, end)).1[key].map(MIME.decodeWords)
+                .map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
+        }
         var i = pos, extended = false
-        if i < end, p[i] == UInt8(ascii: "*") {   // RFC 2231: name*=utf-8''… or name*0*=…
+        if i < end, p[i] == UInt8(ascii: "*") {   // RFC 2231: name*=utf-8''…
             extended = true
             while i < end, p[i] != UInt8(ascii: "="), p[i] != 10, i - pos < 8 { i += 1 }
         }
@@ -238,16 +246,36 @@ public enum MboxScanner {
         return name.isEmpty ? nil : name
     }
 
-    /// Whether the `name` at `at` is a parameter of a Content-Type header (following folded lines back), in a part that is
-    /// not an inline image.
-    static func isNameParam(_ p: BytePtr, _ at: Int, _ start: Int, _ end: Int) -> Bool {
-        func lineStart(_ i: Int) -> Int {
-            var k = i
-            while k > start, p[k - 1] != 10 { k -= 1 }
-            return k
+    static func lineStart(_ p: BytePtr, _ i: Int, _ start: Int) -> Int {
+        var k = i
+        while k > start, p[k - 1] != 10 { k -= 1 }
+        return k
+    }
+
+    /// First line of the header that holds `at`, following folded lines back.
+    static func headerStart(_ p: BytePtr, _ at: Int, _ start: Int) -> Int {
+        var line = lineStart(p, at, start)
+        for _ in 0 ..< 10 where line > start && (p[line] == 32 || p[line] == 9) { line = lineStart(p, line - 1, start) }
+        return line
+    }
+
+    /// The header value that holds `at`, unfolded, without its name ("attachment; filename*0*=…; filename*1*=…").
+    static func headerLine(_ p: BytePtr, _ at: Int, _ start: Int, _ end: Int) -> String {
+        let a = headerStart(p, at, start)
+        var b = at
+        while b < end, b - a < 4096 {
+            while b < end, p[b] != 10 { b += 1 }
+            guard b + 1 < end, p[b + 1] == 32 || p[b + 1] == 9 else { break }
+            b += 1
         }
-        var line = lineStart(at)
-        for _ in 0 ..< 10 where line > start && (p[line] == 32 || p[line] == 9) { line = lineStart(line - 1) }
+        return MIME.parseHeaders(headerString(p, a, b)).first?.value ?? ""
+    }
+
+    /// Whether the `name` at `at` is a parameter of a Content-Type header (following folded lines back), in a part that is
+    /// not an inline image and has no filename of its own (the filename wins when both are given).
+    static func isNameParam(_ p: BytePtr, _ at: Int, _ start: Int, _ end: Int) -> Bool {
+        func lineStart(_ i: Int) -> Int { Self.lineStart(p, i, start) }
+        let line = headerStart(p, at, start)
         let key = Array("content-type:".utf8)
         guard line + key.count <= end, (0 ..< key.count).allSatisfy({ p[line + $0] | 0x20 == key[$0] | 0x20 }) else { return false }
         // The part's header block: back and forward to blank lines (at most 4 KB each way).
@@ -261,7 +289,7 @@ public enum MboxScanner {
         let b = [Array("\n\n".utf8), Array("\n\r\n".utf8)]
             .compactMap { n in memmem(p + at, limit - at, n, n.count).map { offset(p, $0) } }.min() ?? limit
         let block = headerString(p, a, b).lowercased()
-        return !(block.contains("content-id:") && !block.contains("attachment"))
+        return !(block.contains("content-id:") && !block.contains("attachment")) && !block.contains("filename")
     }
 
     /// Gmail's thread id, else the first References id (the root), else In-Reply-To (resolved further by `linkThreads`),

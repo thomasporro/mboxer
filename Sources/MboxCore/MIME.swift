@@ -353,15 +353,29 @@ public enum MIME {
         return Data(base64Encoded: clean) ?? Data()
     }
 
+    /// Labels mail software writes for text that is really in a superset (as browsers read them, WHATWG Encoding):
+    /// Outlook's "iso-8859-1" holds Windows quotes and dashes, "gb2312" mail holds GBK characters (S-069).
+    static let supersets: [String: String] = [
+        "iso-8859-1": "windows-1252", "iso_8859-1": "windows-1252", "latin1": "windows-1252", "l1": "windows-1252",
+        "us-ascii": "windows-1252", "ascii": "windows-1252",
+        "gb2312": "gb18030", "gb_2312-80": "gb18030", "euc-cn": "gb18030", "gbk": "gb18030", "x-gbk": "gb18030", "cp936": "gb18030",
+        "euc-kr": "windows-949", "ks_c_5601-1987": "windows-949",
+        "shift_jis": "windows-31j", "shift-jis": "windows-31j", "sjis": "windows-31j", "x-sjis": "windows-31j",
+        "iso-8859-9": "windows-1254", "tis-620": "windows-874", "iso-8859-11": "windows-874", "big5": "big5-hkscs",
+    ]
+
+    /// Text in `charset`, read as its superset; an unknown or wrong charset falls back to UTF-8, then Windows Latin-1,
+    /// then Latin-1, which reads any bytes, so no text is ever dropped.
     public static func string(_ d: Data, charset: String?) -> String {
-        if let cs = charset?.trimmingCharacters(in: CharacterSet(charactersIn: "\" ")).lowercased(), !cs.isEmpty {
+        if var cs = charset?.trimmingCharacters(in: CharacterSet(charactersIn: "\" ")).lowercased(), !cs.isEmpty {
+            cs = supersets[cs] ?? cs
             let cf = CFStringConvertIANACharSetNameToEncoding(cs as CFString)
             if cf != kCFStringEncodingInvalidId,
                let s = String(data: d, encoding: String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(cf))) {
                 return s
             }
         }
-        return String(data: d, encoding: .utf8) ?? String(data: d, encoding: .windowsCP1252) ?? String(decoding: d, as: UTF8.self)
+        return String(data: d, encoding: .utf8) ?? String(data: d, encoding: .windowsCP1252) ?? String(data: d, encoding: .isoLatin1) ?? ""
     }
 
     // MARK: structure

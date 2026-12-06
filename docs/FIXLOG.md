@@ -144,3 +144,14 @@ Cause: light tokens were white on white: 55 % white cards with a white edge, and
 Fix: light cards are a grey glass (`rgba(242,242,247,.78)`) with a dark 10 % edge; hover darkens (5 % black); the empty-body
 note is #6e6e73 (4.5:1 on white).
 Rule: In Light mode a surface and its edge differ from what sits behind and inside them; never a white edge or white hover.
+
+## Chinese and Outlook mail showed garbled names and lost quotes
+Symptom: a sender "王喆" in `gb2312` mail showed as "Íõ†´"; Outlook's "Don’t" (`iso-8859-1`) lost the apostrophe; an
+attachment name split as `filename*0*=` / `filename*1*=` listed as "会" plus a raw `%E8…` name; a part with both `name=` and
+`filename*=` listed twice.
+Cause: charsets were read exactly as labelled, but mail software labels supersets with the narrow name (GBK as gb2312,
+Windows-1252 as iso-8859-1); the index scanner read each RFC 2231 segment alone and added `name=` even beside a filename.
+Fix: `MIME.supersets` maps labels to their superset as browsers do; the last fallback is Latin-1, which reads any bytes; the
+scanner reads continued values once through `MIME.parseParams`; `name=` counts only in a part without a filename. Index
+MBVIDX05, body index version 2. Fixture `Tests/Fixtures/charsets.mbox`.
+Rule: Read a charset label as its WHATWG superset; never decode a parameter segment on its own.
