@@ -16,7 +16,9 @@ macOS 14 or later, Apple silicon and Intel.
   message text; `"exact phrase"`, `-exclude`, `OR`, and `from:` `to:` `cc:` `subject:` `label:` `category:` `in:inbox|sent|trash…`
   `is:unread|read|starred|important` `has:attachment` `filename:pdf` `larger:5M` `smaller:` `after:2024/01/31` `before:`
   `older_than:1y` `newer_than:7d`. The ⚙︎ button opens Gmail's search options form; quick filter chips above the list
-  (From, time, Has attachment, Unread, Starred, Important) edit the same query.
+  (From, time, Has attachment, Unread, Starred, Important) edit the same query. While searching, sidebar badges show
+  match counts per label, matched words highlight in the reader body, and **Save Search…** (⌘S) saves frequent queries
+  under **Saved Searches** in the sidebar.
 - Sort with the menu above the list (or click a column header in the table). Sender names and short dates (time today, weekday
   this week) keep the list readable; Gmail's built-in labels are hidden from rows, your own labels show as coloured tags.
 - Sidebar: Mailboxes (Inbox, Sent, Starred…), Categories and your Labels, each with counts.
