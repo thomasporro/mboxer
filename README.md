@@ -27,7 +27,7 @@ macOS 14 or later, Apple silicon and Intel.
   Quoted history inside each email is folded behind •••. Single emails use the same glass card.
   To/Cc/Bcc show names ("and 12 others"); click the line to see every recipient with their address. Export takes the whole conversation.
 - Reader shows headers (recipient names; hover for full addresses), HTML (scripts blocked; remote images
-  blocked until you click **Load Remote Images** for that message, or turn on **Settings › Always load remote images**) or plain text, pictures (including animated GIFs, inline or attached), and attachments: click one for Quick Look, use its arrow to save, or **Save All…**.
+  blocked until you click **Load Remote Images** for that message, or turn on **Settings › Always load remote images**) or plain text, pictures (including animated GIFs, inline or attached), forwarded emails (`message/rfc822`) as inline inset cards, calendar invitations (`.ics`) as event cards, Outlook `winmail.dat` files unpacked as ordinary attachments, digital signature badges (S/MIME and PGP), encrypted-email notices, and attachments: click one for Quick Look, use its arrow to save, or **Save All…**.
 - Use the export button in the reader header for the open message or conversation, or select messages and use **Export Selected** (⇧⌘E) to save one .eml per message; large exports run in the
   background with progress and a Cancel button.
 - The status bar shows how many messages failed to parse.
