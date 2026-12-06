@@ -11,6 +11,7 @@ struct ContentView: View {
     @AppStorage("listHeight") private var listHeight = 300.0
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
     @State private var dropping = false   // a file is dragged over the window
 
     var body: some View {
@@ -59,6 +60,11 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: Snapshot.openSettings)) { _ in openSettings() }
         .onChange(of: groupThreads) { _, v in if model.groupThreads != v { model.groupThreads = v } }   // set in Settings
+        .onChange(of: model.originalRequest) { _, ref in
+            guard let ref else { return }
+            openWindow(id: "original", value: ref)
+            model.originalRequest = nil
+        }
     }
 
     var messageList: some View {

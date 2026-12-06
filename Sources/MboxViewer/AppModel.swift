@@ -65,6 +65,8 @@ final class AppModel {
     /// Messages per year, newest first (sidebar Years section).
     private(set) var yearCounts: [(year: Int, count: Int)] = []
     var searchText = "" { didSet { scheduleBodySearch(); refilter(debounce: true) } }
+    /// Set by Show Original; ContentView opens the window and clears it.
+    var originalRequest: OriginalRef?
     /// Find in Message bar over the reader, and its text (kept between messages).
     var showFind = false
     var findText = ""

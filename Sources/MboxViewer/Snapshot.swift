@@ -10,7 +10,7 @@ enum Snapshot {
     /// (icons vanish, text dims). Draw the pre-macOS 26 material look instead, so the PNGs show what is really there.
     static let flatGlass = dir != nil && !CGPreflightScreenCaptureAccess()
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
 
@@ -42,7 +42,7 @@ enum Snapshot {
                 await model.filtersSettled()
                 let ids = model.filtered.map(\.id)
                 switch page {
-                case "reader":   // MBOXVIEWER_READER=<subject words> picks that email; else the first with attachments (To, Cc, chips)
+                case "reader", "original":   // MBOXVIEWER_READER=<subject words> picks that email; else the first with attachments (To, Cc, chips)
                     let want = ProcessInfo.processInfo.environment["MBOXVIEWER_READER"]
                     model.selection = Set(model.filtered.first { want.map($0.subject.contains) ?? !$0.attachments.isEmpty }.map { [$0.id] } ?? [])
                 case "search", "save-search": model.selection = Set(ids.last.map { [$0] } ?? [])   // oldest match ("Preventivo cucina") has the word in its body
@@ -55,13 +55,16 @@ enum Snapshot {
                 if page == "settings" { NotificationCenter.default.post(name: openSettings, object: nil) }
                 model.showSearchOptions = page == "search-options"
                 model.savedSearchSheet = page == "save-search" ? .save : nil
+                if page == "original" { try? await Task.sleep(for: .milliseconds(300)); model.showOriginal() }
                 try? await Task.sleep(for: .milliseconds(1500))   // let lists, web views and glass settle
                 let main = mainWindow
                 let settings = NSApp.windows.first { $0.isVisible && $0 !== main && $0.frame.width > 200 }
                 let popover = NSApp.windows.first { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }
-                let window = page == "settings" ? settings : page == "search-options" ? popover : main
+                let original = NSApp.windows.first { $0.isVisible && $0.title.hasPrefix("Original") }
+                let window = page == "settings" ? settings : page == "search-options" ? popover : page == "original" ? original : main
                 if let window { capture(window, "\(dir)/\(page)-\(mode).png") } else { log("SNAPSHOT \(page)-\(mode): no window") }
                 settings?.close()
+                original?.close()
                 model.showSearchOptions = false
                 model.savedSearchSheet = nil
                 if page == "indexing" { model.close() }

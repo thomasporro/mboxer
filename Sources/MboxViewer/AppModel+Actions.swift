@@ -42,6 +42,13 @@ extension AppModel {
         }
     }
 
+    /// Opens one message's Original in its own window (S-070); a conversation row shows its newest message.
+    func showOriginal(_ id: Int? = nil) {
+        guard let file, let id = id ?? (selection.count == 1 ? selection.first : nil), let m = meta(id) else { return }
+        let newest = groupThreads ? threadIDs[m.thread]?.compactMap(meta).max { $0.sortDate < $1.sortDate } : nil
+        originalRequest = OriginalRef(path: file.url.path, meta: newest ?? m)
+    }
+
     // MARK: export
 
     /// Exports `rows` (the right-clicked rows), or the selection.
