@@ -116,3 +116,8 @@ Proposal: `AppModel+Open.swift` extension (pure move, like `AppModel+Actions`), 
 New target `MboxQuickLook` (Quick Look extension, depends only on MboxCore); its data comes from `MailboxSummary` (tested).
 Spotlight items are built in MboxCore (`SpotlightItems`, tested); the app only writes them (`SpotlightIndexer`).
 No file near 600 lines. No Strong candidates.
+
+## Check-in at end of M11 (every email reads right)
+
+New pure logic in MboxCore with tests: `HTMLBalance`, `DarkMode` (moved from the app), Content-Type name= in the scanner.
+Two FIXLOG entries (CSS value bounds, PDF height in quirks mode), neither in a hot spot. No Strong candidates.
