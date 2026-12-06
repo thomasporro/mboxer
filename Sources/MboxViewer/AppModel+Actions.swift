@@ -214,6 +214,7 @@ extension AppModel {
 
     func applySavedSearch(_ s: SavedSearch) {
         selectedLabel = s.label
+        selectedYear = nil
         searchText = s.query
     }
 
