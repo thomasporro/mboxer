@@ -577,6 +577,56 @@ UX:
 - Access: tag is text with a seal icon (aria-hidden), not colour alone; notice is a paragraph read in order
 Status: done
 
+## M7 Better search
+
+Snapshot pages: `search` (active search on `sample.mbox`, showing per-label match counts in the sidebar, highlighted matches in the reader, and saved searches in the sidebar).
+
+### S-050 See match counts per label while searching
+As the user, while a search is active, every sidebar row shows how many matching messages are in that mailbox, category or label, so I can jump straight to where the hits are.
+Screens: search
+Acceptance:
+- [unit] `MessageFilter.labelCounts` counts matching messages across the whole mailbox for All Messages (respecting Deleted hiding unless `in:deleted`) and for every label, ignoring the currently selected label.
+- [snap] With a search active (`cucina`), sidebar badges show the match count per mailbox/category/label instead of the full mailbox totals; rows with 0 matches stay in place and dim; clearing Search restores the full counts.
+UX:
+- Flow: type a search in the toolbar Search field -> sidebar badges update to match counts per label -> click any row with matches to narrow results to that label -> clear Search -> full counts return
+- Surface: existing sidebar badges (inline; no new UI)
+- States: search empty -> full mailbox counts; search active -> match counts, rows with 0 matches dim without moving (so nothing jumps while typing); no matches anywhere -> All Messages shows no badge, list shows No Results
+- Words: unchanged sidebar section and label names
+- Access: VoiceOver reads the updated badge count on each sidebar row; 0-match rows stay reachable by keyboard
+Status: todo
+
+### S-051 Highlight search matches in the reader
+As the user, when I open a search result, the words I searched for are highlighted right in the email body, so I can spot why it matched at a glance.
+Screens: search
+Depends: S-050
+Acceptance:
+- [unit] `SearchQuery.highlightTerms` returns positive plain words and quoted phrases, longest first, deduplicated; negated words (`-word`) and operators (`from:`, `is:`, `after:`, `subject:`) are excluded.
+- [snap] Opening a matching email while searching highlights the matched words inside the body in both Light and Dark Mode; clearing Search removes the highlights without reloading the page.
+UX:
+- Flow: search for words -> select a matching email -> matched words appear highlighted in the body (and scrolled into view if off-screen) -> clear Search -> highlights vanish in place
+- Surface: inline `<mark>` highlights inside the reader body (no new controls or modal)
+- States: search active with plain words -> soft amber highlights (legible in Light and Dark Mode, matching case- and accent-insensitively); search with only operators (`has:attachment`, `from:`) or cleared -> no highlights; encrypted notice never highlighted
+- Words: no added text
+- Access: native `<mark>` element preserves text contrast in both Light and Dark Mode and does not alter reading order
+Status: todo
+
+### S-052 Save searches as sidebar items
+As the user, I save a search I run often so it sits in the sidebar under Saved Searches, and click it anytime to run that search again.
+Screens: search, save-search
+Depends: S-050
+Acceptance:
+- [unit] `SavedSearch` encodes/decodes cleanly to JSON, supports adding, renaming, deleting, and matching `(query, label)`.
+- [snap] With a search active, the list header offers "Save Search…"; the Save Search sheet asks for a name (prefilled with the query) with Save and Cancel.
+- [snap] Saved searches appear in a "Saved Searches" sidebar section with a magnifying-glass icon; clicking one fills Search and selects its label.
+- [manual] Right-click a saved search in the sidebar to Rename… or Delete; saved searches persist across relaunches (never written in snapshot mode).
+UX:
+- Flow: type a search -> click "Save Search…" (or File › Save Search… ⌘S) -> sheet opens with Name focused and prefilled -> Return saves -> item appears under Saved Searches in the sidebar; click it anytime to run it; right-click -> Rename… or Delete
+- Surface: sheet for Save Search / Rename Saved Search (one short task that must finish or cancel before going on); sidebar section "Saved Searches" (a place people come back to)
+- States: no saved searches -> section hidden; active search already saved -> list header shows its saved name and hides "Save Search…"; blank name -> Save disabled; editing Search after clicking a saved search moves sidebar selection back to the active mailbox/label
+- Words: button and menu "Save Search…"; sheet title "Save Search" / "Rename Saved Search", field "Name", buttons "Cancel" and "Save"; sidebar section "Saved Searches"; context menu "Rename…" and "Delete"; tooltip "Save this search to the sidebar (⌘S)"
+- Access: Return confirms, Escape cancels; sheet field focused on open; sidebar rows use `magnifyingglass` icon and label text
+Status: todo
+
 ## Later
 - Browse by year in the sidebar (any mailbox).
 - Open several mailboxes at once, or a folder of `.mbox` files (Apple Mail exports several mailboxes as one folder).
