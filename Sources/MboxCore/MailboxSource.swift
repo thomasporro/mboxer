@@ -29,6 +29,33 @@ public enum MailboxSource: String, Sendable, CaseIterable {
         return .other
     }
 
+    /// The mbox file to read for what the user opened, and the mailbox's name: an Apple Mail `Name.mbox` folder reads its
+    /// `mbox` file and is named "Name"; the `mbox` file inside one is named after the folder; any other file is itself.
+    public static func resolve(_ opened: URL) throws -> (file: URL, name: String) {
+        var dir: ObjCBool = false
+        let name = opened.deletingPathExtension().lastPathComponent
+        if FileManager.default.fileExists(atPath: opened.path, isDirectory: &dir), dir.boolValue {
+            let inner = opened.appendingPathComponent("mbox")
+            var innerDir: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: inner.path, isDirectory: &innerDir), !innerDir.boolValue else {
+                throw NotAMailbox(name: opened.lastPathComponent)
+            }
+            return (inner, name)
+        }
+        if opened.lastPathComponent == "mbox", isAppleMailFolder(opened.deletingLastPathComponent()) {
+            return (opened, opened.deletingLastPathComponent().deletingPathExtension().lastPathComponent)
+        }
+        return (opened, name)
+    }
+
+    /// A folder that isn't an Apple Mail export.
+    public struct NotAMailbox: LocalizedError {
+        public let name: String
+        public var errorDescription: String? {
+            "“\(name)” isn't a mailbox. Choose an .mbox file, or a folder exported with Apple Mail's Mailbox › Export Mailbox…."
+        }
+    }
+
     /// A folder named `*.mbox` (Apple Mail's Mailbox › Export Mailbox… writes one, with an `mbox` file inside).
     static func isAppleMailFolder(_ url: URL) -> Bool {
         var dir: ObjCBool = false

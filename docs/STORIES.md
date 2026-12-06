@@ -440,7 +440,7 @@ UX:
 - Words: panel message "Choose an mbox file, or a mailbox exported from Apple Mail"; toolbar help
   "Open an mbox file or an Apple Mail export (⌘O)"
 - Access: unchanged panel; no new controls
-Status: todo
+Status: done (manual checks pending)
 
 ### S-043 Read, starred and deleted from Thunderbird and other mail apps
 As the user, a Thunderbird or other mbox shows which messages I read and flagged, and messages I deleted there

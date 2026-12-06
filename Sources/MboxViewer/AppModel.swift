@@ -16,6 +16,8 @@ final class CancelFlag: @unchecked Sendable {
 @Observable
 final class AppModel {
     private(set) var file: MboxFile?
+    /// The open mailbox's name: file name without .mbox, or the Apple Mail export folder's name (window title, PDF header).
+    private(set) var mailboxName = ""
     /// Where the open mailbox came from (window subtitle); nil while nothing is open.
     private(set) var source: MailboxSource?
     private(set) var messages: [MessageMeta] = []   // in sortOrder
@@ -94,8 +96,8 @@ final class AppModel {
 
     func openPanel() {
         let panel = NSOpenPanel()
-        panel.message = "Choose an mbox file"
-        panel.canChooseDirectories = false
+        panel.message = "Choose an mbox file, or a mailbox exported from Apple Mail"
+        panel.canChooseDirectories = true   // Apple Mail exports a Name.mbox folder
         if panel.runModal() == .OK, let url = panel.url { open(url) }
     }
 
@@ -112,7 +114,7 @@ final class AppModel {
         filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
-        file = nil; source = nil; messages = []; filtered = []; topSenders = []; people = People(); labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
+        file = nil; source = nil; mailboxName = ""; messages = []; filtered = []; topSenders = []; people = People(); labelCounts = []; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; bodySearching = false
         indexing = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
@@ -126,22 +128,23 @@ final class AppModel {
     func open(_ url: URL) {
         close()
         indexing = true
-        indexingName = url.deletingPathExtension().lastPathComponent
+        indexingName = (try? MailboxSource.resolve(url).name) ?? url.deletingPathExtension().lastPathComponent
         let flag = CancelFlag()
         openFlag = flag
         let order = sortOrder
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 let t0 = Date()
-                let f = try MboxFile(url: url)
-                let source = MailboxSource.detect(opened: url, file: f.url, head: f.data.prefix(MailboxSource.headBytes))
+                let (fileURL, name) = try MailboxSource.resolve(url)   // an Apple Mail folder reads its mbox file
+                let f = try MboxFile(url: fileURL)
+                let source = MailboxSource.detect(opened: url, file: fileURL, head: f.data.prefix(MailboxSource.headBytes))
                 let (idx, cached) = try IndexStore.loadOrBuild(f, progress: { p, n in
                     Task { @MainActor in if let self, self.openFlag === flag { self.progress = p; self.indexingFound = n } }
                 }, isCancelled: { flag.cancelled })
                 let fields = SearchFields.all(idx.messages)
                 let sorted = idx.messages.sorted(using: order)
                 let secs = Date().timeIntervalSince(t0)
-                await self?.finishOpen(f, idx, source: source, sorted: sorted, order: order, fields: fields, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs), flag)
+                await self?.finishOpen(f, idx, opened: url, name: name, source: source, sorted: sorted, order: order, fields: fields, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs), flag)
             } catch {
                 await self?.fail(error.localizedDescription, flag)
             }
@@ -155,11 +158,11 @@ final class AppModel {
         errorMessage = msg
     }
 
-    private func finishOpen(_ f: MboxFile, _ idx: MboxIndex, source: MailboxSource, sorted: [MessageMeta], order: [KeyPathComparator<MessageMeta>],
+    private func finishOpen(_ f: MboxFile, _ idx: MboxIndex, opened: URL, name: String, source: MailboxSource, sorted: [MessageMeta], order: [KeyPathComparator<MessageMeta>],
                             fields: [SearchFields], info: String, _ flag: CancelFlag) {
         guard openFlag === flag, !flag.cancelled else { return }   // superseded by a newer open or close
         guard !idx.messages.isEmpty else {
-            return fail("“\(f.url.lastPathComponent)” contains no messages. Choose an .mbox file, such as one from Google Takeout.", flag)
+            return fail("“\(opened.lastPathComponent)” contains no messages. Choose an .mbox file, such as one from Google Takeout.", flag)
         }
         openFlag = nil
         byID = idx.messages
@@ -179,11 +182,13 @@ final class AppModel {
         self.info = info
         file = f
         self.source = source
+        mailboxName = name
         snippets.file = f
         indexing = false
-        recentPaths = [f.url.path] + recentPaths.filter { $0 != f.url.path }.prefix(9)
+        // What the user opened (an Apple Mail folder, not the mbox file inside it), so reopening shows the same name.
+        recentPaths = [opened.path] + recentPaths.filter { $0 != opened.path }.prefix(9)
         if Snapshot.dir == nil {   // snapshots use a fixture
-            UserDefaults.standard.set(f.url.path, forKey: Self.lastMailboxKey)
+            UserDefaults.standard.set(opened.path, forKey: Self.lastMailboxKey)
             UserDefaults.standard.set(recentPaths, forKey: Self.recentKey)
         }
         refilter()

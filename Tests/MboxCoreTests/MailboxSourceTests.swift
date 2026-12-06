@@ -62,3 +62,31 @@ private func tempDir() throws -> URL {
     #expect(MailboxSource.detect(opened: f, file: f, head: head) == .other)
     #expect(MailboxSource.headerNames(head).contains("x-gm-thrid"))   // it would count if it were read
 }
+
+@Test func resolveAppleMailFolderAndFiles() throws {
+    let d = try tempDir(); defer { try? FileManager.default.removeItem(at: d) }
+    let folder = d.appendingPathComponent("Archive.mbox", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let inner = folder.appendingPathComponent("mbox")
+    try Data("From a@b Mon Jan  1 00:00:00 2024\nSubject: x\n\nhi\n".utf8).write(to: inner)
+    let r = try MailboxSource.resolve(folder)
+    #expect(r.file.path == inner.path && r.name == "Archive")
+    let i = try MailboxSource.resolve(inner)                    // the inner file chosen directly
+    #expect(i.file.path == inner.path && i.name == "Archive")
+    let tb = d.appendingPathComponent("Inbox")
+    try Data().write(to: tb)
+    #expect(try MailboxSource.resolve(tb).name == "Inbox")      // Thunderbird file without extension
+    let takeout = d.appendingPathComponent("All mail.mbox")
+    try Data().write(to: takeout)
+    #expect(try MailboxSource.resolve(takeout).name == "All mail")
+}
+
+@Test func folderWithoutMboxIsNotAMailbox() throws {
+    let d = try tempDir(); defer { try? FileManager.default.removeItem(at: d) }
+    let photos = d.appendingPathComponent("Photos", isDirectory: true)
+    try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true)
+    #expect(throws: MailboxSource.NotAMailbox.self) { try MailboxSource.resolve(photos) }
+    do { _ = try MailboxSource.resolve(photos) } catch {
+        #expect(error.localizedDescription.hasPrefix("“Photos” isn't a mailbox. Choose an .mbox file"))
+    }
+}
