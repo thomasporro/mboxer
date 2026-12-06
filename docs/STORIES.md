@@ -642,7 +642,7 @@ Acceptance:
   `--offset`, `--sort`, `--threads` and `--cols`. It prints `id date from subject` rows, then `next: --offset N` when more exist.
 - [unit] `count`, `stats --by year|month|sender|domain|label`, `labels`, `people`, `info` and `boxes` print one short table each.
 - [unit] Without `--box`, it uses `$MBOX`, then the mailbox last opened in the app. `--box` also takes a recent mailbox's name.
-Status: todo
+Status: done
 
 ### S-054 Read mail from the command line in few tokens
 As an agent, I read a message, a conversation, its attachments and links without paying for quoted history or tracking URLs.
