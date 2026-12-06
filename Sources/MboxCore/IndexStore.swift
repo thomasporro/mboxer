@@ -26,9 +26,9 @@ public enum IndexStore {
     }
 
     /// Base name shared by the message index (.index) and the body index (.body).
-    static func baseURL(_ s: Stamp) -> URL {
+    static func baseURL(_ s: Stamp, in dir: URL = directory) -> URL {
         let key = [s.size, s.mtime, s.head].withUnsafeBytes { fnv($0) }
-        return directory.appendingPathComponent(String(key, radix: 16))
+        return dir.appendingPathComponent(String(key, radix: 16))
     }
 
     static func fileStamp(_ url: URL) throws -> (size: Int, mtime: Double) {

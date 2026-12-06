@@ -740,11 +740,12 @@ Status: done (index format MBVIDX04: every mailbox reindexes once)
 ### S-061 Preview a mailbox with Quick Look
 As the user, I press Space on an `.mbox` file in Finder and see what's inside without opening the app.
 Acceptance:
-- [unit] The preview summary (name, source, message count, date range, newest ten subjects with sender and date) reads only
-  the cached index when there is one, else the first and last few MB of the file, so a 4 GB file previews within a second.
+- [unit] `MailboxSummary` (name, source, size, message count, date range, newest ten emails) reads the saved index when
+  there is one, else scans files up to 64 MB, else reads only the first and last MB (no count), so a 4 GB file previews at once.
+  The sandboxed extension may read the app's index folder (temporary-exception entitlement).
 - [manual] `build.sh` builds a Quick Look preview extension inside `MboxViewer.app/Contents/PlugIns`; with the app in
   /Applications, Space on an mbox file or Apple Mail `.mbox` folder shows the summary in Light and Dark Mode.
-Status: todo
+Status: done except the [manual] Finder check (extension builds, signs sandboxed and registers with pluginkit)
 
 ### S-062 Find emails from Spotlight
 As the user, I type a subject or a sender in Spotlight and open the email straight in MboxViewer.
