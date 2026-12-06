@@ -42,3 +42,36 @@ import Testing
     #expect(SearchQuery("kitchen \"kitchen quote\" kitchen -spam from:anna").highlightTerms == ["kitchen quote", "kitchen"])
     #expect(SearchQuery("Caffè OR fattura").highlightTerms == ["fattura", "caffe"])
 }
+
+@Test func savedSearchStoreRoundTripAndMutations() throws {
+    var items: [SavedSearch] = []
+    items = SavedSearchStore.adding(items, name: "  ", query: "cucina")
+    #expect(items.isEmpty)   // blank name ignored
+    items = SavedSearchStore.adding(items, name: "Kitchen", query: "  ")
+    #expect(items.isEmpty)   // blank query ignored
+
+    items = SavedSearchStore.adding(items, name: "Invoices", query: " fattura has:attachment ")
+    items = SavedSearchStore.adding(items, name: "Work kitchen", query: "cucina", label: "Progetti/Casa")
+    #expect(items.count == 2)
+    #expect(items[0].query == "fattura has:attachment")
+
+    // JSON round-trip and damaged-data handling.
+    let encoded = try #require(SavedSearchStore.encode(items))
+    #expect(SavedSearchStore.decode(encoded) == items)
+    #expect(SavedSearchStore.decode(Data("not json".utf8)).isEmpty)
+    #expect(SavedSearchStore.decode(nil).isEmpty)
+
+    // Matching respects both query (trimmed) and label.
+    #expect(SavedSearchStore.matching(items, query: "  fattura has:attachment ", label: "") == items[0])
+    #expect(SavedSearchStore.matching(items, query: "fattura has:attachment", label: "Lavoro") == nil)
+    #expect(SavedSearchStore.matching(items, query: "cucina", label: "Progetti/Casa") == items[1])
+
+    // Rename & delete.
+    let id0 = items[0].id
+    items = SavedSearchStore.renaming(items, id: id0, to: "   ")
+    #expect(items[0].name == "Invoices")   // blank rename ignored
+    items = SavedSearchStore.renaming(items, id: id0, to: "All Invoices")
+    #expect(items[0].name == "All Invoices" && items[0].id == id0)
+    items = SavedSearchStore.removing(items, id: id0)
+    #expect(items.map(\.name) == ["Work kitchen"])
+}

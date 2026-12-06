@@ -52,6 +52,7 @@ struct ContentView: View {
             Text(model.errorMessage ?? "")
         }
         .quickLookPreview($model.previewURL)
+        .sheet(item: $model.savedSearchSheet) { SaveSearchSheet(mode: $0) }
         .onAppear {   // test hook: MBOXVIEWER_SETTINGS=<tab> opens Settings on that tab
             if ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS"] != nil { openSettings() }
         }
@@ -68,9 +69,16 @@ struct ContentView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: Space.sm) {
-                HStack {
-                    Text(model.searchText.isEmpty ? mailboxName : "Search results in \(mailboxName)").font(.headline).lineLimit(1)
+                HStack(spacing: Space.sm) {
+                    Text(listTitle).font(.headline).lineLimit(1)
                     Spacer()
+                    if model.canSaveSearch {
+                        Button("Save Search…") { model.savedSearchSheet = .save }
+                            .buttonStyle(.borderless)
+                            .controlSize(.small)
+                            .foregroundStyle(.tint)
+                            .help("Save this search to the sidebar (⌘S)")
+                    }
                     SortMenu().menuStyle(.borderlessButton).fixedSize()
                 }
                 .padding(.horizontal, Space.md)
@@ -89,6 +97,11 @@ struct ContentView: View {
     var mailboxName: String {
         let l = model.selectedLabel
         return l.isEmpty ? "All Messages" : GmailLabels.isCategory(l) ? GmailLabels.categoryName(l) : l
+    }
+
+    var listTitle: String {
+        if let saved = model.activeSavedSearch { return saved.name }
+        return model.searchText.isEmpty ? mailboxName : "Search results in \(mailboxName)"
     }
 
     @ViewBuilder var detail: some View {
@@ -177,7 +190,8 @@ struct SplitHandle: View {
 
 struct Sidebar: View {
     @Environment(AppModel.self) var model
-    static let all = "\u{1}all"   // sidebar tag of All Messages (model: selectedLabel "")
+    static let all = "\u{1}all"          // sidebar tag of All Messages (model: selectedLabel "")
+    static let savedPrefix = "\u{1}saved:"
 
     @ViewBuilder var body: some View {
         if model.file == nil {
@@ -202,8 +216,24 @@ struct Sidebar: View {
         let deleted = model.labelCounts.first { $0.name == MailFlags.deleted }?.count ?? 0   // not in All Messages
         let mailboxes = [LabelCount(name: Self.all, count: model.messages.count - deleted)] + system
         let sc = model.searchCounts
-        List(selection: Binding<String?>(get: { model.selectedLabel.isEmpty ? Self.all : model.selectedLabel },
-                                         set: { if let l = $0 { model.selectedLabel = l == Self.all ? "" : l } })) {
+        List(selection: Binding<String?>(
+            get: {
+                if let saved = model.activeSavedSearch { return Self.savedPrefix + saved.id.uuidString }
+                return model.selectedLabel.isEmpty ? Self.all : model.selectedLabel
+            },
+            set: { tag in
+                guard let tag else { return }
+                if tag.hasPrefix(Self.savedPrefix) {
+                    let raw = String(tag.dropFirst(Self.savedPrefix.count))
+                    if let s = model.savedSearches.first(where: { $0.id.uuidString == raw }) { model.applySavedSearch(s) }
+                } else if tag == Self.all {
+                    if model.activeSavedSearch?.label.isEmpty == true { model.searchText = "" }
+                    model.selectedLabel = ""
+                } else {
+                    model.selectedLabel = tag
+                }
+            }
+        )) {
             Section("Mailboxes") {
                 ForEach(mailboxes) { l in
                     let all = l.name == Self.all
@@ -211,6 +241,21 @@ struct Sidebar: View {
                     Label(all ? "All Messages" : l.name, systemImage: all ? "tray.full" : GmailLabels.icon(l.name))
                         .opacity(sc != nil && c == 0 ? 0.45 : 1)
                         .badge(c).tag(Optional(l.name))
+                }
+            }
+            if !model.savedSearches.isEmpty {
+                Section("Saved Searches") {
+                    ForEach(model.savedSearches) { s in
+                        Label(s.name, systemImage: "magnifyingglass")
+                            .lineLimit(1)
+                            .help(s.label.isEmpty ? s.query : "\(s.query) — in \(s.label)")
+                            .tag(Optional(Self.savedPrefix + s.id.uuidString))
+                            .contextMenu {
+                                Button("Rename…") { model.savedSearchSheet = .rename(s) }
+                                Divider()
+                                Button("Delete", role: .destructive) { model.deleteSavedSearch(s.id) }
+                            }
+                    }
                 }
             }
             if !categories.isEmpty {

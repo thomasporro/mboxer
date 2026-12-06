@@ -57,6 +57,35 @@ final class AppModel {
     var findText = ""
     /// Gmail-style "search options" panel under the search field.
     var showSearchOptions = false
+    /// Non-nil while the Save Search or Rename Saved Search sheet is open (S-052).
+    enum SavedSearchSheet: Identifiable, Equatable {
+        case save
+        case rename(SavedSearch)
+        var id: String {
+            switch self {
+            case .save: return "save"
+            case .rename(let s): return s.id.uuidString
+            }
+        }
+    }
+    var savedSearchSheet: SavedSearchSheet?
+    private static let savedSearchesKey = "savedSearches"
+    /// Searches saved to the sidebar (snapshot mode starts empty and never writes UserDefaults).
+    var savedSearches: [SavedSearch] = Snapshot.dir == nil
+        ? SavedSearchStore.decode(UserDefaults.standard.data(forKey: savedSearchesKey))
+        : [] {
+        didSet {
+            if Snapshot.dir == nil, let data = SavedSearchStore.encode(savedSearches) {
+                UserDefaults.standard.set(data, forKey: Self.savedSearchesKey)
+            }
+        }
+    }
+    var activeSavedSearch: SavedSearch? {
+        SavedSearchStore.matching(savedSearches, query: searchText, label: selectedLabel)
+    }
+    var canSaveSearch: Bool {
+        file != nil && !SavedSearch.normalizedQuery(searchText).isEmpty && activeSavedSearch == nil
+    }
     /// Parsed message shown in the reader. Kept here, not in view state, because the split view
     /// recreates its children and would reset (and endlessly restart) a view-owned load.
     private(set) var reading: ParsedMessage?

@@ -1,4 +1,5 @@
 import AppKit
+import MboxCore
 
 /// Snapshot mode: `MBOXVIEWER_SNAPSHOT=<dir> MboxViewer <fixture.mbox>` saves one PNG per page in light and dark, then quits.
 /// `MBOXVIEWER_SNAPSHOT_PAGES=list,reader` limits the pages; `MBOXVIEWER_READER=<subject words>` picks the reader's email. Never point it at a private mailbox.
@@ -9,7 +10,7 @@ enum Snapshot {
     /// (icons vanish, text dims). Draw the pre-macOS 26 material look instead, so the PNGs show what is really there.
     static let flatGlass = dir != nil && !CGPreflightScreenCaptureAccess()
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "search-none", "multi", "settings", "find", "search-options", "loading"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
 
@@ -30,7 +31,10 @@ enum Snapshot {
                 else if model.file == nil, let fixture { model.open(fixture) }
                 while model.indexing && page != "indexing" { try? await Task.sleep(for: .milliseconds(100)) }
                 model.groupThreads = page == "conversation"
-                model.searchText = page == "search-none" ? "zzqx-no-match" : page == "search" ? "cucina" : ""
+                model.savedSearches = (page == "search" || page == "save-search")
+                    ? [SavedSearch(name: "Invoices", query: "fattura has:attachment")]
+                    : []
+                model.searchText = page == "search-none" ? "zzqx-no-match" : (page == "search" || page == "save-search") ? "cucina" : ""
                 model.showFind = page == "find"
                 forceLoading = page == "loading"
                 model.findText = page == "find" ? "sabato" : ""
@@ -40,7 +44,7 @@ enum Snapshot {
                 case "reader":   // MBOXVIEWER_READER=<subject words> picks that email; else the first with attachments (To, Cc, chips)
                     let want = ProcessInfo.processInfo.environment["MBOXVIEWER_READER"]
                     model.selection = Set(model.filtered.first { want.map($0.subject.contains) ?? !$0.attachments.isEmpty }.map { [$0.id] } ?? [])
-                case "search": model.selection = Set(ids.last.map { [$0] } ?? [])   // oldest match ("Preventivo cucina") has the word in its body
+                case "search", "save-search": model.selection = Set(ids.last.map { [$0] } ?? [])   // oldest match ("Preventivo cucina") has the word in its body
                 case "loading": model.selection = Set(ids.prefix(1))
                 case "find": model.selection = Set(ids.prefix(1))
                 case "conversation": model.selection = Set(model.filtered.first { model.threadCount($0) > 1 }.map { [$0.id] } ?? [])
@@ -49,6 +53,7 @@ enum Snapshot {
                 }
                 if page == "settings" { NotificationCenter.default.post(name: openSettings, object: nil) }
                 model.showSearchOptions = page == "search-options"
+                model.savedSearchSheet = page == "save-search" ? .save : nil
                 try? await Task.sleep(for: .milliseconds(1500))   // let lists, web views and glass settle
                 let main = mainWindow
                 let settings = NSApp.windows.first { $0.isVisible && $0 !== main && $0.frame.width > 200 }
@@ -57,6 +62,7 @@ enum Snapshot {
                 if let window { capture(window, "\(dir)/\(page)-\(mode).png") } else { log("SNAPSHOT \(page)-\(mode): no window") }
                 settings?.close()
                 model.showSearchOptions = false
+                model.savedSearchSheet = nil
                 if page == "indexing" { model.close() }
             }
         }
