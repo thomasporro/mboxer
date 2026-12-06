@@ -902,7 +902,9 @@ UX:
 - Words: "Hide Duplicates", "312 duplicates hidden", help "Show every copy of messages found in more than one mailbox",
   "Also in “Archive”".
 - Access: the status bar item is a button VoiceOver reads "312 duplicates hidden, button"; View menu item has a checkmark.
-Status: todo
+Status: todo (blocked: a folder shows one mailbox at a time (S-057), so overlapping copies never share a list. Needs a
+  new story first, "See every mailbox of a folder as one list", which changes AppModel from one MboxFile to several; waiting
+  on the user. Within one file, duplicates only appear when files are concatenated by hand.)
 
 ### S-074 Search the text inside attachments
 As the user, searching finds words inside PDF, Word, RTF, text and HTML attachments, and the row and reader show which
