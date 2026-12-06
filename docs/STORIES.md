@@ -402,7 +402,7 @@ Fixtures: `Tests/Fixtures/sample.mbox` (Gmail), `Tests/Fixtures/Archive.mbox/mbo
 `Tests/Fixtures/Thunderbird/Inbox` + `Inbox.msf` (Thunderbird folder file, no extension), `Tests/Fixtures/plain.mbox` (other).
 Snapshot pages: `list` per fixture (`MBOXVIEWER_FIXTURE=<path>` in `scripts/snap.sh`).
 
-### S-041 See which kind of mailbox is open
+### S-041 See where a mailbox came from
 As the user, after opening a mailbox I see where it came from (Gmail, Apple Mail, Thunderbird or another mail app),
 so I know what labels and flags to expect from it.
 Screens: list (each fixture)
@@ -410,8 +410,16 @@ Acceptance:
 - [unit] `MailboxKind.detect` gives Gmail when the first messages carry `X-GM-THRID` or `X-Gmail-Labels`; Thunderbird for
   `X-Mozilla-Status` or a sibling `<name>.msf`; Apple Mail for a `.mbox` folder; Other mail app otherwise. Gmail headers win.
 - [unit] Detection reads at most the first 64 KB and the folder around the file, so a cached open stays instant.
-- [snap] `list` shows the kind beside the mailbox name for every fixture; `reader` and `conversation` keep it.
-Status: todo
+- [snap] `list` shows the source under the window title for every fixture; `reader` and `conversation` keep it.
+UX:
+- Flow: open any mailbox (File › Open Mailbox…, drop, Finder, Recent Mailboxes) → indexing → the window title shows the
+  mailbox name and, under it, where it came from; nothing to click
+- Surface: window subtitle under the title (inline, the way Mail shows facts about a mailbox); it describes the whole
+  mailbox, so it sits with the mailbox name, not in the list header, which names the selected label
+- States: indexing and empty window → no subtitle; detection can't fail (unknown → "From another mail app")
+- Words: subtitle "From Gmail", "From Apple Mail", "From Thunderbird", "From another mail app"
+- Access: VoiceOver reads it with the window title ("sample, From Gmail"); text only, no colour or logo (no brand marks)
+Status: done
 
 ### S-042 Open an Apple Mail export
 As the user, I open a mailbox exported from Apple Mail (a `Name.mbox` folder with an `mbox` file inside) like any other.
@@ -423,6 +431,15 @@ Acceptance:
 - [unit] Recent Mailboxes and reopen-at-launch keep the folder's path.
 - [manual] File › Open Mailbox… can choose the folder; dropping it on the window or the Dock icon opens it;
   Finder's Open With lists MboxViewer for it (a double-click opens the folder in Finder: macOS treats it as a folder).
+UX:
+- Flow: File › Open Mailbox… (⌘O) or toolbar Open → panel accepts .mbox files and folders → Open; or drop the folder on
+  the window or Dock icon; or Finder › Open With → MboxViewer → indexing → list, subtitle "From Apple Mail"
+- Surface: the existing open panel (no new UI); the window title is the folder name without .mbox
+- States: folder without an `mbox` file → alert "Couldn't Open Mailbox" / "“Name” isn't a mailbox. Choose an .mbox file,
+  or a folder exported with Apple Mail's Mailbox › Export Mailbox…."
+- Words: panel message "Choose an mbox file, or a mailbox exported from Apple Mail"; toolbar help
+  "Open an mbox file or an Apple Mail export (⌘O)"
+- Access: unchanged panel; no new controls
 Status: todo
 
 ### S-043 Read, starred and deleted from Thunderbird and other mail apps
@@ -437,6 +454,14 @@ Acceptance:
 - [unit] `X-Mozilla-Keys` tags become labels (`$label1`…`$label5` → Important, Work, Personal, To Do, Later; other `$` keys ignored).
 - [unit] Deleted messages are left out of All Messages and shown under Deleted; `in:deleted` finds them.
 - [unit] Gmail indexes from before this change rebuild once (index format version bump), then load from cache again.
+UX:
+- Flow: open a Thunderbird or other mbox → rows show unread dots and stars as that app had them → sidebar Deleted lists
+  messages deleted there but still in the file
+- Surface: existing rows, sidebar rows and Search; no new controls
+- States: no read state in the file → no unread dots (never "everything unread"); no deleted messages → no Deleted row
+- Words: sidebar "Unread", "Starred", "Deleted"; Search `in:deleted`; Thunderbird tags keep their names
+  (Important, Work, Personal, To Do, Later, or the user's own)
+- Access: unread stays bold plus a dot (not colour alone); Deleted row uses the trash symbol and its word
 Status: todo
 
 ### S-044 Sidebar shows only what the mailbox has
@@ -448,6 +473,12 @@ Acceptance:
 - [snap] Plain fixture: Mailboxes shows only All Messages; no other section.
 - [snap] Gmail fixture: unchanged.
 - [unit] Filter chips Unread and Starred are offered only when the mailbox records read state or stars.
+UX:
+- Flow: open a non-Gmail mailbox → sidebar lists only rows with messages; filter chips only for states the file records
+- Surface: existing sidebar and filter chips
+- States: plain mbox → sidebar is just All Messages; chips From, Any Time, Has attachment, Search Options
+- Words: unchanged (section names Mailboxes, Categories, Labels)
+- Access: no hidden-but-focusable chips; removed chips leave no gap
 Status: todo
 
 ## Later

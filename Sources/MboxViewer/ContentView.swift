@@ -22,6 +22,7 @@ struct ContentView: View {
             detail
         }
         .navigationTitle(model.file.map { $0.url.deletingPathExtension().lastPathComponent } ?? "MboxViewer")
+        .navigationSubtitle(model.source?.subtitle ?? "")   // where the mailbox came from (S-041)
         .toolbar { toolbarItems }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first(where: \.isFileURL) else { return false }
