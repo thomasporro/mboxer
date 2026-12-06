@@ -53,6 +53,17 @@ public enum IndexStore {
         return (idx, false)
     }
 
+    /// Message count of a mailbox indexed before, read from its saved index header; nil if it was never indexed (S-057).
+    public static func cachedCount(of opened: URL) -> Int? {
+        guard let file = try? MailboxSource.resolve(opened).file, let f = try? MboxFile(url: file), let st = try? stamp(f),
+              let h = try? FileHandle(forReadingFrom: baseURL(st).appendingPathExtension("index")) else { return nil }
+        defer { try? h.close() }
+        guard let d = try? h.read(upToCount: 40), d.count == 40 else { return nil }
+        let v = (0 ..< 5).map { i in d.withUnsafeBytes { UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: i * 8, as: UInt64.self)) } }
+        guard v[0] == magic, v[1] == st.size, v[2] == st.mtime, v[3] == st.head else { return nil }
+        return Int(v[4])
+    }
+
     /// Indexes before M4 were JSON named by a hash of the path.
     static func removeLegacy(_ path: String) {
         var h: UInt64 = 0xcbf29ce484222325
