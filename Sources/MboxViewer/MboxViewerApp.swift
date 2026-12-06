@@ -60,6 +60,8 @@ struct MboxViewerApp: App {
         }
         .defaultSize(width: 1300, height: 900)
         .commands { AppCommands(model: delegate.model) }
+        WindowGroup("Original", id: "original", for: OriginalRef.self) { $ref in OriginalView(ref: ref) }
+            .defaultSize(width: 820, height: 720)
         Settings { SettingsView() }
     }
 }
@@ -314,6 +316,9 @@ struct AppCommands: Commands {
             Divider()
             Button("Quick Look") { model.quickLook() }
                 .keyboardShortcut("y")
+                .disabled(model.selection.count != 1)
+            Button("Show Original") { model.showOriginal() }
+                .keyboardShortcut("u", modifiers: [.command, .option])
                 .disabled(model.selection.count != 1)
             Button("Load Remote Images") { model.remoteImagesID = model.newestShownID }
                 .keyboardShortcut("i", modifiers: [.command, .shift])

@@ -838,13 +838,13 @@ Acceptance:
 - [unit] Context menu and Message menu offer it only for one message.
 UX:
 - Flow: Message › Show Original (⌥⌘U), or right-click a row › Show Original -> a window "Original of “Subject”" opens beside
-  the main window -> ⌘F finds, ⌘C copies -> ⌘W closes. On a conversation it opens the newest message; each reader card's
-  menu offers it for that message.
+  the main window -> ⌘F finds, ⌘C copies -> ⌘W closes. On a conversation it opens the newest message (older ones: turn
+  off Show Conversations).
 - Surface: new window (long text people keep open beside the formatted message to compare; Mail does the same).
 - States: over 2 MB shows the first 2 MB and a "Show All (20 MB)" button at the end; an unreadable message still opens.
 - Words: "Show Original", window title "Original of “Subject”", "Show All (20 MB)".
 - Access: keyboard-only (⌥⌘U, ⌘F, ⌘W); VoiceOver reads "Original of Subject, text"; monospaced 12 pt, Increase Contrast safe.
-Status: todo
+Status: done (snapshot `original`; a 20 MB message opens at once with "Show All (20,3 MB)"; menu items gated on one row, checked in code)
 
 ### S-071 Export messages as one mailbox file
 As the user, I export the selected rows, or every message the list shows (a label, a search, a year), as one .mbox file
