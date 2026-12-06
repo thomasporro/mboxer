@@ -25,8 +25,9 @@ struct ContentView: View {
         .navigationSubtitle(model.source?.subtitle ?? "")   // where the mailbox came from (S-041)
         .toolbar { toolbarItems }
         .dropDestination(for: URL.self) { urls, _ in
-            guard let url = urls.first(where: \.isFileURL) else { return false }
-            model.open(url)
+            let files = urls.filter(\.isFileURL)
+            guard !files.isEmpty else { return false }
+            model.open(files)
             return true
         } isTargeted: { dropping = $0 }
         .overlay { if GridOverlay.enabled { GridOverlay() } }   // MBOXVIEWER_GRID=1: grid, areas and probes
@@ -192,12 +193,34 @@ struct Sidebar: View {
     @Environment(AppModel.self) var model
     static let all = "\u{1}all"          // sidebar tag of All Messages (model: selectedLabel "")
     static let savedPrefix = "\u{1}saved:"
+    static let boxPrefix = "\u{1}box:"
 
     @ViewBuilder var body: some View {
         if model.file == nil {
-            List {}   // nothing to list until a mailbox is open
+            // Only the open folder's mailboxes until a mailbox is open.
+            List(selection: Binding<String?>(get: { nil }, set: { tag in
+                if let tag, tag.hasPrefix(Self.boxPrefix) { model.switchMailbox(URL(fileURLWithPath: String(tag.dropFirst(Self.boxPrefix.count)))) }
+            })) { folderSection }
         } else {
             labels
+        }
+    }
+
+    /// The mailboxes of the open folder (S-057); the one shown is bold. Selecting a row switches mailbox, so the
+    /// selection itself stays on the mailbox's labels.
+    @ViewBuilder var folderSection: some View {
+        if let folder = model.folder {
+            Section(folder.name) {
+                ForEach(folder.mailboxes, id: \.self) { url in
+                    let open = url == model.openedURL
+                    Label((try? MailboxSource.resolve(url).name) ?? url.lastPathComponent, systemImage: open ? "archivebox.fill" : "archivebox")
+                        .fontWeight(open ? .semibold : nil)
+                        .lineLimit(1)
+                        .help(url.path)
+                        .badge(folder.counts[url].map { Text($0, format: .number) } ?? Text("—"))
+                        .tag(Optional(Self.boxPrefix + url.path))
+                }
+            }
         }
     }
 
@@ -223,7 +246,9 @@ struct Sidebar: View {
             },
             set: { tag in
                 guard let tag else { return }
-                if tag.hasPrefix(Self.savedPrefix) {
+                if tag.hasPrefix(Self.boxPrefix) {
+                    model.switchMailbox(URL(fileURLWithPath: String(tag.dropFirst(Self.boxPrefix.count))))
+                } else if tag.hasPrefix(Self.savedPrefix) {
                     let raw = String(tag.dropFirst(Self.savedPrefix.count))
                     if let s = model.savedSearches.first(where: { $0.id.uuidString == raw }) { model.applySavedSearch(s) }
                 } else if tag == Self.all {
@@ -234,6 +259,7 @@ struct Sidebar: View {
                 }
             }
         )) {
+            folderSection
             Section("Mailboxes") {
                 ForEach(mailboxes) { l in
                     let all = l.name == Self.all

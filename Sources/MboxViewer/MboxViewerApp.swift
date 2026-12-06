@@ -9,7 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Finder "Open With", double-click on a .mbox, dropping on the Dock icon, or a `mboxviewer://` link from `mbox open`.
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first else { return }
-        if url.scheme == "mboxviewer" { model.reveal(url) } else { model.open(url) }
+        if url.scheme == "mboxviewer" { model.reveal(url) } else { model.open(urls.filter(\.isFileURL)) }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) { model.reloadSavedSearches() }

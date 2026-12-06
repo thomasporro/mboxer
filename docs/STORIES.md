@@ -673,7 +673,7 @@ Status: done
 
 ## M9 Many mailboxes (a folder of exports reads like one archive)
 
-Snapshot pages: `mailboxes` (a folder of three fixture mailboxes open, Mailboxes section in the sidebar), `years`
+Snapshot pages: `list` with `FIXTURE=Tests/Fixtures` (the fixtures folder open: five mailboxes in the sidebar), `years`
 (Years section with one year selected).
 
 ### S-057 Open a folder of mailboxes and switch between them
@@ -684,18 +684,20 @@ Acceptance:
 - [unit] `MailboxSource.mailboxes(in:)` lists every mailbox in a folder (plain mbox files and Apple Mail `Name.mbox`
   folders, one level down too), sorted by name, skipping files that aren't mailboxes; a folder that is itself an Apple
   Mail export still opens as one mailbox.
-- [snap] With a folder of three mailboxes open, the sidebar shows a "Mailboxes" section above the labels with each
-  mailbox's name and message count; the open one is selected; clicking another opens it (indexed once, instant after).
+- [snap] With a folder of mailboxes open, the sidebar shows a section named after the folder, above Mailboxes, with each
+  mailbox's name and message count; the open one is bold; clicking another opens it (indexed once, instant after).
 - [manual] Open… accepts folders and several files; dropping a folder or several files on the window does the same.
 UX:
 - Flow: File › Open Mailbox… (⌘O) -> pick a folder or several files -> first mailbox opens, the others list under
-  "Mailboxes" -> click one -> it opens in the same window (indexing bar if first time)
-- Surface: sidebar section "Mailboxes" (a place to come back to); hidden when only one mailbox is open
+  the folder's name -> click one -> it opens in the same window (indexing bar if first time)
+- Surface: sidebar section titled with the folder's name (a place to come back to); hidden when only one mailbox is open.
+  Not "Mailboxes": that section already holds All Messages and Gmail's Inbox, Sent…
 - States: one mailbox -> no section; folder with no mailboxes -> "Couldn't Open Mailbox" with "No mailboxes in “Folder”."
   ; a mailbox not yet indexed -> count shows "—" until opened
-- Words: section "Mailboxes"; rows use the mailbox name from `MailboxSource.resolve`
+- Words: section = folder name; rows use the mailbox name from `MailboxSource.resolve`; a mailbox that fails to open keeps
+  the folder in the sidebar
 - Access: rows are keyboard reachable; VoiceOver reads name and count
-Status: todo
+Status: done
 
 ### S-058 Browse by year in the sidebar
 As the user, I pick a year in the sidebar and see only that year's mail, so I can walk an old archive year by year.

@@ -90,3 +90,27 @@ private func tempDir() throws -> URL {
         #expect(error.localizedDescription.hasPrefix("“Photos” isn't a mailbox. Choose an .mbox file"))
     }
 }
+
+@Test func folderOfMailboxesListsEachOne() throws {
+    let d = try tempDir(); defer { try? FileManager.default.removeItem(at: d) }
+    let fm = FileManager.default
+    let mbox = Data("From a@b Mon Jan  1 00:00:00 2024\nSubject: x\n\nhi\n".utf8)
+    try mbox.write(to: d.appendingPathComponent("b.mbox"))
+    try mbox.write(to: d.appendingPathComponent("Inbox"))                       // Thunderbird: no extension
+    try Data("not mail".utf8).write(to: d.appendingPathComponent("notes.txt"))   // skipped
+    try Data().write(to: d.appendingPathComponent("Inbox.msf"))                  // skipped
+    let apple = d.appendingPathComponent("Work.mbox", isDirectory: true)
+    try fm.createDirectory(at: apple, withIntermediateDirectories: true)
+    try mbox.write(to: apple.appendingPathComponent("mbox"))
+    let sub = d.appendingPathComponent("Old", isDirectory: true)
+    try fm.createDirectory(at: sub, withIntermediateDirectories: true)
+    try mbox.write(to: sub.appendingPathComponent("2010.mbox"))
+    let deep = sub.appendingPathComponent("Deeper", isDirectory: true)          // two levels down: not listed
+    try fm.createDirectory(at: deep, withIntermediateDirectories: true)
+    try mbox.write(to: deep.appendingPathComponent("x.mbox"))
+
+    #expect(MailboxSource.mailboxes(in: d).map(\.lastPathComponent) == ["b.mbox", "Inbox", "2010.mbox", "Work.mbox"])
+    #expect(MailboxSource.mailboxes(in: apple) == [apple])                       // an Apple Mail export is one mailbox
+    #expect(MailboxSource.mailboxes(in: d.appendingPathComponent("notes.txt")).count == 1)   // a file opens as itself
+    #expect(MailboxSource.mailboxes(in: deep.deletingLastPathComponent().appendingPathComponent("empty")).count == 1)
+}

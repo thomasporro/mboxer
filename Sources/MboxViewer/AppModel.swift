@@ -22,6 +22,15 @@ final class AppModel {
     private(set) var recorded = RecordedStates()
     /// Where the open mailbox came from (window subtitle); nil while nothing is open.
     private(set) var source: MailboxSource?
+    /// What the user opened for the mailbox being shown (an Apple Mail folder, not the mbox file inside it).
+    private(set) var openedURL: URL?
+    /// Mailboxes opened together (a folder of them, or several files), listed in the sidebar; nil for one mailbox (S-057).
+    struct MailboxFolder: Equatable {
+        let name: String
+        let mailboxes: [URL]
+        var counts: [URL: Int] = [:]   // from saved indexes; missing until a mailbox is indexed
+    }
+    private(set) var folder: MailboxFolder?
     private(set) var messages: [MessageMeta] = []   // in sortOrder
     private(set) var filtered: [MessageMeta] = []
     /// Changes with every new result set: the AppKit table reloads, the two-line SwiftUI list is rebuilt via `.id`
@@ -129,9 +138,44 @@ final class AppModel {
 
     func openPanel() {
         let panel = NSOpenPanel()
-        panel.message = "Choose an mbox file, or a mailbox exported from Apple Mail"
+        panel.message = "Choose an mbox file, a mailbox exported from Apple Mail, or a folder of mailboxes"
         panel.canChooseDirectories = true   // Apple Mail exports a Name.mbox folder
-        if panel.runModal() == .OK, let url = panel.url { open(url) }
+        panel.allowsMultipleSelection = true
+        if panel.runModal() == .OK, !panel.urls.isEmpty { open(panel.urls) }
+    }
+
+    func open(_ url: URL) { open([url]) }
+
+    /// Opens the first mailbox of what the user picked; with several (a folder of them, or several files) the sidebar
+    /// lists them all (S-057).
+    func open(_ urls: [URL]) {
+        let found = urls.flatMap(MailboxSource.mailboxes(in:))
+        guard let first = found.first, let picked = urls.first else {
+            close()
+            errorTitle = "Couldn't Open Mailbox"
+            errorMessage = "No mailboxes in “\(urls.first?.lastPathComponent ?? "")”. Choose an .mbox file or a folder that holds some."
+            return
+        }
+        folder = found.count > 1
+            ? MailboxFolder(name: urls.count == 1 ? picked.lastPathComponent : picked.deletingLastPathComponent().lastPathComponent, mailboxes: found)
+            : nil
+        load(first)
+        guard folder != nil else { return }
+        Task.detached(priority: .utility) { [weak self] in
+            let counts = Dictionary(uniqueKeysWithValues: found.compactMap { u in IndexStore.cachedCount(of: u).map { (u, $0) } })
+            await self?.addFolderCounts(counts, for: found)
+        }
+    }
+
+    /// Shows another mailbox of the open folder, keeping the folder in the sidebar.
+    func switchMailbox(_ url: URL) {
+        guard url != openedURL, folder?.mailboxes.contains(url) == true else { return }
+        load(url)
+    }
+
+    private func addFolderCounts(_ counts: [URL: Int], for mailboxes: [URL]) {
+        guard folder?.mailboxes == mailboxes else { return }   // another folder opened meanwhile
+        folder?.counts.merge(counts) { old, _ in old }
     }
 
     func openLast() {
@@ -141,13 +185,19 @@ final class AppModel {
 
     /// Back to the empty window: no mailbox open.
     func close() {
+        reset()
+        folder = nil
+    }
+
+    /// Everything but the open folder, so switching mailboxes keeps it.
+    private func reset() {
         openFlag?.cancelled = true
         openFlag = nil
         sortTask?.cancel()
         filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
-        file = nil; source = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
+        file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; bodySearching = false
         indexing = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
@@ -158,8 +208,9 @@ final class AppModel {
         indexing = true; indexingName = "All mail Including Spam and Trash"; progress = 0.42; indexingFound = 8_912
     }
 
-    func open(_ url: URL) {
-        close()
+    private func load(_ url: URL) {
+        reset()
+        openedURL = url
         indexing = true
         indexingName = (try? MailboxSource.resolve(url).name) ?? url.deletingPathExtension().lastPathComponent
         let flag = CancelFlag()
@@ -187,7 +238,7 @@ final class AppModel {
 
     private func fail(_ msg: String, _ flag: CancelFlag) {
         guard openFlag === flag, !flag.cancelled else { return }   // superseded by a newer open or close
-        close()
+        reset()   // keeps the folder, so another of its mailboxes is one click away
         errorTitle = "Couldn't Open Mailbox"
         errorMessage = msg
     }
@@ -218,6 +269,7 @@ final class AppModel {
         self.source = source
         self.recorded = recorded
         mailboxName = name
+        if folder?.mailboxes.contains(opened) == true { folder?.counts[opened] = idx.messages.count }
         snippets.file = f
         indexing = false
         // What the user opened (an Apple Mail folder, not the mbox file inside it), so reopening shows the same name.

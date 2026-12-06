@@ -22,6 +22,7 @@
 | Unread | A message not marked as read: Gmail's label Unread / Non letti, or the read state Thunderbird and other mail apps write | new |
 | Starred | A message with Gmail's star (label Starred / Speciali), or flagged in Thunderbird or another mail app | flagged, favorite |
 | Unreadable message | A message whose headers could not be read | failed to parse, corrupt |
+| Folder of mailboxes | A folder holding several mailboxes (or several mailboxes opened together); the sidebar lists them under the folder's name | archive, collection, library |
 | Recent Mailboxes | Mailboxes opened before, newest first | History |
 | Person | Someone who sent or received messages in the mailbox: a name and an address | contact, people, user |
 | Suggestion | A person offered under Search while you type `from:`, `to:` or `@` | autocomplete, completion, hint |

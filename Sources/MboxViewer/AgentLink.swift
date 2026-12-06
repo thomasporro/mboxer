@@ -11,7 +11,9 @@ extension AppModel {
         if let path = value("path") {
             let wanted = URL(fileURLWithPath: path)
             let wantedFile = (try? MailboxSource.resolve(wanted).file)?.resolvingSymlinksInPath().path
-            if file?.url.resolvingSymlinksInPath().path != wantedFile { open(wanted) }
+            if file?.url.resolvingSymlinksInPath().path != wantedFile {
+                if folder?.mailboxes.contains(wanted) == true { switchMailbox(wanted) } else { open(wanted) }
+            }
         }
         Task {
             while indexing { try? await Task.sleep(for: .milliseconds(100)) }
