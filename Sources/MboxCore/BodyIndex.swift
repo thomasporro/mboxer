@@ -5,6 +5,8 @@ import Foundation
 ///
 /// File layout: text bytes | offsets (count+1) u64 | count | size | mtime bits | version | magic
 public final class BodyIndex: @unchecked Sendable {
+    /// Message text (`.body`), or the text inside attachments (`.attachments`, S-074), each in its own file.
+    public enum Kind: String, Sendable { case body, attachments = "atts" }
     static let magic: UInt64 = 0x4D42_5642_4F44_5931  // "MBVBODY1"
     static let version: UInt64 = 2   // 2: bodies read with charset supersets (S-069)
     static let maxPerMessage = 1 << 20
@@ -18,14 +20,14 @@ public final class BodyIndex: @unchecked Sendable {
         self.offsets = offsets
     }
 
-    static func url(for f: MboxFile) throws -> URL {
-        try IndexStore.baseURL(IndexStore.stamp(f)).appendingPathExtension("body")
+    static func url(for f: MboxFile, _ kind: Kind) throws -> URL {
+        try IndexStore.baseURL(IndexStore.stamp(f)).appendingPathExtension(kind.rawValue)
     }
 
     /// The saved index, if it matches this file's size, mtime and message count.
-    public static func load(for f: MboxFile, expectedCount: Int) -> BodyIndex? {
+    public static func load(for f: MboxFile, expectedCount: Int, kind: Kind = .body) -> BodyIndex? {
         guard let stamp = try? IndexStore.fileStamp(f.url),
-              let d = try? Data(contentsOf: url(for: f), options: .alwaysMapped) else { return nil }
+              let d = try? Data(contentsOf: url(for: f, kind), options: .alwaysMapped) else { return nil }
         let n = d.count
         guard n >= 40 + 8 * (expectedCount + 1) else { return nil }
         func u64(_ at: Int) -> UInt64 { d.withUnsafeBytes { UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: at, as: UInt64.self)) } }
@@ -38,10 +40,10 @@ public final class BodyIndex: @unchecked Sendable {
     }
 
     /// Builds and saves the index. `metas` must be in file order (id == position). nil if cancelled.
-    public static func build(_ f: MboxFile, _ metas: [MessageMeta], progress: ((Double) -> Void)? = nil,
+    public static func build(_ f: MboxFile, _ metas: [MessageMeta], kind: Kind = .body, progress: ((Double) -> Void)? = nil,
                              isCancelled: @escaping @Sendable () -> Bool = { false }) throws -> BodyIndex? {
         let stamp = try IndexStore.fileStamp(f.url)
-        let final = try url(for: f)
+        let final = try url(for: f, kind)
         let tmp = final.appendingPathExtension("tmp")
         try FileManager.default.createDirectory(at: IndexStore.directory, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: tmp.path, contents: nil)
@@ -59,8 +61,11 @@ public final class BodyIndex: @unchecked Sendable {
             texts.withUnsafeMutableBufferPointer { buf in
                 let b = buf, s = start
                 DispatchQueue.concurrentPerform(iterations: end - start) { i in
-                    let msg = ParsedMessage(data: f.rawMessage(metas[s + i]), forDisplay: false)
-                    b[i] = Data(MboxSearch.normalize(msg.searchText).utf8.prefix(maxPerMessage))
+                    let m = metas[s + i]
+                    if kind == .attachments && m.attachments.isEmpty { return }   // nothing to read: skip the parse
+                    let msg = ParsedMessage(data: f.rawMessage(m), forDisplay: false)
+                    let text = kind == .body ? msg.searchText : msg.attachmentText
+                    b[i] = Data(MboxSearch.normalize(text).utf8.prefix(maxPerMessage))
                 }
             }
             var blob = Data()
@@ -78,7 +83,14 @@ public final class BodyIndex: @unchecked Sendable {
         try? FileManager.default.removeItem(at: final)
         try FileManager.default.moveItem(at: tmp, to: final)
         ok = true
-        return load(for: f, expectedCount: metas.count)
+        return load(for: f, expectedCount: metas.count, kind: kind)
+    }
+
+    /// Hits for one of `SearchQuery.textTerms`: a plain word in message or attachment text; an `attachment:` word
+    /// (`SearchQuery.attachmentPrefix`) in attachment text only.
+    public static func matches(_ key: String, body: BodyIndex?, attachments: BodyIndex?) -> Set<Int> {
+        if key.hasPrefix(SearchQuery.attachmentPrefix) { return attachments?.matches(String(key.dropFirst())) ?? [] }
+        return (body?.matches(key) ?? []).union(attachments?.matches(key) ?? [])
     }
 
     /// IDs of messages whose body contains the query (pass it through MboxSearch.normalize).

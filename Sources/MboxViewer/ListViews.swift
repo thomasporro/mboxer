@@ -178,6 +178,10 @@ struct StatusBar: View {
                 ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
                 Text("Preparing body search \(Int(p * 100))%").contentTransition(.numericText())
             }
+            if let p = model.attachmentIndexProgress {
+                ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
+                Text("Preparing search in attachments \(Int(p * 100))%").contentTransition(.numericText())
+            }
             if model.bodySearching && model.bodyIndexProgress == nil {
                 ProgressView().controlSize(.small)
                 Text("Searching bodies…")
@@ -192,6 +196,7 @@ struct StatusBar: View {
         .transition(.opacity)
         .animation(Motion.numberRoll, value: model.filtered.count)
         .animation(Motion.ui, value: model.bodyIndexProgress == nil)
+        .animation(Motion.ui, value: model.attachmentIndexProgress == nil)
         .animation(Motion.ui, value: model.bodySearching)
         .animation(Motion.ui, value: model.exportProgress == nil)
         .animation(Motion.ui, value: model.info)

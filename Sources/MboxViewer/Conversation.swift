@@ -176,6 +176,8 @@ enum ConversationHTML {
         .mbv-darkmode .mbv-body.mbv-simple *{color:inherit!important;background-color:transparent!important;border-color:#555!important}
         .mbv-darkmode .mbv-body.mbv-simple a,.mbv-darkmode .mbv-body.mbv-simple a *{color:#6cb6ff!important}
         mark.mbv-hit{background:rgba(255,212,59,.55)!important;color:inherit!important;border-radius:4px;padding:0 2px}
+        .mbv-att.mbv-att-hit{background:rgba(255,212,59,.55)!important;border-color:rgba(200,150,0,.6)!important}
+        @media (prefers-color-scheme:dark){.mbv-att.mbv-att-hit{background:rgba(255,200,40,.3)!important}}
         .mbv-darkmode .mbv-body.mbv-simple mark.mbv-hit{background:rgba(255,200,40,.35)!important;color:inherit!important}
         </style>
         """
@@ -202,6 +204,7 @@ struct ConversationView: View {
     @State private var pageKey: PageKey?    // what `page` was built for
     @State private var shownKey: PageKey?   // what WebKit has finished drawing
     @State private var slow = false         // loading for over 150 ms: show the skeleton
+    @State private var attachmentHits: [String: String] = [:]   // chips whose attachment text matches the search (S-074)
 
     struct PageKey: Hashable { let ids: [Int]; let preferPlain: Bool; let opaque: Bool }
 
@@ -212,6 +215,18 @@ struct ConversationView: View {
     nonisolated static func remoteImages(in items: [ConversationItem]) -> Bool {
         items.contains { $0.msg.hasRemoteImages }
     }
+    /// "card/index" -> the first search term found in that attachment's text.
+    nonisolated static func attachmentHits(_ items: [ConversationItem], _ terms: [String]) -> [String: String] {
+        var out: [String: String] = [:]
+        for (k, it) in items.enumerated() where !it.meta.attachments.isEmpty {
+            for (i, part) in it.msg.allAttachments.enumerated() {
+                guard let text = part.documentText.map(MboxSearch.normalize) else { continue }
+                if let t = terms.first(where: text.contains) { out["\(k)/\(i)"] = t }
+            }
+        }
+        return out
+    }
+
     var ownLabels: [String] { single ? items[0].meta.labels.filter(GmailLabels.isUser) : [] }
 
     var body: some View {
@@ -224,6 +239,7 @@ struct ConversationView: View {
                      topInset: headerHeight > 0 ? headerHeight + 12 : nil,
                      avatars: avatarURIs, darkBodies: darkSimpleEmails && colorScheme == .dark,
                      highlights: SearchQuery(model.searchText).highlightTerms,
+                     attachmentHits: attachmentHits,
                      onHoverLink: { hoverLink = $0 },
                      onLoaded: { shownKey = pageKey })
                 .overlay(alignment: .bottomLeading) {
@@ -252,6 +268,10 @@ struct ConversationView: View {
                     if loading(key) && slow || Snapshot.forceLoading {
                         MessageSkeleton().padding(.top, headerHeight).background(.background)
                     }
+                }
+                .task(id: [model.searchText] + items.map { String($0.id) }) {
+                    let terms = SearchQuery(model.searchText).highlightTerms, items = items
+                    attachmentHits = terms.isEmpty ? [:] : await Task.detached(priority: .utility) { Self.attachmentHits(items, terms) }.value
                 }
                 .task(id: loading(key)) {
                     slow = false

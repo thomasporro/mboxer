@@ -1,0 +1,114 @@
+From a@example.com Mon Nov 01 10:00:00 2026
+From: Anna Rossi <anna@example.com>
+To: me@example.com
+Subject: Report
+Date: Mon, 01 Nov 2026 10:00:00 +0100
+Message-ID: <at1@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b"
+
+--b
+Content-Type: text/plain; charset=utf-8
+
+See the attachment.
+--b
+Content-Type: application/pdf; name="Q3 report.pdf"
+Content-Disposition: attachment; filename="Q3 report.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PgplbmRvYmoKMiAw
+IG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PgplbmRvYmoKMyAwIG9iago8
+PC9UeXBlL1BhZ2UvUGFyZW50IDIgMCBSL01lZGlhQm94WzAgMCA2MTIgNzkyXS9SZXNvdXJjZXM8
+PC9Gb250PDwvRjEgNSAwIFI+Pj4+L0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwv
+TGVuZ3RoIDYwPj5zdHJlYW0KQlQgL0YxIDE4IFRmIDcyIDcxMiBUZCAoUXVhcnRlcmx5IGZvcmVj
+YXN0IGZvciBMaXNib24pIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PC9UeXBlL0Zv
+bnQvU3VidHlwZS9UeXBlMS9CYXNlRm9udC9IZWx2ZXRpY2E+PgplbmRvYmoKeHJlZgowIDYKMDAw
+MDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTQgMDAwMDAgbiAK
+MDAwMDAwMDEwNSAwMDAwMCBuIAowMDAwMDAwMjE3IDAwMDAwIG4gCjAwMDAwMDAzMjQgMDAwMDAg
+biAKdHJhaWxlcjw8L1NpemUgNi9Sb290IDEgMCBSPj4Kc3RhcnR4cmVmCjM4NwolJUVPRgo=
+--b--
+
+From a@example.com Mon Nov 02 10:00:00 2026
+From: Anna Rossi <anna@example.com>
+To: me@example.com
+Subject: Notes
+Date: Mon, 02 Nov 2026 10:00:00 +0100
+Message-ID: <at2@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b"
+
+--b
+Content-Type: text/plain; charset=utf-8
+
+See the attachment.
+--b
+Content-Type: application/rtf; name="notes.rtf"
+Content-Disposition: attachment; filename="notes.rtf"
+Content-Transfer-Encoding: base64
+
+e1xydGYxXGFuc2kgTWFyYmxlIHdvcmt0b3AgZm9yIHRoZSBraXRjaGVufQ==
+--b--
+
+From a@example.com Mon Nov 03 10:00:00 2026
+From: Anna Rossi <anna@example.com>
+To: me@example.com
+Subject: List
+Date: Mon, 03 Nov 2026 10:00:00 +0100
+Message-ID: <at3@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b"
+
+--b
+Content-Type: text/plain; charset=utf-8
+
+See the attachment.
+--b
+Content-Type: text/plain; name="list.txt"
+Content-Disposition: attachment; filename="list.txt"
+Content-Transfer-Encoding: base64
+
+QnV5IGEgZ2FyZGVuIGhvc2UK
+--b--
+
+From a@example.com Mon Nov 04 10:00:00 2026
+From: Anna Rossi <anna@example.com>
+To: me@example.com
+Subject: Photo
+Date: Mon, 04 Nov 2026 10:00:00 +0100
+Message-ID: <at4@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b"
+
+--b
+Content-Type: text/plain; charset=utf-8
+
+See the attachment.
+--b
+Content-Type: image/png; name="photo.png"
+Content-Disposition: attachment; filename="photo.png"
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9
+awAAAABJRU5ErkJggg==
+--b--
+
+From a@example.com Mon Nov 05 10:00:00 2026
+From: Anna Rossi <anna@example.com>
+To: me@example.com
+Subject: Broken
+Date: Mon, 05 Nov 2026 10:00:00 +0100
+Message-ID: <at5@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b"
+
+--b
+Content-Type: text/plain; charset=utf-8
+
+See the attachment.
+--b
+Content-Type: application/pdf; name="broken.pdf"
+Content-Disposition: attachment; filename="broken.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQgbm90IHJlYWxseSBhIHBkZg==
+--b--

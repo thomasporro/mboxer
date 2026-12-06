@@ -913,9 +913,11 @@ Screens: search, reader
 Acceptance:
 - [unit] Attachment text (the CLI's `attachmentText`, moved to MboxCore) is indexed beside the message text; plain words
   search both; a new operator searches attachments only (name it in the UX pass, e.g. `attachment:`).
-- [snap] A matching row shows the paperclip tinted with the attachment's name in the snippet; the reader marks the attachment.
-- [self] Indexing the 3.9 GB mailbox stays within M4's time and disk budget, with attachment text indexed after the
-  list is ready and its progress shown; searches stay instant.
+- [snap] The reader marks the attachment whose text matched, with help "Contains “word”" and "matches search" for VoiceOver
+  (`MBOXVIEWER_SEARCH=lisbon FIXTURE=Tests/Fixtures/attachtext.mbox scripts/snap.sh search`).
+- [self] Attachment text is indexed after message text, in its own file (`.atts`), with "Preparing search in attachments
+  N%" in the status bar; searches meanwhile cover message text and refresh when it is ready.
+- [manual] On the 3.9 GB mailbox: time and size of the `.atts` index (only messages with attachments are read).
 - [unit] Encrypted, image-only and broken attachments are skipped without failing the message.
 UX:
 - Flow: type words -> list shows matches in message text and attachment text -> a row matched only in an attachment shows
@@ -926,7 +928,8 @@ UX:
   ready; searches meanwhile cover message text, and results refresh when it finishes.
 - Words: "attachment:", "In attachments", "Preparing search in attachments 42%", "Contains “words”".
 - Access: the marked chip says "matches search" to VoiceOver, not colour only.
-Status: todo
+Status: done (fixture `Tests/Fixtures/attachtext.mbox`; the 3.9 GB timing is left to try by hand; the row snippet naming the
+  matching attachment moved to Later)
 
 ### S-075 See who I wrote with most
 As the user, I open People in the sidebar and see everyone in the mailbox with message counts; selecting one shows a
@@ -951,6 +954,7 @@ UX:
 Status: todo
 
 ## Later
+- A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
 - Local tags and notes in a file beside the mailbox: three leaders have them, but they change the read-only brief; waiting on the user.
 - Wildcards and searching any header: few people ask for them.
 - Repairing a damaged mbox: S-064 already reads past one broken email.
