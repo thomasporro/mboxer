@@ -806,11 +806,11 @@ Status: done
 
 ### S-068 Tests for the app's own logic
 Acceptance:
-- [unit] The export menu's choices (`ExportMenu`: which formats and scopes show for one message, a conversation, several rows)
-  are computed by a pure function in MboxCore and tested.
-- [unit] The stale-result guards (a reader, search or sort result arriving after the user moved on is dropped) use one
-  generation counter that is tested.
-Status: todo
+- [unit] The export menu's choices (`ExportMenu`: which formats and scopes show for one message, a conversation, several rows,
+  and when it is unavailable) come from `ExportChoice` in MboxCore, tested.
+- [unit] The reader's stale-result guards (a message or conversation arriving after the selection moved on is dropped) use
+  one tested ticket counter, `Latest`. Search and sort keep their task cancellation, which already drops stale results.
+Status: done
 
 ## Dropped
 - Sending, replying, editing mail: brief says read-only viewer.

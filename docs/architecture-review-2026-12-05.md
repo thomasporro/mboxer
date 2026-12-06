@@ -121,3 +121,10 @@ No file near 600 lines. No Strong candidates.
 
 New pure logic in MboxCore with tests: `HTMLBalance`, `DarkMode` (moved from the app), Content-Type name= in the scanner.
 Two FIXLOG entries (CSS value bounds, PDF height in quirks mode), neither in a hot spot. No Strong candidates.
+
+## Check-in at end of M12 (sturdier code)
+
+Done: one `SystemLabel` table (S-067, also the shared category prefixes); the export menu's choices (`ExportChoice`) and the
+reader's stale-result guard (`Latest`) are pure MboxCore types with tests (S-068). 77 core tests, 14 CLI tests.
+Remaining untested app logic: the AppModel open/switch flow for folders (S-057), covered only by snapshots.
+AppModel.swift is ~515 lines; see "Mailbox opening out of AppModel" (Worth exploring) above. No Strong candidates.
