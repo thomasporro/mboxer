@@ -92,3 +92,10 @@ reader extensions (`ConversationParts.swift`) kept `Conversation.swift` under 40
 Files: Sources/MboxViewer/ConversationParts.swift, Sources/MboxViewer/PrintHTML.swift.
 Signal: `PrintHTML` mirrors the encrypted notice and `winmail.dat` label, but does not yet print forwarded insets or event cards.
 Revisit only if a story asks for forwarded emails or calendar invitations in exported PDFs.
+
+## Check-in at end of M7 (better search)
+
+No file near 600 lines (MIME 454, AppModel 451, Conversation 371, ContentView 331, Query 322, SearchViews 277, ReaderView 266).
+Per-label search counts (`MessageFilter.labelCounts`), highlight term extraction (`SearchQuery.highlightTerms`) and saved-search
+persistence (`SavedSearch`, `SavedSearchStore`) all live in MboxCore with 61 passing tests; DOM highlighting runs in-place in
+`ReaderView` without reloading the WebView. No Strong candidates.

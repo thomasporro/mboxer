@@ -4,7 +4,7 @@ Two targets plus a CLI, dependencies point one way: MboxViewer → MboxCore, mbo
 
 - **MboxCore** (library, no UI, fully unit-tested in Tests/MboxCoreTests): mbox scanning (`Mbox.swift`; parsed parts are slices
   of the memory-mapped file), the binary on-disk index keyed by size+mtime+head hash (`IndexStore.swift`), MIME parsing, forwarded emails and S/MIME/PGP security state (`MIME.swift`), iCalendar event parsing (`CalendarEvent.swift`), Outlook `winmail.dat` TNEF unpacking (`TNEF.swift`), Gmail-style queries (`Query.swift`), the body-search index
-  (`BodyIndex.swift`), quote folding (`Quote.swift`), which messages the list shows (`MessageFilter.swift`) and where
+  (`BodyIndex.swift`), quote folding (`Quote.swift`), which messages the list shows plus per-label search match counts (`MessageFilter.swift`), saved searches (`SavedSearch.swift`), and where
   exported PDFs break into pages (`PageBreaks.swift`), where a mailbox came from and which file to read for it
   (`MailboxSource.swift`: Gmail, an Apple Mail `.mbox` folder, Thunderbird, other), and read/starred/deleted state
   from Thunderbird and `Status:` headers plus the one unread rule for list and Search (`MailFlags.swift`).
