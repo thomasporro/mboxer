@@ -201,3 +201,54 @@ import Testing
         #expect(AvatarColor.contrastWithWhite(c) >= 4.5, "hue \(h)")
     }
 }
+
+@Test func inReplyToOnlyJoinsTheParentsConversation() {
+    // Order in the file is reply-first, to show linking doesn't depend on it.
+    let mbox = """
+    From e@x Mon Jan  1 00:00:00 2024
+    Message-ID: <r2@x>
+    In-Reply-To: <r1@x>
+    Subject: Re: Re: plan
+
+    b
+    From d@x Mon Jan  1 00:00:00 2024
+    Message-ID: <r1@x>
+    In-Reply-To: <root@x>
+    Subject: Re: plan
+
+    b
+    From c@x Mon Jan  1 00:00:00 2024
+    Message-ID: <root@x>
+    Subject: plan
+
+    b
+    From f@x Mon Jan  1 00:00:00 2024
+    Message-ID: <r3@x>
+    References: <root@x> <r1@x>
+    Subject: Re: plan
+
+    b
+    From g@x Mon Jan  1 00:00:00 2024
+    Message-ID: <lost@x>
+    In-Reply-To: <missing@x>
+    Subject: Re: something
+
+    b
+    From h@x Mon Jan  1 00:00:00 2024
+    Subject: alone
+
+    b
+    From i@x Mon Jan  1 00:00:00 2024
+    Message-ID: <loop1@x>
+    In-Reply-To: <loop1@x>
+    Subject: answers itself
+
+    b
+    """
+    let ms = MboxScanner.scan(Data(mbox.utf8))
+    #expect(ms.count == 7)
+    #expect(Set(ms[0 ... 3].map(\.thread)) == ["<root@x>"])
+    #expect(ms[4].thread == "<missing@x>")
+    #expect(ms[5].thread == "#5")
+    #expect(ms[6].thread == "<loop1@x>")
+}
