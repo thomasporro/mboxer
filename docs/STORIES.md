@@ -479,7 +479,7 @@ UX:
 - States: plain mbox → sidebar is just All Messages; chips From, Any Time, Has attachment, Search Options
 - Words: unchanged (section names Mailboxes, Categories, Labels)
 - Access: no hidden-but-focusable chips; removed chips leave no gap
-Status: todo
+Status: done
 
 ## Later
 - Browse by year in the sidebar (any mailbox).
