@@ -1,13 +1,14 @@
 # Architecture
 
-Three targets plus two command lines, dependencies point one way: MboxViewer → MboxCore, MboxCLI → MboxCore, mbox → MboxCLI, mboxcheck → MboxCore.
+Three targets plus two command lines and a Quick Look extension, dependencies point one way: MboxViewer → MboxCore, MboxCLI → MboxCore, mbox → MboxCLI, mboxcheck → MboxCore, MboxQuickLook → MboxCore.
 
 - **MboxCore** (library, no UI, fully unit-tested in Tests/MboxCoreTests): mbox scanning (`Mbox.swift`; parsed parts are slices
   of the memory-mapped file), the binary on-disk index keyed by size+mtime+head hash, with `paths.json` (which index each path uses) and 90-day pruning (`IndexStore.swift`), folders of mailboxes (`MailboxSource.mailboxes(in:)`), MIME parsing, forwarded emails and S/MIME/PGP security state (`MIME.swift`), iCalendar event parsing (`CalendarEvent.swift`), Outlook `winmail.dat` TNEF unpacking (`TNEF.swift`), Gmail-style queries (`Query.swift`), the body-search index
   (`BodyIndex.swift`), quote folding (`Quote.swift`), which messages the list shows plus per-label search match counts (`MessageFilter.swift`), saved searches (`SavedSearch.swift`), and where
   exported PDFs break into pages (`PageBreaks.swift`), where a mailbox came from and which file to read for it
   (`MailboxSource.swift`: Gmail, an Apple Mail `.mbox` folder, Thunderbird, other), and read/starred/deleted state
-  from Thunderbird and `Status:` headers plus the one unread rule for list and Search (`MailFlags.swift`).
+  from Thunderbird and `Status:` headers plus the one unread rule for list and Search (`MailFlags.swift`), a mailbox's Quick Look
+  summary (`MailboxSummary.swift`) and its Spotlight items (`SpotlightItems.swift`).
   Everything here takes plain values and is safe off the main thread.
 - **MboxViewer** (SwiftUI app): `AppModel` (@Observable, @MainActor) owns the open mailbox, filter/sort state,
   the reader selection and exports; heavy work runs in detached tasks and every result checks it is still current
@@ -30,3 +31,6 @@ Three targets plus two command lines, dependencies point one way: MboxViewer →
   so its card CSS follows the same steps by hand (comment in `ConversationHTML.css`).
 
 Rules: table/list cells take plain values, never the environment model (docs/FIXLOG.md).
+
+- **MboxQuickLook** (Quick Look preview extension, sandboxed, data-based HTML): `PreviewProvider` renders `MailboxSummary`;
+  `build.sh` wraps it as `Contents/PlugIns/MboxQuickLook.appex` with `Resources/QuickLook/` Info.plist and entitlements.
