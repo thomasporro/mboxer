@@ -345,7 +345,7 @@ UX:
 - States: nothing typed after the prefix → the 8 people with the most messages; no match → no list; picked → list closes
 - Words: row "Anna Rossi" over "anna@example.com · 42 messages"; a person without a name shows only the address
 - Access: arrows, Return, Escape from the system list; VoiceOver reads "Anna Rossi, anna@example.com, 42 messages"
-Status: done (manual checks pending)
+Status: done (manual checks in S-045)
 
 ### S-038 Export a message or a conversation, as PDF or email file
 As the user, I save what I'm reading as a PDF I can read or print anywhere, or as the original .eml for Mail,
@@ -440,7 +440,7 @@ UX:
 - Words: panel message "Choose an mbox file, or a mailbox exported from Apple Mail"; toolbar help
   "Open an mbox file or an Apple Mail export (⌘O)"
 - Access: unchanged panel; no new controls
-Status: done (manual checks pending)
+Status: done (manual checks in S-045)
 
 ### S-043 Read, starred and deleted from Thunderbird and other mail apps
 As the user, a Thunderbird or other mbox shows which messages I read and flagged, and messages I deleted there
@@ -480,6 +480,23 @@ UX:
 - Words: unchanged (section names Mailboxes, Categories, Labels)
 - Access: no hidden-but-focusable chips; removed chips leave no gap
 Status: done
+
+### S-045 Try M5 and the people picker by hand, on real mailboxes
+As the user, I check by hand what snapshots and unit tests can't: real exports from each app, Finder, the Dock and the keyboard.
+Screens: list, reader (each source)
+Depends: S-037, S-041, S-042, S-043, S-044
+Acceptance:
+- [manual] A real Apple Mail export (Mailbox › Export Mailbox…) opens from File › Open Mailbox… (choose the folder),
+  by dropping the folder on the window and on the Dock icon, and from Finder › Open With › MboxViewer; title is the
+  folder name, subtitle "From Apple Mail".
+- [manual] A real Thunderbird folder file (profile `Mail/…/Inbox`, no extension) opens with File › Open Mailbox…;
+  subtitle "From Thunderbird"; read/unread, stars and tags match Thunderbird; messages deleted but not compacted are under Deleted only.
+- [manual] The Gmail Takeout file re-indexes once after the format change, then loads from cache; unread Inbox mail is bold
+  with a dot (about 8,486 messages), sent mail is not; `is:unread` and the Unread chip find the same messages as the dots.
+- [manual] A folder that isn't a mailbox says "“Name” isn't a mailbox…"; Recent Mailboxes reopens an Apple Mail export by folder.
+- [manual] S-037 people picker: ↓/↑ move through the suggestions, Return or click picks, typing goes on, Escape closes the list;
+  VoiceOver reads "Anna Rossi, anna@example.com, 42 messages".
+Status: todo
 
 ## Later
 - Browse by year in the sidebar (any mailbox).
