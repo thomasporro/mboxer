@@ -157,3 +157,106 @@ private let gb = Locale(identifier: "en_GB"), rome = TimeZone(identifier: "Europ
     badChecksum[badChecksum.count - 1] ^= 0xFF
     #expect(TNEF.extract(Data(badChecksum)).isEmpty)
 }
+
+@Test func signedAndEncryptedFromFixture() throws {
+    let signed = try insideMessage("Signed: contract")
+    #expect(signed.security == .signed)
+    #expect(signed.plainText?.contains("The contract is approved.") == true)
+    #expect(signed.attachments.isEmpty)   // smime.p7s is not listed as an attachment
+
+    let enc = try insideMessage("Your statement (encrypted)")
+    #expect(enc.security == .encrypted)
+    #expect(enc.plainText == nil && enc.html == nil && enc.displayHTML == nil)
+    #expect(enc.attachments.isEmpty)      // smime.p7m is not listed as an attachment
+
+    // Exporting the encrypted email as .eml keeps the original raw bytes so Mail can open it.
+    let (file, metas) = try insideFixture()
+    let encMeta = try #require(metas.first { $0.subject.contains("encrypted") })
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("mbv-enc-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let exported = try Exporter.export(file, [encMeta], to: tmp)
+    let raw = try String(contentsOf: try #require(exported.first), encoding: .utf8)
+    #expect(raw.contains("application/pkcs7-mime") && raw.contains("smime.p7m"))
+}
+
+@Test func pgpAndCombinedSecurityStates() {
+    // PGP signed email with a real attachment alongside signature.asc.
+    let pgpSigned = """
+    From: alice@x\r
+    Subject: PGP signed\r
+    Content-Type: multipart/signed; protocol="application/pgp-signature"; boundary="s"\r
+    \r
+    --s\r
+    Content-Type: multipart/mixed; boundary="m"\r
+    \r
+    --m\r
+    Content-Type: text/plain\r
+    \r
+    Approved.\r
+    --m\r
+    Content-Type: application/pdf; name="doc.pdf"\r
+    Content-Disposition: attachment; filename="doc.pdf"\r
+    \r
+    %PDF-1.4\r
+    --m--\r
+    --s\r
+    Content-Type: application/pgp-signature; name="signature.asc"\r
+    Content-Disposition: attachment; filename="signature.asc"\r
+    \r
+    -----BEGIN PGP SIGNATURE-----\r
+    fake\r
+    -----END PGP SIGNATURE-----\r
+    --s--\r
+    """
+    let ps = ParsedMessage(data: Data(pgpSigned.utf8))
+    #expect(ps.security == .signed)
+    #expect(ps.plainText?.contains("Approved.") == true)
+    #expect(ps.attachments.map(\.displayName) == ["doc.pdf"])   // signature.asc omitted, real PDF kept
+
+    // PGP encrypted email: Version: 1 and encrypted.asc must not leak into body or attachments.
+    let pgpEnc = """
+    From: bob@x\r
+    Subject: PGP encrypted\r
+    Content-Type: multipart/encrypted; protocol="application/pgp-encrypted"; boundary="e"\r
+    \r
+    --e\r
+    Content-Type: application/pgp-encrypted\r
+    \r
+    Version: 1\r
+    --e\r
+    Content-Type: application/octet-stream; name="encrypted.asc"\r
+    Content-Disposition: inline; filename="encrypted.asc"\r
+    \r
+    -----BEGIN PGP MESSAGE-----\r
+    secret\r
+    -----END PGP MESSAGE-----\r
+    --e--\r
+    """
+    let pe = ParsedMessage(data: Data(pgpEnc.utf8))
+    #expect(pe.security == .encrypted)
+    #expect(pe.plainText == nil && pe.attachments.isEmpty)
+
+    // Signed and encrypted: encrypted notice wins.
+    let both = """
+    From: bank@x\r
+    Subject: Both\r
+    Content-Type: multipart/signed; protocol="application/pkcs7-signature"; boundary="b"\r
+    \r
+    --b\r
+    Content-Type: application/pkcs7-mime; smime-type=enveloped-data; name="smime.p7m"\r
+    \r
+    ciphertext\r
+    --b\r
+    Content-Type: application/pkcs7-signature; name="smime.p7s"\r
+    \r
+    sig\r
+    --b--\r
+    """
+    #expect(ParsedMessage(data: Data(both.utf8)).security == .encrypted)
+
+    // Non-enveloped pkcs7-mime (certs-only) is not encrypted; plain mail is .none.
+    let certs = "From: a@x\r\nContent-Type: application/pkcs7-mime; smime-type=certs-only\r\n\r\ndata\r\n"
+    #expect(ParsedMessage(data: Data(certs.utf8)).security == .none)
+    #expect(ParsedMessage(data: Data("From: a@x\r\n\r\nhello\r\n".utf8)).security == .none)
+}

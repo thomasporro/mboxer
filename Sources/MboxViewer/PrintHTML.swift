@@ -56,7 +56,9 @@ enum PrintHTML {
         }
         let meta = rows.map { "<tr><th>\($0.0)</th><td>\($0.1)</td></tr>" }.joined()
         let body: String
-        if let h = it.msg.displayHTML, !h.isEmpty {
+        if it.msg.security == .encrypted {
+            body = "<p class=\"p-dim\">This email is encrypted. MboxViewer can't read it. Export it as an email file (.eml) and open it in Mail with your key.</p>"
+        } else if let h = it.msg.displayHTML, !h.isEmpty {
             body = h
         } else if let t = it.msg.plainText, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             body = "<pre>\(esc(t))</pre>"
