@@ -216,3 +216,62 @@ struct PeopleSuggestions: View {
         }
     }
 }
+
+/// Sheet to name a new saved search or rename an existing one (S-052).
+struct SaveSearchSheet: View {
+    @Environment(AppModel.self) var model
+    let mode: AppModel.SavedSearchSheet
+    @State private var name = ""
+    @FocusState private var focused: Bool
+
+    private var isRename: Bool { if case .rename = mode { true } else { false } }
+    private var querySummary: String {
+        switch mode {
+        case .save:
+            let q = SavedSearch.normalizedQuery(model.searchText)
+            return model.selectedLabel.isEmpty ? "Query: \(q)" : "Query: \(q) · in \(model.selectedLabel)"
+        case .rename(let s):
+            return s.label.isEmpty ? "Query: \(s.query)" : "Query: \(s.query) · in \(s.label)"
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.lg) {
+            Text(isRename ? "Rename Saved Search" : "Save Search").font(.headline)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                TextField("Name", text: $name)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($focused)
+                    .onSubmit(commit)
+                Text(querySummary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { model.savedSearchSheet = nil }
+                    .keyboardShortcut(.cancelAction)
+                Button("Save", action: commit)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(Space.xl)
+        .frame(width: 360)
+        .onAppear {
+            switch mode {
+            case .save: name = SavedSearch.normalizedQuery(model.searchText)
+            case .rename(let s): name = s.name
+            }
+            focused = true
+        }
+    }
+
+    private func commit() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        switch mode {
+        case .save: model.saveCurrentSearch(named: trimmed)
+        case .rename(let s): model.renameSavedSearch(s.id, to: trimmed)
+        }
+        model.savedSearchSheet = nil
+    }
+}

@@ -625,7 +625,7 @@ UX:
 - States: no saved searches -> section hidden; active search already saved -> list header shows its saved name and hides "Save Search…"; blank name -> Save disabled; editing Search after clicking a saved search moves sidebar selection back to the active mailbox/label
 - Words: button and menu "Save Search…"; sheet title "Save Search" / "Rename Saved Search", field "Name", buttons "Cancel" and "Save"; sidebar section "Saved Searches"; context menu "Rename…" and "Delete"; tooltip "Save this search to the sidebar (⌘S)"
 - Access: Return confirms, Escape cancels; sheet field focused on open; sidebar rows use `magnifyingglass` icon and label text
-Status: todo
+Status: done
 
 ## Later
 - Browse by year in the sidebar (any mailbox).
