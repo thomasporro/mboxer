@@ -281,6 +281,9 @@ enum MessageMenu {
         out.append(.button(one ? "Export \(noun) as Mailbox (.mbox)…" : "Export \(metas.count) \(noun)s as Mailbox (.mbox)…", enabled: model.exportProgress == nil) {
             model.exportMailbox(ids)
         })
+        out.append(.button(one ? "Export \(noun) as Spreadsheet (.csv)…" : "Export \(metas.count) \(noun)s as Spreadsheet (.csv)…", enabled: model.exportProgress == nil) {
+            model.exportSpreadsheet(ids)
+        })
         return out
     }
 }
