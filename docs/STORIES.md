@@ -719,10 +719,12 @@ Status: done
 ### S-059 Old indexes clean themselves up
 As the user, the app's cache doesn't grow forever when mailboxes change or are deleted.
 Acceptance:
-- [unit] `IndexStore.prune` deletes index files whose mailbox no longer exists or whose mailbox changed since (a newer index
-  for the same path exists), and any index unused for 90 days; it never deletes the index of the open mailbox.
-- [unit] Pruning runs once per launch, off the main thread, and is skipped in snapshot mode.
-Status: todo
+- [unit] When the mailbox at a path changes, its old index (and body index) is deleted, unless another path still uses it
+  (`paths.json` in the index folder remembers which index each path uses).
+- [unit] `IndexStore.prune` deletes indexes unused for 90 days (opening a mailbox marks its index used). A missing mailbox
+  only ages out: it may have moved, and a moved mailbox keeps its index (S-028).
+- Pruning runs once per launch, 10 s after launch, in the background, and never in snapshot mode.
+Status: done
 
 ### S-060 Replies thread correctly in non-Gmail mailboxes
 As the user of a Thunderbird or Apple Mail export, replies land in the right conversation even when they only carry

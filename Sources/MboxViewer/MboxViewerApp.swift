@@ -15,6 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidBecomeActive(_ notification: Notification) { model.reloadSavedSearches() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if Snapshot.dir == nil {   // once per launch, after the launch open has touched its index
+            Task.detached(priority: .background) { try? await Task.sleep(for: .seconds(10)); IndexStore.prune() }
+        }
         guard model.file == nil, !model.indexing else { return }  // already opened via Finder
         // `MboxViewer <file.mbox>` opens that file; otherwise reopen the last mailbox.
         if let p = CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0) }) {

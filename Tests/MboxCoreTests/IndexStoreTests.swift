@@ -109,3 +109,37 @@ import Testing
     #expect(count("@verdi") == 1)
     #expect(count("-@rossi") == ms.count - 3)
 }
+
+@Test func pruneDeletesOnlyOldIndexes() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("prune-\(UUID())", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let now = Date()
+    func make(_ name: String, daysAgo: Double) throws {
+        let u = dir.appendingPathComponent(name)
+        try Data([1]).write(to: u)
+        try FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(-daysAgo * 86_400)], ofItemAtPath: u.path)
+    }
+    try make("aaa.index", daysAgo: 200); try make("aaa.body", daysAgo: 200)   // unused for months: goes
+    try make("bbb.index", daysAgo: 200); try make("bbb.body", daysAgo: 1)     // body used yesterday: stays
+    try make("ccc.index", daysAgo: 3)
+    IndexStore.record("/m/a.mbox", base: "aaa", in: dir)
+    IndexStore.record("/m/c.mbox", base: "ccc", in: dir)
+    #expect(IndexStore.prune(now: now, in: dir) == 1)
+    let left = try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted()
+    #expect(left == ["bbb.body", "bbb.index", "ccc.index", "paths.json"])
+    #expect(IndexStore.readManifest(dir) == ["/m/c.mbox": "ccc"])
+}
+
+@Test func changedMailboxDropsItsOldIndex() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("prune-\(UUID())", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    for n in ["old.index", "old.body", "shared.index"] { try Data([1]).write(to: dir.appendingPathComponent(n)) }
+    IndexStore.record("/m/a.mbox", base: "old", in: dir)
+    IndexStore.record("/m/a.mbox", base: "new", in: dir)          // the mailbox changed: its old index goes
+    IndexStore.record("/m/b.mbox", base: "shared", in: dir)
+    IndexStore.record("/m/copy.mbox", base: "shared", in: dir)
+    IndexStore.record("/m/b.mbox", base: "newer", in: dir)        // still used by copy.mbox: stays
+    #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted() == ["paths.json", "shared.index"])
+}
