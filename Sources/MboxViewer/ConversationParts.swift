@@ -67,6 +67,37 @@ extension ConversationHTML {
         return out
     }
 
+    /// The invitation an email carries, at the top of its card (S-047): a date tile, the kind, title, When, Where, Organizer.
+    static func eventHTML(_ ev: CalendarEvent?) -> String {
+        guard let ev else { return "" }
+        let kind: String
+        switch ev.kind {
+        case .invitation: kind = "Invitation"
+        case .cancellation: kind = "Cancelled"
+        case .reply: kind = "Reply"
+        }
+        let title = ev.title.isEmpty ? "(no title)" : ev.title
+        var rows: [(String, String)] = []
+        if ev.kind == .reply, let who = ev.replier, let answer = ev.answer { rows.append(("Answer", "\(who) \(answer)")) }
+        if let w = ev.whenText() { rows.append(("When", w)) }
+        if let l = ev.location { rows.append(("Where", l)) }
+        if let o = ev.organizer { rows.append(("Organizer", o)) }
+        var tile = ""
+        if let start = ev.start {
+            let tz = ev.allDay ? TimeZone(identifier: "UTC")! : .current   // all-day dates are calendar days
+            func f(_ t: String) -> String {
+                let d = DateFormatter(); d.timeZone = tz; d.setLocalizedDateFormatFromTemplate(t); return d.string(from: start)
+            }
+            tile = "<div class=\"mbv-ev-tile\" aria-hidden=\"true\"><span>\(esc(f("MMM").uppercased()))</span><b>\(esc(f("d")))</b></div>"
+        }
+        let meta = rows.map { "<dt>\($0.0)</dt><dd>\(esc($0.1))</dd>" }.joined()
+        return """
+        <div class="mbv-event\(ev.kind == .cancellation ? " mbv-ev-cancel" : "")" role="group" aria-label="\(kind): \(esc(title))">
+        \(tile)<div class="mbv-ev-main"><div class="mbv-ev-kind">\(kind)</div><div class="mbv-ev-title">\(esc(title))</div>
+        <dl class="mbv-fw-meta mbv-ev-meta">\(meta)</dl></div></div>
+        """
+    }
+
     /// Styles for the pieces above; same steps as the card CSS (8/12/16 px, 16 and 12 px radii).
     static let partsCSS = """
     <style>
@@ -86,6 +117,16 @@ extension ConversationHTML {
     .mbv-fw-meta dd{margin:0;color:var(--text)!important;overflow-wrap:anywhere}
     .mbv-fw-body{margin:0 8px 8px}
     .mbv-fw>.mbv-atts{padding:0 8px 8px}
+    .mbv-event{margin:0 8px 8px;padding:12px;border-radius:16px;background:var(--chip);border:1px solid var(--chip-edge);
+    display:grid;grid-template-columns:48px minmax(0,1fr);column-gap:12px;align-items:start;color:var(--text)}
+    .mbv-ev-tile{width:48px;border-radius:12px;overflow:hidden;background:#fff;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+    .mbv-ev-tile span{display:block;background:#e5484d;color:#fff!important;font:600 10px/16px -apple-system,sans-serif;letter-spacing:.04em}
+    .mbv-ev-tile b{display:block;color:#1d1d1f!important;font:500 20px/28px -apple-system,sans-serif}
+    .mbv-ev-kind{font-size:12px;font-weight:600;color:var(--dim)!important;line-height:16px}
+    .mbv-ev-title{font-size:15px;font-weight:600;line-height:20px;margin:0 0 4px;color:var(--text)!important}
+    .mbv-ev-cancel .mbv-ev-title{text-decoration:line-through}
+    .mbv-ev-cancel .mbv-ev-kind{color:#d93025!important}
+    .mbv-ev-meta{padding:0}
     </style>
     """
 }
