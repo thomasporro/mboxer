@@ -120,3 +120,11 @@ Cause: the background check read a CSS value up to the next `;`, quote or `>`; i
 past `}` and the line break into the next rule, so the value never looked white.
 Fix: a value also ends at `}` or a line break; the check moved to MboxCore (`DarkMode.isSimple`) with tests.
 Rule: When reading CSS values with a pattern, stop at every rule and declaration boundary: `;`, `}`, quotes and line ends.
+
+## Every short PDF had a blank last page
+Symptom: exporting one short email as PDF gave two pages, the second empty.
+Cause: the page height came from `<body>`'s bottom; the PDF page has no doctype (emails rely on quirks-mode layout), and in
+quirks mode `<body>` is at least as tall as the 800 px off-screen view, taller than one A4 page.
+Fix: measure the bottom of `<body>`'s children instead. A one-email export is one page; a 300-paragraph email still prints
+22 pages ending with its last line.
+Rule: Measure content by its elements, never by `<body>` or `<html>` in a page without a doctype.
