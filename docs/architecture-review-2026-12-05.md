@@ -81,3 +81,14 @@ Signal: drifted copies; S-043 had to add "Deleted" and the unread keys in two of
 Proposal: one `SystemLabel` list in MboxCore (search key, Takeout names in each language, SF Symbol name, role:
 location / state / category); the sidebar, Search and MailFlags read it.
 Do it when the next story adds a language or a system label. Not Strong: today's copies agree and are tested.
+
+## Check-in at end of M6 (everything inside an email)
+
+No file near 600 lines (MIME 454, AppModel 415, Conversation 368, TNEF 230, ConversationParts 156, CalendarEvent 143).
+New parsing (`CalendarEvent`, `TNEF`, `ParsedMessage.Security`, nested `forwarded`) lives in MboxCore with 58 passing tests;
+reader extensions (`ConversationParts.swift`) kept `Conversation.swift` under 400 lines. No Strong candidates.
+
+### Shared message parts between reader and PDF export  [Speculative]
+Files: Sources/MboxViewer/ConversationParts.swift, Sources/MboxViewer/PrintHTML.swift.
+Signal: `PrintHTML` mirrors the encrypted notice and `winmail.dat` label, but does not yet print forwarded insets or event cards.
+Revisit only if a story asks for forwarded emails or calendar invitations in exported PDFs.
