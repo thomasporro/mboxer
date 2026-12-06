@@ -750,11 +750,13 @@ Status: done except the [manual] Finder check (extension builds, signs sandboxed
 ### S-062 Find emails from Spotlight
 As the user, I type a subject or a sender in Spotlight and open the email straight in MboxViewer.
 Acceptance:
-- [unit] Each indexed message becomes a searchable item (subject as title, sender, date, snippet), keyed by mailbox path and
-  message id; reindexing a mailbox replaces its items; the items are written in batches off the main thread.
+- [unit] Each readable, not deleted message becomes a searchable item (subject, sender name and address, recipients, date;
+  never the message text), whose identifier is its `mboxviewer://open?path=&id=` link and whose domain is the mailbox path;
+  reopening a changed mailbox replaces its items; items are written in batches of 1,000 in the background, once per
+  version of the mailbox.
 - [manual] After opening a mailbox, Spotlight finds an email by subject; choosing it opens the app on that email.
 - [manual] Settings has "Show emails in Spotlight" (on by default); turning it off removes every item.
-Status: todo
+Status: done except the [manual] Spotlight checks against the installed app
 
 ## M11 Every email reads right
 

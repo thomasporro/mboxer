@@ -1,5 +1,6 @@
 import MboxCore
 import AppKit
+import CoreSpotlight
 import SwiftUI
 
 @MainActor
@@ -10,6 +11,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first else { return }
         if url.scheme == "mboxviewer" { model.reveal(url) } else { model.open(urls.filter(\.isFileURL)) }
+    }
+
+    /// A Spotlight result (S-062): its identifier is the `mboxviewer://open` link of the email.
+    func application(_ application: NSApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        guard userActivity.activityType == CSSearchableItemActionType,
+              let id = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String, let url = URL(string: id) else { return false }
+        model.reveal(url)
+        return true
     }
 
     func applicationDidBecomeActive(_ notification: Notification) { model.reloadSavedSearches() }
@@ -139,6 +149,7 @@ private struct ReadingSettings: View {
 private struct PrivacySettings: View {
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
     @AppStorage("loadAvatars") private var loadAvatars = false
+    @AppStorage(SpotlightIndexer.enabledKey) private var showInSpotlight = true
     @State private var indexSize: Int64 = 0
     @State private var pictureSize: Int64 = 0
 
@@ -156,6 +167,15 @@ private struct PrivacySettings: View {
                 Toggle("Load sender pictures", isOn: $loadAvatars)
             } footer: {
                 Text("Looks up senders on Gravatar (it receives a hash of each address) and company logos published via BIMI. Otherwise initials are shown.")
+                    .settingsFooter()
+            }
+            Section {
+                Toggle("Show emails in Spotlight", isOn: $showInSpotlight)
+                    .onChange(of: showInSpotlight) { _, on in if !on { SpotlightIndexer.removeAll() } }
+            } footer: {
+                Text(showInSpotlight
+                     ? "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added."
+                     : "Turning this on adds each mailbox to Spotlight the next time you open it.")
                     .settingsFooter()
             }
             Section("Stored on This Mac") {
@@ -197,7 +217,7 @@ private struct PrivacySettings: View {
 
 private extension Text {
     func settingsFooter() -> some View {
-        font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
