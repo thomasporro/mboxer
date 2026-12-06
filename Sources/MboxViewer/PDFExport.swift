@@ -44,7 +44,8 @@ final class PDFExport: NSObject, WKNavigationDelegate {
         // Open every card and folded quote, then report the page height and the vertical spans that must not be cut
         // (text lines, images). App-side script; the page's own JavaScript stays off.
         let spans = try await web.evaluateJavaScript("""
-            var out=[Math.ceil(document.body.getBoundingClientRect().bottom+scrollY)];
+            var bottom=0;Array.prototype.forEach.call(document.body.children,function(e){bottom=Math.max(bottom,e.getBoundingClientRect().bottom)});
+            var out=[Math.ceil(bottom+scrollY)];   /* not body's: without a doctype, body is at least the view's height */
             var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n,r=document.createRange();
             while((n=w.nextNode())){if(!n.data.trim())continue;r.selectNodeContents(n);
               var rs=r.getClientRects();for(var i=0;i<rs.length;i++){out.push(rs[i].top+scrollY,rs[i].bottom+scrollY)}}
