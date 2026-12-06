@@ -5,7 +5,9 @@ cd "$(dirname "$0")"
 
 ARCHS="--arch arm64 --arch x86_64"
 swift build -c release $ARCHS --product MboxViewer
+swift build -c release $ARCHS --product mbox
 BIN="$(swift build -c release $ARCHS --show-bin-path)/MboxViewer"
+CLI="$(swift build -c release $ARCHS --show-bin-path)/mbox"
 # The universal (xcbuild) link records the deployment target as the SDK version, which makes macOS 26+
 # draw the old pre-Liquid Glass look. Record the real SDK version.
 vtool -set-build-version macos 14.0 "$(xcrun --sdk macosx --show-sdk-version)" -replace -output "$BIN" "$BIN"
@@ -14,8 +16,10 @@ DIST=dist
 APP=$DIST/MboxViewer.app
 STAGE=$DIST/dmg
 rm -rf "$APP" "$STAGE" "$DIST/MboxViewer.dmg"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$STAGE"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources" "$STAGE"
 cp "$BIN" "$APP/Contents/MacOS/MboxViewer"
+# The `mbox` command line for agents (README, Command line); scripts/install-cli.sh puts it on PATH.
+cp "$CLI" "$APP/Contents/Helpers/mbox"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -62,6 +66,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+codesign --force --sign - "$APP/Contents/Helpers/mbox"
 codesign --force --sign - "$APP"
 codesign --verify --strict "$APP"
 

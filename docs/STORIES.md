@@ -669,7 +669,7 @@ Acceptance:
 - [unit] `mbox mcp` serves the same commands as MCP tools (stdin/stdout), marked read-only or destructive.
 - [manual] `.claude/skills/mbox/SKILL.md` (under 60 lines); `build.sh` puts `mbox` in `MboxViewer.app/Contents/Helpers`;
   `scripts/install-cli.sh` links `~/.local/bin/mbox`.
-Status: todo
+Status: done
 
 ## Later
 - Browse by year in the sidebar (any mailbox).
