@@ -187,22 +187,7 @@ enum TextRender {
         if type.hasPrefix("text/") || ["txt", "csv", "tsv", "md", "json", "xml", "vcf", "log"].contains(ext) {
             return tidy(linkify(MIME.string(data, charset: part.params["charset"]), o, &r))
         }
-        if type == "application/pdf" || ext == "pdf" {
-            return PDFDocument(data: data)?.string.map { tidy($0) }
-        }
-        let kind: NSAttributedString.DocumentType?
-        switch ext {
-        case "rtf": kind = .rtf
-        case "rtfd": kind = .rtfd
-        case "doc": kind = .docFormat
-        case "docx": kind = .officeOpenXML
-        case "odt": kind = .openDocument
-        default: kind = type == "application/rtf" || type == "text/rtf" ? .rtf : nil
-        }
-        if let kind, let a = try? NSAttributedString(data: data, options: [.documentType: kind], documentAttributes: nil) {
-            return tidy(a.string)
-        }
-        return nil
+        return part.documentText.map { tidy($0) }   // PDF, Word, RTF, OpenDocument (MboxCore)
     }
 
     // MARK: Regex helpers

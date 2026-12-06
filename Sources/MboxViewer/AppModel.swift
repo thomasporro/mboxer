@@ -51,6 +51,7 @@ final class AppModel {
     var info = ""   // status-bar line; set by the model only (internal so AppModel+Actions can write it)
     private(set) var bodySearching = false
     private(set) var bodyIndexProgress: Double?      // non-nil while the body index builds
+    private(set) var attachmentIndexProgress: Double?   // then the attachment-text index (S-074)
     var exportProgress: (done: Int, total: Int)?   // set by the model only (AppModel+Actions)
     var errorMessage: String?
     var errorTitle = "Couldn't Open Mailbox"
@@ -123,6 +124,7 @@ final class AppModel {
     @ObservationIgnored private var fields: [SearchFields] = []
     @ObservationIgnored private var textHits: [String: Set<Int>] = [:]   // body-index hits per search word, kept while typing
     @ObservationIgnored private var bodyIndex: BodyIndex?
+    @ObservationIgnored private var attachmentIndex: BodyIndex?
     @ObservationIgnored private var bodyIndexFlag: CancelFlag?
     @ObservationIgnored private var bodySearchTask: Task<Void, Never>?
     @ObservationIgnored var exportFlag: CancelFlag?   // the running .eml export (AppModel+Actions)
@@ -206,7 +208,7 @@ final class AppModel {
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
         file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
-        selectedLabel = ""; selectedYear = nil; yearCounts = []; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; bodySearching = false
+        selectedLabel = ""; selectedYear = nil; yearCounts = []; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; attachmentIndex = nil; attachmentIndexProgress = nil; bodySearching = false
         indexing = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
 
@@ -434,7 +436,30 @@ final class AppModel {
                     }
                 }, isCancelled: { flag.cancelled }))
             await self?.finishBodyIndex(idx, flag)
+            // Then the text inside attachments, while message text already searches (S-074).
+            guard idx != nil, !flag.cancelled else { return }
+            var atts = BodyIndex.load(for: f, expectedCount: metas.count, kind: .attachments)
+            if atts == nil {
+                await self?.setAttachmentProgress(0, flag)
+                atts = try? BodyIndex.build(f, metas, kind: .attachments, progress: { p in
+                    Task { @MainActor in self?.setAttachmentProgress(p, flag) }
+                }, isCancelled: { flag.cancelled })
+            }
+            await self?.finishAttachmentIndex(atts, flag)
         }
+    }
+
+    private func setAttachmentProgress(_ p: Double, _ flag: CancelFlag) {
+        if !flag.cancelled { attachmentIndexProgress = p }
+    }
+
+    private func finishAttachmentIndex(_ idx: BodyIndex?, _ flag: CancelFlag) {
+        guard !flag.cancelled else { return }
+        attachmentIndex = idx
+        attachmentIndexProgress = nil
+        textHits = [:]   // plain words now match attachment text too
+        scheduleBodySearch()
+        refilter()
     }
 
     private func finishBodyIndex(_ idx: BodyIndex?, _ flag: CancelFlag) {
@@ -455,10 +480,11 @@ final class AppModel {
         guard !missing.isEmpty else { bodySearching = false; return }
         guard let index = bodyIndex else { bodySearching = bodyIndexProgress != nil; return }  // resumes when ready
         bodySearching = true
+        let atts = attachmentIndex
         bodySearchTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(100))   // same pause as the header filter; a lookup takes ~25 ms
             if Task.isCancelled { return }
-            let found = await Task.detached(priority: .userInitiated) { missing.map { ($0, index.matches($0)) } }.value
+            let found = await Task.detached(priority: .userInitiated) { missing.map { ($0, BodyIndex.matches($0, body: index, attachments: atts)) } }.value
             guard let self, !Task.isCancelled else { return }
             for (t, h) in found { self.textHits[t] = h }
             self.bodySearching = false

@@ -120,7 +120,8 @@ extension Box {
     /// Message-text hits per plain word of the query (the body index; empty when it can't be built).
     func hits(_ q: SearchQuery, note: (String) -> Void) -> [String: Set<Int>] {
         guard !q.textTerms.isEmpty, let bi = bodyIndex(note: note) else { return [:] }
-        return Dictionary(uniqueKeysWithValues: q.textTerms.map { ($0, bi.matches($0)) })
+        let atts = BodyIndex.load(for: file, expectedCount: messages.count, kind: .attachments)   // built by the app (S-074)
+        return Dictionary(uniqueKeysWithValues: q.textTerms.map { ($0, BodyIndex.matches($0, body: bi, attachments: atts)) })
     }
 }
 

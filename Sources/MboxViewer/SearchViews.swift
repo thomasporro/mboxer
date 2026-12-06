@@ -19,6 +19,7 @@ struct SearchOptions: View {
                 TextField("Subject", text: $form.subject)
                 TextField("Has the words", text: $form.words)
                 TextField("Doesn't have", text: $form.without)
+                TextField("In attachments", text: $form.inAttachments, prompt: Text("Words inside PDF, Word and text files"))
                 LabeledContent("Size") {
                     HStack(spacing: Space.sm) {
                         Picker("Size", selection: $form.sizeLarger) {
