@@ -1,6 +1,6 @@
 # Architecture
 
-Two targets plus a CLI, dependencies point one way: MboxViewer → MboxCore, mboxcheck → MboxCore.
+Three targets plus two command lines, dependencies point one way: MboxViewer → MboxCore, MboxCLI → MboxCore, mbox → MboxCLI, mboxcheck → MboxCore.
 
 - **MboxCore** (library, no UI, fully unit-tested in Tests/MboxCoreTests): mbox scanning (`Mbox.swift`; parsed parts are slices
   of the memory-mapped file), the binary on-disk index keyed by size+mtime+head hash (`IndexStore.swift`), MIME parsing, forwarded emails and S/MIME/PGP security state (`MIME.swift`), iCalendar event parsing (`CalendarEvent.swift`), Outlook `winmail.dat` TNEF unpacking (`TNEF.swift`), Gmail-style queries (`Query.swift`), the body-search index
@@ -15,6 +15,15 @@ Two targets plus a CLI, dependencies point one way: MboxViewer → MboxCore, mbo
   `AppModel+Actions.swift` holds what the user does with messages (commands, .eml/PDF export, Quick Look, attachments).
   `PDFExport` renders the print page offscreen and asks `PageBreaks` where to cut. Views: `ContentView` (window, list, sidebar, status), `Conversation` + `ConversationParts` (reader page HTML, forwarded insets, event cards, signed/encrypted display),
   `ReaderView` (WKWebView wrapper; dark bodies and pictures applied by script), `Avatars` (sender pictures), `Style`.
+- **MboxCLI** (library, `mbox` is its 3-line executable; tests in Tests/MboxCLITests): the command line for agents (M8). One
+  table of commands (`Commands*.swift`) feeds the CLI, `help` and the MCP server (`MCP.swift`, `mbox mcp`). It opens the
+  mailbox itself with MboxCore and the same cached indexes as the app, instead of talking to the running app: the mailbox
+  is read-only, so there is no writer to protect, and an agent can query any mailbox without changing the user's window.
+  Output is built for few tokens: `Fmt` (tab-separated tables, short dates), `TextRender` (HTML to text, quotes and
+  signature cut, long links to `[n host]`, cut at `--max` with a note), `Render` (one message, events, attachments).
+  Shared state with the app is only preferences (`AppPrefs`: recent mailboxes, saved searches in `local.mboxviewer`) and
+  `mboxviewer://open` (`AgentLink.swift`), which shows a result in the window. `build.sh` ships it as
+  `MboxViewer.app/Contents/Helpers/mbox`; `scripts/install-cli.sh` links `~/.local/bin/mbox`.
 - **Snapshot mode** (`Snapshot.swift`, `scripts/snap.sh`): renders every page from `Tests/Fixtures/sample.mbox`.
 - **Grid** (`Grid.swift`, `tools/grid-lint.sh`, `tools/check-layout.swift`): spacing comes from `Space` (4 pt steps);
   snapshots write `<page>-<mode>-layout.json` from `.gridProbe`s; `MBOXVIEWER_GRID=1` draws the grid. The reader page is HTML,

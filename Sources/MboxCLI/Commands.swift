@@ -1,7 +1,7 @@
 import Foundation
 import MboxCore
 
-/// Every `mbox` command. Add one here and the CLI and `help` get it.
+/// Every `mbox` command. Add one here and the CLI, `help` and the MCP tools all get it.
 enum Commands {
     static let all: [Command] = find + read + act
 
