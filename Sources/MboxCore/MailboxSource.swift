@@ -48,6 +48,33 @@ public enum MailboxSource: String, Sendable, CaseIterable {
         return (opened, name)
     }
 
+    /// The mailboxes to open for what the user opened (S-057): a file or an Apple Mail export is itself; any other folder
+    /// lists its mbox files and Apple Mail exports, and those of its subfolders one level down, sorted by name.
+    public static func mailboxes(in opened: URL) -> [URL] {
+        guard isFolder(opened), !isAppleMailFolder(opened) else { return [opened] }
+        func children(_ dir: URL) -> [URL] {
+            ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? [])
+                .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        }
+        return children(opened).flatMap { url -> [URL] in
+            if isAppleMailFolder(url) { return [url] }
+            if isFolder(url) { return children(url).filter { isAppleMailFolder($0) || startsLikeMbox($0) } }
+            return startsLikeMbox(url) ? [url] : []
+        }
+    }
+
+    static func isFolder(_ url: URL) -> Bool {
+        var dir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &dir) && dir.boolValue
+    }
+
+    /// A plain file whose first line is an mbox "From " separator.
+    static func startsLikeMbox(_ url: URL) -> Bool {
+        guard !isFolder(url), let h = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? h.close() }
+        return (try? h.read(upToCount: 5)) == Data("From ".utf8)
+    }
+
     /// A folder that isn't an Apple Mail export.
     public struct NotAMailbox: LocalizedError {
         public let name: String
