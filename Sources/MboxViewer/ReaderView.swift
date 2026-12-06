@@ -21,6 +21,8 @@ struct HTMLView: NSViewRepresentable {
     var darkBodies = false
     /// Normalized search words/phrases to highlight inside `.mbv-body`, without reloading (S-051).
     var highlights: [String] = []
+    /// Attachment chips whose text matches the search ("card/index" -> the matched words), marked without reloading (S-074).
+    var attachmentHits: [String: String] = [:]
     /// The URL of the link under the pointer, nil when it leaves (shown so people see where a link really goes).
     var onHoverLink: ((String?) -> Void)? = nil
     /// Called once WebKit has laid out a loaded page (the reader hides its loading skeleton).
@@ -88,6 +90,10 @@ struct HTMLView: NSViewRepresentable {
             c.highlights = highlights
             c.applyHighlights(view)
         }
+        if c.attachmentHits != attachmentHits {
+            c.attachmentHits = attachmentHits
+            c.applyAttachmentHits(view)
+        }
         guard !html.isEmpty else { return }   // page still being built: keep showing the previous one
         // The CSP from MIME.safeHTML allows only data: images; widen it to https images on request.
         let html = remoteImages ? html.replacingOccurrences(of: "img-src data:", with: "img-src data: https:") : html
@@ -117,6 +123,18 @@ struct HTMLView: NSViewRepresentable {
         var avatars: [String: String] = [:]
         var darkBodies = false
         var highlights: [String] = []
+        var attachmentHits: [String: String] = [:]
+
+        /// Marks chips of attachments whose text matches the search, with a tooltip and a VoiceOver note.
+        func applyAttachmentHits(_ webView: WKWebView) {
+            let json = (try? JSONSerialization.data(withJSONObject: attachmentHits)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+            webView.evaluateJavaScript("""
+                (function(h){document.querySelectorAll('.mbv-att').forEach(function(s){var a=s.querySelector('a.mbv-open');if(!a)return;
+                if(a.dataset.title===undefined){a.dataset.title=a.title;a.dataset.aria=a.getAttribute('aria-label')||'';}
+                var w=h[a.getAttribute('href').replace('mboxviewer-open:','')];s.classList.toggle('mbv-att-hit',!!w);
+                a.title=w?'Contains “'+w+'”':a.dataset.title;a.setAttribute('aria-label',w?a.dataset.aria+', matches search':a.dataset.aria);});})(\(json))
+                """)
+        }
 
         /// Highlights active search terms in `.mbv-body` text nodes (case- and accent-insensitive), without reloading.
         func applyHighlights(_ webView: WKWebView) {
@@ -179,6 +197,7 @@ struct HTMLView: NSViewRepresentable {
             applyExtras(webView)   // before the inset reveals the page, so Dark Mode never flashes white
             applyInset(webView)
             applyHighlights(webView)
+            applyAttachmentHits(webView)
             onLoaded?()
             if scrollToOpenCard {
                 webView.evaluateJavaScript("document.querySelector('.mbv-card[open]')?.scrollIntoView()")

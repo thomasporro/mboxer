@@ -2,7 +2,7 @@ import AppKit
 import MboxCore
 
 /// Snapshot mode: `MBOXVIEWER_SNAPSHOT=<dir> MboxViewer <fixture.mbox>` saves one PNG per page in light and dark, then quits.
-/// `MBOXVIEWER_SNAPSHOT_PAGES=list,reader` limits the pages; `MBOXVIEWER_READER=<subject words>` picks the reader's email. Never point it at a private mailbox.
+/// `MBOXVIEWER_SNAPSHOT_PAGES=list,reader` limits the pages; `MBOXVIEWER_READER=<subject words>` picks the reader's email; `MBOXVIEWER_SEARCH=<query>` the search pages' query. Never point it at a private mailbox.
 @MainActor
 enum Snapshot {
     static let dir = ProcessInfo.processInfo.environment["MBOXVIEWER_SNAPSHOT"]
@@ -34,7 +34,7 @@ enum Snapshot {
                 model.savedSearches = (page == "search" || page == "save-search")
                     ? [SavedSearch(name: "Invoices", query: "fattura has:attachment")]
                     : []
-                model.searchText = page == "search-none" ? "zzqx-no-match" : (page == "search" || page == "save-search") ? "cucina" : ""
+                model.searchText = page == "search-none" ? "zzqx-no-match" : (page == "search" || page == "save-search") ? (ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH"] ?? "cucina") : ""
                 model.selectedYear = page == "years" ? model.yearCounts.dropFirst().first?.year : nil
                 model.showFind = page == "find"
                 forceLoading = page == "loading"

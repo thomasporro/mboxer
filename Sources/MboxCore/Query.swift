@@ -2,9 +2,9 @@ import Foundation
 
 /// Gmail-style search. Words must all match (sender, recipients, subject, attachment names or body);
 /// "exact phrase", -exclude, OR, and the operators from: to: cc: bcc: subject: label: category: in: is:
-/// is:unreadable has:attachment filename: larger: smaller: size: after: before: older: newer: older_than: newer_than:.
+/// is:unreadable has:attachment filename: attachment: larger: smaller: size: after: before: older: newer: older_than: newer_than:.
 public struct SearchQuery: Sendable {
-    public enum Field: Sendable { case text, from, to, subject, name, label, category, filename, attachment, unreadable, unread, larger, smaller, after, before }
+    public enum Field: Sendable { case text, attachmentText, from, to, subject, name, label, category, filename, attachment, unreadable, unread, larger, smaller, after, before }
 
     public struct Term: Sendable {
         public var field: Field
@@ -20,7 +20,13 @@ public struct SearchQuery: Sendable {
     /// Plain words and phrases, which also need the body index.
     /// The query asks for a label by name (`in:deleted`, `label:deleted`), so the list must not hide those messages.
     public func mentionsLabel(_ key: String) -> Bool { groups.joined().contains { $0.field == .label && $0.value == key } }
-    public var textTerms: [String] { Array(Set(groups.joined().filter { $0.field == .text }.map(\.value))) }
+    /// Keys for the text indexes: plain words as they are, `attachment:` words after `attachmentPrefix`.
+    public var textTerms: [String] {
+        Array(Set(groups.joined().compactMap { t in
+            t.field == .text ? t.value : t.field == .attachmentText ? Self.attachmentPrefix + t.value : nil
+        }))
+    }
+    public static let attachmentPrefix = "\u{1}"
     /// Positive plain words and phrases to highlight in the reader body, longest first and deduplicated (S-051).
     public var highlightTerms: [String] {
         var seen = Set<String>(), out: [String] = []
@@ -31,7 +37,7 @@ public struct SearchQuery: Sendable {
     }
 
     static let operators: Set<String> = ["from", "to", "cc", "bcc", "deliveredto", "subject", "label", "category", "in", "is",
-        "has", "filename", "larger", "smaller", "size", "after", "before", "older", "newer", "older_than", "newer_than"]
+        "has", "filename", "attachment", "larger", "smaller", "size", "after", "before", "older", "newer", "older_than", "newer_than"]
 
     /// System label keys by the name used in in:/is: (from `SystemLabel`).
     static let systemLabels: [String: [String]] = {
@@ -125,6 +131,7 @@ public struct SearchQuery: Sendable {
         case "to", "cc", "bcc", "deliveredto": return Term(field: .to, value: v)
         case "subject": return Term(field: .subject, value: v)
         case "filename": return Term(field: .filename, value: v)
+        case "attachment": return Term(field: .attachmentText, value: v)   // words inside attachments (S-074)
         case "label": return Term(field: .label, value: labelKey(raw))
         case "category": return Term(field: .category, value: labelKey(raw))
         case "in", "is":
@@ -194,6 +201,7 @@ extension SearchQuery.Term {
         func has(_ field: String) -> Bool { MboxSearch.contains(field, value) }
         return switch field {
         case .text: has(f.from) || has(f.to) || has(f.subject) || has(f.files) || body(value)
+        case .attachmentText: body(SearchQuery.attachmentPrefix + value)
         case .from: has(f.from)
         case .to: has(f.to)
         case .subject: has(f.subject)
@@ -252,7 +260,7 @@ public struct SearchFields: Sendable {
 
 /// Gmail's "search options" panel as fields, turned into a query (and filled back from one).
 public struct SearchForm: Equatable, Sendable {
-    public var from = "", to = "", subject = "", words = "", without = ""
+    public var from = "", to = "", subject = "", words = "", without = "", inAttachments = ""
     public var sizeLarger = true
     public var size: Double?
     public var sizeUnit = "M"   // "M", "K" or "" (bytes)
@@ -271,6 +279,7 @@ public struct SearchForm: Equatable, Sendable {
             case (false, "from"?) where from.isEmpty: from = v
             case (false, "to"?) where to.isEmpty: to = v
             case (false, "subject"?) where subject.isEmpty: subject = v
+            case (false, "attachment"?) where inAttachments.isEmpty: inAttachments = v
             case (false, "has"?) where v.lowercased().hasPrefix("attachment"): attachment = true
             case (false, "larger"?), (false, "size"?), (false, "smaller"?):
                 let m = v.lowercased()
@@ -298,6 +307,7 @@ public struct SearchForm: Equatable, Sendable {
         if !from.trimmingCharacters(in: .whitespaces).isEmpty { parts.append("from:" + q(from)) }
         if !to.trimmingCharacters(in: .whitespaces).isEmpty { parts.append("to:" + q(to)) }
         if !subject.trimmingCharacters(in: .whitespaces).isEmpty { parts.append("subject:" + q(subject)) }
+        if !inAttachments.trimmingCharacters(in: .whitespaces).isEmpty { parts.append("attachment:" + q(inAttachments)) }
         let w = words.trimmingCharacters(in: .whitespaces)
         if !w.isEmpty { parts.append(w) }
         parts += SearchQuery.tokens(without).map { "-" + $0 }
