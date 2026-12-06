@@ -192,35 +192,76 @@ public enum MboxScanner {
         return (meta, threadLink(get))
     }
 
-    /// File names from every filename= / filename*= parameter in the message.
-    /// shortcut: parts named only by Content-Type name= are missed; parse the MIME tree if that matters.
+    /// File names from every filename= / filename*= parameter in the message, and from Content-Type name= / name*= when a
+    /// part has no filename (S-063); inline images (a Content-ID and no "attachment") are left out, as the reader shows them.
     static func attachmentNames(_ p: BytePtr, _ start: Int, _ end: Int) -> [String] {
-        let needle = Array("ilename".utf8)
-        var out: [String] = [], pos = start
-        while pos < end, out.count < 50, let hit = memmem(p + pos, end - pos, needle, needle.count) {
-            let at = offset(p, hit)
-            pos = at + needle.count
-            guard at > start, p[at - 1] | 0x20 == UInt8(ascii: "f") else { continue }
-            var i = pos, extended = false
-            if i < end, p[i] == UInt8(ascii: "*") {   // RFC 2231: filename*=utf-8''… or filename*0*=…
-                extended = true
-                while i < end, p[i] != UInt8(ascii: "="), p[i] != 10, i - pos < 8 { i += 1 }
+        var out: [String] = []
+        func add(_ name: String) { if !name.isEmpty, !out.contains(name) { out.append(name) } }
+        for (needle, isFilename) in [(Array("ilename".utf8), true), (Array("name".utf8), false)] {
+            var pos = start
+            while pos < end, out.count < 50, let hit = memmem(p + pos, end - pos, needle, needle.count) {
+                let at = offset(p, hit)
+                pos = at + needle.count
+                guard at > start else { continue }
+                if isFilename {
+                    guard p[at - 1] | 0x20 == UInt8(ascii: "f") else { continue }
+                } else {
+                    let before = p[at - 1]   // "; name=" or a folded "\tname=", never "filename=" or "<input name="
+                    guard before == 59 || before == 32 || before == 9, pos < end, p[pos] == 61 || p[pos] == 42,
+                          isNameParam(p, at, start, end) else { continue }
+                }
+                if let v = paramValue(p, pos, end) { add(v) }
             }
-            guard i < end, p[i] == UInt8(ascii: "=") else { continue }
-            i += 1
-            var j = i
-            if j < end, p[j] == 34 {
-                j += 1; i = j
-                while j < end, p[j] != 34, p[j] != 10 { j += 1 }
-            } else {
-                while j < end, p[j] != 59, p[j] != 10, p[j] != 13, p[j] != 32, p[j] != 9 { j += 1 }
-            }
-            var name = headerString(p, i, j)
-            if extended, let q = name.range(of: "''") { name = String(name[q.upperBound...]).removingPercentEncoding ?? name }
-            name = MIME.decodeWords(name).trimmingCharacters(in: .whitespaces)
-            if !name.isEmpty, !out.contains(name) { out.append(name) }
         }
         return out
+    }
+
+    /// The value after `name` / `filename` at `pos` ("=" or RFC 2231 "*=" / "*0*="), decoded.
+    static func paramValue(_ p: BytePtr, _ pos: Int, _ end: Int) -> String? {
+        var i = pos, extended = false
+        if i < end, p[i] == UInt8(ascii: "*") {   // RFC 2231: name*=utf-8''… or name*0*=…
+            extended = true
+            while i < end, p[i] != UInt8(ascii: "="), p[i] != 10, i - pos < 8 { i += 1 }
+        }
+        guard i < end, p[i] == UInt8(ascii: "=") else { return nil }
+        i += 1
+        var j = i
+        if j < end, p[j] == 34 {
+            j += 1; i = j
+            while j < end, p[j] != 34, p[j] != 10 { j += 1 }
+        } else {
+            while j < end, p[j] != 59, p[j] != 10, p[j] != 13, p[j] != 32, p[j] != 9 { j += 1 }
+        }
+        var name = headerString(p, i, j)
+        if extended, let q = name.range(of: "''") { name = String(name[q.upperBound...]).removingPercentEncoding ?? name }
+        name = MIME.decodeWords(name).trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? nil : name
+    }
+
+    /// Whether the `name` at `at` is a parameter of a Content-Type header (following folded lines back), in a part that is
+    /// not an inline image.
+    static func isNameParam(_ p: BytePtr, _ at: Int, _ start: Int, _ end: Int) -> Bool {
+        func lineStart(_ i: Int) -> Int {
+            var k = i
+            while k > start, p[k - 1] != 10 { k -= 1 }
+            return k
+        }
+        var line = lineStart(at)
+        for _ in 0 ..< 10 where line > start && (p[line] == 32 || p[line] == 9) { line = lineStart(line - 1) }
+        let key = Array("content-type:".utf8)
+        guard line + key.count <= end, (0 ..< key.count).allSatisfy({ p[line + $0] | 0x20 == key[$0] | 0x20 }) else { return false }
+        // The part's header block: back and forward to blank lines (at most 4 KB each way).
+        var a = line
+        while a > start, line - a < 4096 {
+            let prev = lineStart(a - 1), len = a - 1 - prev
+            if len == 0 || (len == 1 && p[prev] == 13) { break }   // blank line
+            a = prev
+        }
+        let limit = min(end, at + 4096)
+        let b = [Array("\n\n".utf8), Array("\n\r\n".utf8)]
+            .compactMap { n in memmem(p + at, limit - at, n, n.count).map { offset(p, $0) } }.min() ?? limit
+        let block = headerString(p, a, b).lowercased()
+        return !(block.contains("content-id:") && !block.contains("attachment"))
     }
 
     /// Gmail's thread id, else the first References id (the root), else In-Reply-To (resolved further by `linkThreads`),

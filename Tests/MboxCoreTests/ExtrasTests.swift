@@ -252,3 +252,38 @@ import Testing
     #expect(ms[5].thread == "#5")
     #expect(ms[6].thread == "<loop1@x>")
 }
+
+@Test func attachmentNamedOnlyByContentType() {
+    let mbox = """
+    From a@x Mon Jan  1 00:00:00 2024
+    Subject: names
+    Content-Type: multipart/mixed; boundary=b
+
+    --b
+    Content-Type: text/html; charset=utf-8
+
+    <form><input name="q"> <meta name="viewport"></form> ; name=nope
+    --b
+    Content-Type: application/pdf; name="Offerta 2024.pdf"
+
+    x
+    --b
+    Content-Type: application/octet-stream;
+    \tname*=utf-8''r%C3%A9sum%C3%A9.docx
+
+    y
+    --b
+    Content-Type: image/png; name="logo.png"
+    Content-ID: <logo@x>
+
+    z
+    --b
+    Content-Type: text/plain; name="=?UTF-8?Q?not=C3=A9s.txt?="
+    Content-Disposition: attachment; filename="notés.txt"
+
+    w
+    --b--
+    """
+    let ms = MboxScanner.scan(Data(mbox.utf8))
+    #expect(ms[0].attachments.sorted() == ["Offerta 2024.pdf", "notés.txt", "résumé.docx"])
+}
