@@ -800,9 +800,9 @@ Status: done
 ### S-067 One table for Gmail's system labels
 Acceptance:
 - [unit] One `SystemLabel` list in MboxCore (search key, Takeout names in each language, SF Symbol, role: location, state,
-  category) feeds the sidebar (`GmailLabels`), Search (`SearchQuery.systemLabels`) and `MailFlags`; all existing tests pass
-  unchanged.
-Status: todo
+  holds-received) feeds the sidebar (`GmailLabels`), Search (`SearchQuery.systemLabels`) and `MailFlags`; all existing tests
+  pass unchanged. The category prefixes (`SearchQuery.categoryPrefixes`) are shared by the sidebar too.
+Status: done
 
 ### S-068 Tests for the app's own logic
 Acceptance:

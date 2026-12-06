@@ -69,3 +69,14 @@ private func scan(_ messages: [String]) -> [MessageMeta] {
     let gmail = scan(["X-Gmail-Labels: Posta in arrivo,Aperto,Speciali"])
     #expect(RecordedStates(SearchFields.all(gmail)) == RecordedStates(unread: true, starred: true, important: false))
 }
+
+@Test func oneSystemLabelTable() {
+    #expect(SearchQuery.systemLabels["inbox"] == ["inbox", "posta-in-arrivo"])
+    #expect(SearchQuery.systemLabels["draft"] == SearchQuery.systemLabels["drafts"])
+    #expect(SearchQuery.systemLabels["chat"] == ["chat"])
+    #expect(MailFlags.gmailReceivedKeys == ["inbox", "posta-in-arrivo", "archived", "archiviata", "spam", "trash", "cestino"])
+    #expect(MailFlags.unreadKeys == ["unread", "non-letti"] && MailFlags.readKeys == ["opened", "aperto"])
+    #expect(MailFlags.deleted == "Deleted" && MailFlags.unread == "Unread" && MailFlags.starred == "Starred")
+    #expect(SystemLabel.named("Posta inviata")?.key == "sent" && SystemLabel.named("Lavoro") == nil)
+    #expect(Set(SystemLabel.all.map(\.key)).count == SystemLabel.all.count)
+}
