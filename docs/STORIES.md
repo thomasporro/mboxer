@@ -671,9 +671,136 @@ Acceptance:
   `scripts/install-cli.sh` links `~/.local/bin/mbox`.
 Status: done
 
-## Later
-- Browse by year in the sidebar (any mailbox).
-- Open several mailboxes at once, or a folder of `.mbox` files (Apple Mail exports several mailboxes as one folder).
+## M9 Many mailboxes (a folder of exports reads like one archive)
+
+Snapshot pages: `mailboxes` (a folder of three fixture mailboxes open, Mailboxes section in the sidebar), `years`
+(Years section with one year selected).
+
+### S-057 Open a folder of mailboxes and switch between them
+As the user, I open a folder of `.mbox` files (or pick several files in the Open panel), and the sidebar lists each
+mailbox so I can switch between them without opening each one by hand.
+Screens: mailboxes
+Acceptance:
+- [unit] `MailboxSource.mailboxes(in:)` lists every mailbox in a folder (plain mbox files and Apple Mail `Name.mbox`
+  folders, one level down too), sorted by name, skipping files that aren't mailboxes; a folder that is itself an Apple
+  Mail export still opens as one mailbox.
+- [snap] With a folder of three mailboxes open, the sidebar shows a "Mailboxes" section above the labels with each
+  mailbox's name and message count; the open one is selected; clicking another opens it (indexed once, instant after).
+- [manual] Open… accepts folders and several files; dropping a folder or several files on the window does the same.
+UX:
+- Flow: File › Open Mailbox… (⌘O) -> pick a folder or several files -> first mailbox opens, the others list under
+  "Mailboxes" -> click one -> it opens in the same window (indexing bar if first time)
+- Surface: sidebar section "Mailboxes" (a place to come back to); hidden when only one mailbox is open
+- States: one mailbox -> no section; folder with no mailboxes -> "Couldn't Open Mailbox" with "No mailboxes in “Folder”."
+  ; a mailbox not yet indexed -> count shows "—" until opened
+- Words: section "Mailboxes"; rows use the mailbox name from `MailboxSource.resolve`
+- Access: rows are keyboard reachable; VoiceOver reads name and count
+Status: todo
+
+### S-058 Browse by year in the sidebar
+As the user, I pick a year in the sidebar and see only that year's mail, so I can walk an old archive year by year.
+Screens: years
+Acceptance:
+- [unit] Year counts come from the index (`MessageMeta.sortDate`), newest year first; the year filter combines with Search
+  and with the selected label.
+- [snap] A "Years" section (collapsed by default, below the labels) lists each year with its count; selecting one filters
+  the list and the status bar names the year; selecting it again or picking All Messages clears it.
+UX:
+- Flow: expand Years -> click 2019 -> list shows 2019 mail -> type in Search -> results stay inside 2019 -> click 2019
+  again -> filter clears
+- Surface: sidebar section "Years" (collapsible, remembers its state)
+- States: mailbox with one year -> section hidden; search active -> badges show match counts as labels do (S-050)
+- Words: section "Years"; rows "2019"
+- Access: same row semantics as labels
+Status: todo
+
+### S-059 Old indexes clean themselves up
+As the user, the app's cache doesn't grow forever when mailboxes change or are deleted.
+Acceptance:
+- [unit] `IndexStore.prune` deletes index files whose mailbox no longer exists or whose mailbox changed since (a newer index
+  for the same path exists), and any index unused for 90 days; it never deletes the index of the open mailbox.
+- [unit] Pruning runs once per launch, off the main thread, and is skipped in snapshot mode.
+Status: todo
+
+### S-060 Replies thread correctly in non-Gmail mailboxes
+As the user of a Thunderbird or Apple Mail export, replies land in the right conversation even when they only carry
+`In-Reply-To`.
+Acceptance:
+- [unit] Without `X-GM-THRID`, a reply whose only link is `In-Reply-To` to a message that is itself a reply joins that
+  message's conversation (root found by following parents), whatever order the messages appear in the file.
+- [unit] Messages with no `References`, no `In-Reply-To` and no thread id stay alone; Gmail mailboxes keep using `X-GM-THRID`.
+Status: todo
+
+## M10 Find mail from Finder
+
+### S-061 Preview a mailbox with Quick Look
+As the user, I press Space on an `.mbox` file in Finder and see what's inside without opening the app.
+Acceptance:
+- [unit] The preview summary (name, source, message count, date range, newest ten subjects with sender and date) reads only
+  the cached index when there is one, else the first and last few MB of the file, so a 4 GB file previews within a second.
+- [manual] `build.sh` builds a Quick Look preview extension inside `MboxViewer.app/Contents/PlugIns`; with the app in
+  /Applications, Space on an mbox file or Apple Mail `.mbox` folder shows the summary in Light and Dark Mode.
+Status: todo
+
+### S-062 Find emails from Spotlight
+As the user, I type a subject or a sender in Spotlight and open the email straight in MboxViewer.
+Acceptance:
+- [unit] Each indexed message becomes a searchable item (subject as title, sender, date, snippet), keyed by mailbox path and
+  message id; reindexing a mailbox replaces its items; the items are written in batches off the main thread.
+- [manual] After opening a mailbox, Spotlight finds an email by subject; choosing it opens the app on that email.
+- [manual] Settings has "Show emails in Spotlight" (on by default); turning it off removes every item.
+Status: todo
+
+## M11 Every email reads right
+
+### S-063 Attachments named only by Content-Type
+As the user, attachments whose name is only in `Content-Type: …; name=` show in the list and in `has:attachment`.
+Acceptance:
+- [unit] A part with `Content-Type: application/pdf; name="x.pdf"` and no `Content-Disposition` counts as an attachment
+  named "x.pdf" at index time, including RFC 2231 and RFC 2047 encoded names; inline images with a Content-ID stay inline.
+Status: todo
+
+### S-064 One broken email never swallows the next
+As the user, an email with unbalanced HTML tags in a conversation doesn't pull the following emails inside its card.
+Acceptance:
+- [unit] Each card's HTML body is balanced before it is placed in the page (parsed and reserialized), so its tags close
+  inside its own card; a fixture with `<div><table><td>` left open keeps the next card a sibling.
+- [snap] `conversation` snapshot unchanged for well-formed mail.
+Status: todo
+
+### S-065 Dark Mode tames colours set in CSS
+As the user in Dark Mode, newsletters that set white backgrounds in a `<style>` block or `style=""` read as dark too, the same
+way inline `bgcolor` already does.
+Acceptance:
+- [unit] Light backgrounds from `style` attributes and `<style>` rules (`background`, `background-color`) are darkened and
+  dark text on them lightened by the same rule as inline `bgcolor`; designed emails with dark or saturated colours stay as sent.
+- [snap] `reader` snapshot in Dark Mode with a fixture newsletter that uses a `<style>` white background.
+Status: todo
+
+### S-066 PDFs include forwarded emails and invitations
+As the user, exporting a conversation as PDF prints forwarded emails as an inset and invitations as an event card, as the reader shows them.
+Acceptance:
+- [unit] `PrintHTML` renders `ParsedMessage.forwarded` (header block and body) and `CalendarEvent` (title, when, where,
+  organizer) using the same parts as the reader (`ConversationParts`), with print styles.
+- [manual] Export `inside.mbox`'s forwarded email and invitation as PDF; both appear on the page.
+Status: todo
+
+## M12 Sturdier code
+
+### S-067 One table for Gmail's system labels
+Acceptance:
+- [unit] One `SystemLabel` list in MboxCore (search key, Takeout names in each language, SF Symbol, role: location, state,
+  category) feeds the sidebar (`GmailLabels`), Search (`SearchQuery.systemLabels`) and `MailFlags`; all existing tests pass
+  unchanged.
+Status: todo
+
+### S-068 Tests for the app's own logic
+Acceptance:
+- [unit] The export menu's choices (`ExportMenu`: which formats and scopes show for one message, a conversation, several rows)
+  are computed by a pure function in MboxCore and tested.
+- [unit] The stale-result guards (a reader, search or sort result arriving after the user moved on is dropped) use one
+  generation counter that is tested.
+Status: todo
 
 ## Dropped
 - Sending, replying, editing mail: brief says read-only viewer.
