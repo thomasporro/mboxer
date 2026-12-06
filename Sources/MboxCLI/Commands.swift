@@ -3,7 +3,7 @@ import MboxCore
 
 /// Every `mbox` command. Add one here and the CLI and `help` get it.
 enum Commands {
-    static let all: [Command] = find + read
+    static let all: [Command] = find + read + act
 
     // MARK: Shared params
 

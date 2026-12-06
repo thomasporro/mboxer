@@ -6,10 +6,13 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
 
-    /// Finder "Open With", double-click on a .mbox, or dropping on the Dock icon.
+    /// Finder "Open With", double-click on a .mbox, dropping on the Dock icon, or a `mboxviewer://` link from `mbox open`.
     func application(_ application: NSApplication, open urls: [URL]) {
-        if let url = urls.first { model.open(url) }
+        guard let url = urls.first else { return }
+        if url.scheme == "mboxviewer" { model.reveal(url) } else { model.open(url) }
     }
+
+    func applicationDidBecomeActive(_ notification: Notification) { model.reloadSavedSearches() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard model.file == nil, !model.indexing else { return }  // already opened via Finder

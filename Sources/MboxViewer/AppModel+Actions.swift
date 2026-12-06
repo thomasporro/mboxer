@@ -218,14 +218,17 @@ extension AppModel {
     }
 
     func saveCurrentSearch(named name: String) {
+        reloadSavedSearches()   // keep changes `mbox saved` made meanwhile
         savedSearches = SavedSearchStore.adding(savedSearches, name: name, query: searchText, label: selectedLabel)
     }
 
     func renameSavedSearch(_ id: UUID, to name: String) {
+        reloadSavedSearches()   // keep changes `mbox saved` made meanwhile
         savedSearches = SavedSearchStore.renaming(savedSearches, id: id, to: name)
     }
 
     func deleteSavedSearch(_ id: UUID) {
+        reloadSavedSearches()   // keep changes `mbox saved` made meanwhile
         savedSearches = SavedSearchStore.removing(savedSearches, id: id)
     }
 }
