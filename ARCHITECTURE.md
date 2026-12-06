@@ -5,7 +5,9 @@ Two targets plus a CLI, dependencies point one way: MboxViewer → MboxCore, mbo
 - **MboxCore** (library, no UI, fully unit-tested in Tests/MboxCoreTests): mbox scanning (`Mbox.swift`; parsed parts are slices
   of the memory-mapped file), the binary on-disk index keyed by size+mtime+head hash (`IndexStore.swift`), MIME parsing and export (`MIME.swift`), Gmail-style queries (`Query.swift`), the body-search index
   (`BodyIndex.swift`), quote folding (`Quote.swift`), which messages the list shows (`MessageFilter.swift`) and where
-  exported PDFs break into pages (`PageBreaks.swift`).
+  exported PDFs break into pages (`PageBreaks.swift`), where a mailbox came from and which file to read for it
+  (`MailboxSource.swift`: Gmail, an Apple Mail `.mbox` folder, Thunderbird, other), and read/starred/deleted state
+  from Thunderbird and `Status:` headers plus the one unread rule for list and Search (`MailFlags.swift`).
   Everything here takes plain values and is safe off the main thread.
 - **MboxViewer** (SwiftUI app): `AppModel` (@Observable, @MainActor) owns the open mailbox, filter/sort state,
   the reader selection and exports; heavy work runs in detached tasks and every result checks it is still current

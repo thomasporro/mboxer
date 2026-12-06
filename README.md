@@ -1,13 +1,17 @@
 # MboxViewer
 
-Read-only viewer for large mbox files (e.g. Gmail Takeout). macOS 14 or later, Apple silicon and Intel.
+Read-only viewer for large mbox files: Gmail Takeout, Apple Mail exports, Thunderbird folders and other mail apps.
+macOS 14 or later, Apple silicon and Intel.
 
 - Open an `.mbox` by double-clicking it in Finder, with **File › Open…** (⌘O), or by dragging it onto the window.
+  An Apple Mail export (a `Name.mbox` folder) opens the same way, or with Finder's Open With; a Thunderbird folder file
+  (`Inbox`, no extension) opens with File › Open. The window subtitle says where the mailbox came from ("From Gmail").
   The file is never modified. The last mailbox reopens at launch.
 - The first open scans the file once and saves an index in
   `~/Library/Application Support/MboxViewer/Indexes`; later opens of the same unchanged file are instant.
   A body-search index (about 100 MB for a 4 GB mailbox) is built in the background the first time.
-- Sidebar: Gmail labels (`X-Gmail-Labels`) with counts.
+- Sidebar: Gmail labels (`X-Gmail-Labels`) or Thunderbird tags with counts; read, starred and deleted state from Thunderbird
+  (`X-Mozilla-Status`) and other mail apps (`Status:`). Messages deleted there but not compacted are under Deleted, not All Messages.
 - Search (centre of the title bar, ⌘F) works like Gmail: words match sender, recipients, subject, attachment names and
   message text; `"exact phrase"`, `-exclude`, `OR`, and `from:` `to:` `cc:` `subject:` `label:` `category:` `in:inbox|sent|trash…`
   `is:unread|read|starred|important` `has:attachment` `filename:pdf` `larger:5M` `smaller:` `after:2024/01/31` `before:`

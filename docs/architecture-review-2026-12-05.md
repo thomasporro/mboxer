@@ -69,3 +69,15 @@ AppModel.swift had grown to 629 lines (PDF and per-message export), past the 600
   logic behind the 14,400 pt fix (FIXLOG), which before this had only a manual check.
 Remaining untested app-side logic: the export menu's choices (ExportMenu) and the stale-result guards in AppModel;
 both need a debug bridge or an app test target, still Speculative. No Strong candidates.
+
+## Check-in at end of M5 (any mbox)
+
+No file near 600 lines (AppModel 415, MIME 394, Conversation 386). Fix log: one new entry (unread rule), now in MboxCore.
+
+### One table of Gmail's system labels  [Worth exploring]
+Files: Sources/MboxViewer/Style.swift (`GmailLabels.system`: names and icons), Sources/MboxCore/Query.swift
+(`SearchQuery.systemLabels`: in:/is: keys), Sources/MboxCore/MailFlags.swift (read, unread, received key sets).
+Signal: drifted copies; S-043 had to add "Deleted" and the unread keys in two of the three.
+Proposal: one `SystemLabel` list in MboxCore (search key, Takeout names in each language, SF Symbol name, role:
+location / state / category); the sidebar, Search and MailFlags read it.
+Do it when the next story adds a language or a system label. Not Strong: today's copies agree and are tested.
