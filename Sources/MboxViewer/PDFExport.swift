@@ -160,11 +160,13 @@ struct ExportMenu: View {
     var body: some View {
         let n = model.selection.count
         let items = n == 1 ? model.shownItems : []
+        let choice = ExportChoice(selected: n, shown: items.count, exporting: model.exportProgress != nil)
         Menu {
-            if n > 1 {
+            switch choice {
+            case .selectedRows:
                 Button("Email Files (.eml)…") { model.exportSelected() }
-            } else if items.count > 1 {
-                Section("Whole Conversation (\(items.count) Messages)") {
+            case .conversation(let count):
+                Section("Whole Conversation (\(count) Messages)") {
                     Button("PDF…") { model.exportShown(conversation: true, pdf: true) }
                     Button("Email Files (.eml)…") { model.exportShown(conversation: true, pdf: false) }
                 }
@@ -172,17 +174,15 @@ struct ExportMenu: View {
                     Menu("PDF") { messages(items, pdf: true) }
                     Menu("Email File (.eml)") { messages(items, pdf: false) }
                 }
-            } else {
+            case .message, .unavailable:
                 Button("PDF…") { model.exportShown(conversation: false, pdf: true) }
                 Button("Email File (.eml)…") { model.exportShown(conversation: false, pdf: false) }
             }
         } label: {
             Label("Export", systemImage: "arrow.down.doc")
         }
-        .disabled(n == 0 || (n == 1 && items.isEmpty) || model.exportProgress != nil)
-        .help(n > 1 ? "Save the selected \(model.groupThreads ? "conversations" : "messages") as .eml files"
-              : items.count > 1 ? "Save the whole conversation or one of its messages as a PDF or .eml files"
-              : "Save this message as a PDF, or as an .eml file that Mail can open")
+        .disabled(choice == .unavailable)
+        .help(choice.help(conversations: model.groupThreads))
     }
 
     /// "Anna Rossi · 1 Dec 2026, 08:05 (Newest)", newest first.
