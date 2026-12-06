@@ -6,7 +6,7 @@ import Foundation
 /// File layout: text bytes | offsets (count+1) u64 | count | size | mtime bits | version | magic
 public final class BodyIndex: @unchecked Sendable {
     static let magic: UInt64 = 0x4D42_5642_4F44_5931  // "MBVBODY1"
-    static let version: UInt64 = 1
+    static let version: UInt64 = 2   // 2: bodies read with charset supersets (S-069)
     static let maxPerMessage = 1 << 20
 
     let data: Data

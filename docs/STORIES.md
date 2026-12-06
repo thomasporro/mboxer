@@ -824,7 +824,7 @@ Acceptance:
   index, in `ParsedMessage` and in the saved file's name.
 - [unit] An unknown or wrong charset falls back to Latin-1 without dropping the message.
 - [snap] `list` and `reader` with that fixture show no `=?` or `%` sequences.
-Status: todo
+Status: done (fixture `Tests/Fixtures/charsets.mbox`; index MBVIDX05 and body index v2 re-scan once)
 
 ### S-070 Show a message's original source
 As the user, I choose View › Message › Show Original (⌥⌘U, as Mail's Raw Source) and see every header and the message
