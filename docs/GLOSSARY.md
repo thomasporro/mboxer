@@ -33,3 +33,5 @@
 | winmail.dat | Outlook's container for formatting and attached files; the files inside show as attachments | TNEF, Outlook attachment |
 | Signed | The sender added a digital signature (S/MIME or PGP); MboxViewer shows it but doesn't check it | verified, trusted |
 | Encrypted | Only the recipient's key can read the email; MboxViewer can't show its text | locked, secure, protected |
+| Saved search | A search query (and optional mailbox or label) saved in the sidebar under Saved Searches | smart mailbox, bookmark, filter preset |
+| Match | A message that fits the active search, or a highlighted word in the reader body | hit, occurrence |
