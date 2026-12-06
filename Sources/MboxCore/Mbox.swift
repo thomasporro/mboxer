@@ -411,6 +411,21 @@ public enum Exporter {
         return true
     }
 
+    /// The messages as a spreadsheet (S-072): one row each, RFC 4180 quoting, ISO 8601 dates, UTF-8 with a BOM so Excel
+    /// reads accents.
+    public static func csv(_ metas: [MessageMeta]) -> Data {
+        func cell(_ s: String) -> String {
+            s.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" }) ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s
+        }
+        let iso = ISO8601DateFormatter()
+        var out = "\u{FEFF}Date,From,To,Subject,Labels,Attachments,Size\r\n"
+        for m in metas {
+            out += [m.date.map(iso.string) ?? "", m.from, m.to, m.subject, m.labels.joined(separator: "; "),
+                    m.attachments.joined(separator: "; "), String(m.length)].map(cell).joined(separator: ",") + "\r\n"
+        }
+        return Data(out.utf8)
+    }
+
     /// Writes one .eml per message; never overwrites existing files.
     @discardableResult
     public static func export(_ f: MboxFile, _ metas: [MessageMeta], to dir: URL) throws -> [URL] {

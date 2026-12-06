@@ -96,12 +96,29 @@ extension AppModel {
 
     /// Exports the rows, or the whole list, as one .mbox file (S-071); progress and Cancel in the status bar.
     func exportMailbox(_ rows: Set<Int>? = nil, wholeList: Bool = false) {
+        guard let file else { return }
+        exportFile(rows, wholeList: wholeList, ext: "mbox") { metas, url, progress, cancelled in
+            try Exporter.writeMbox(file, metas, to: url, progress: progress, cancelled: cancelled)
+        }
+    }
+
+    /// Exports the rows, or the whole list, as a spreadsheet (S-072).
+    func exportSpreadsheet(_ rows: Set<Int>? = nil, wholeList: Bool = false) {
+        exportFile(rows, wholeList: wholeList, ext: "csv") { metas, url, _, _ in
+            try Exporter.csv(metas).write(to: url, options: .withoutOverwriting)
+            return true
+        }
+    }
+
+    /// Save panel named after the list, then `write` off the main thread with progress, Cancel and Finder reveal.
+    private func exportFile(_ rows: Set<Int>?, wholeList: Bool, ext: String,
+                            write: @escaping @Sendable ([MessageMeta], URL, @escaping (Int) -> Void, @escaping () -> Bool) throws -> Bool) {
         let metas = exportMetas(rows, wholeList: wholeList)
-        guard let file, !metas.isEmpty, exportProgress == nil else { return }
+        guard !metas.isEmpty, exportProgress == nil else { return }
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [UTType(filenameExtension: "mbox") ?? .data]
+        panel.allowedContentTypes = [UTType(filenameExtension: ext) ?? .data]
         panel.canCreateDirectories = true
-        panel.nameFieldStringValue = exportName + ".mbox"
+        panel.nameFieldStringValue = exportName + "." + ext
         Task {
             guard let url = await runSheet(panel) else { return }
             if FileManager.default.fileExists(atPath: url.path) { try? FileManager.default.removeItem(at: url) }   // the panel asked to replace
@@ -110,8 +127,7 @@ extension AppModel {
             exportProgress = (0, metas.count)
             let result = await Task.detached(priority: .userInitiated) { () -> Result<Bool, Error> in
                 Result {
-                    try Exporter.writeMbox(file, metas, to: url, progress: { n in Task { @MainActor in self.setExportProgress(n, metas.count) } },
-                                           cancelled: { flag.cancelled })
+                    try write(metas, url, { n in Task { @MainActor in self.setExportProgress(n, metas.count) } }, { flag.cancelled })
                 }
             }.value
             exportProgress = nil

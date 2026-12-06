@@ -283,6 +283,7 @@ struct AppCommands: Commands {
                 .disabled(model.selection.isEmpty || model.exportProgress != nil)
             Menu("Export List") {
                 Button("Mailbox (.mbox)…") { model.exportMailbox(wholeList: true) }
+                Button("Spreadsheet (.csv)…") { model.exportSpreadsheet(wholeList: true) }
             }
             .disabled(model.filtered.isEmpty || model.exportProgress != nil)
             Button("Save Attachments…") { model.saveAll(model.shownMessages.flatMap(\.allAttachments)) }

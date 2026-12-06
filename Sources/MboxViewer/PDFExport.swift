@@ -166,6 +166,7 @@ struct ExportMenu: View {
             case .selectedRows:
                 Button("Email Files (.eml)…") { model.exportSelected() }
                 Button("Mailbox (.mbox)…") { model.exportMailbox() }
+                Button("Spreadsheet (.csv)…") { model.exportSpreadsheet() }
             case .conversation(let count):
                 Section("Whole Conversation (\(count) Messages)") {
                     Button("PDF…") { model.exportShown(conversation: true, pdf: true) }
