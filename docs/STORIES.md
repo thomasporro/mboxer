@@ -593,7 +593,7 @@ UX:
 - States: search empty -> full mailbox counts; search active -> match counts, rows with 0 matches dim without moving (so nothing jumps while typing); no matches anywhere -> All Messages shows no badge, list shows No Results
 - Words: unchanged sidebar section and label names
 - Access: VoiceOver reads the updated badge count on each sidebar row; 0-match rows stay reachable by keyboard
-Status: todo
+Status: done
 
 ### S-051 Highlight search matches in the reader
 As the user, when I open a search result, the words I searched for are highlighted right in the email body, so I can spot why it matched at a glance.

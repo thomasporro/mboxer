@@ -187,6 +187,11 @@ struct Sidebar: View {
         }
     }
 
+    private func count(_ l: LabelCount) -> Int {
+        guard let sc = model.searchCounts else { return l.count }
+        return l.name == Self.all ? sc.all : (sc.labels[l.name] ?? 0)
+    }
+
     @ViewBuilder var labels: some View {
         let system = model.labelCounts.filter { GmailLabels.systemRank($0.name) != nil }
             .sorted { GmailLabels.systemRank($0.name)! < GmailLabels.systemRank($1.name)! }
@@ -196,32 +201,39 @@ struct Sidebar: View {
         // did nothing. It is a ForEach row with a sentinel id instead.
         let deleted = model.labelCounts.first { $0.name == MailFlags.deleted }?.count ?? 0   // not in All Messages
         let mailboxes = [LabelCount(name: Self.all, count: model.messages.count - deleted)] + system
+        let sc = model.searchCounts
         List(selection: Binding<String?>(get: { model.selectedLabel.isEmpty ? Self.all : model.selectedLabel },
                                          set: { if let l = $0 { model.selectedLabel = l == Self.all ? "" : l } })) {
             Section("Mailboxes") {
                 ForEach(mailboxes) { l in
                     let all = l.name == Self.all
+                    let c = count(l)
                     Label(all ? "All Messages" : l.name, systemImage: all ? "tray.full" : GmailLabels.icon(l.name))
-                        .badge(l.count).tag(Optional(l.name))
+                        .opacity(sc != nil && c == 0 ? 0.45 : 1)
+                        .badge(c).tag(Optional(l.name))
                 }
             }
             if !categories.isEmpty {
                 Section("Categories") {
                     ForEach(categories) { l in
+                        let c = count(l)
                         Label(GmailLabels.categoryName(l.name), systemImage: "square.grid.2x2")
-                            .badge(l.count).tag(Optional(l.name))
+                            .opacity(sc != nil && c == 0 ? 0.45 : 1)
+                            .badge(c).tag(Optional(l.name))
                     }
                 }
             }
             if !own.isEmpty {
                 Section("Labels") {
                     ForEach(own) { l in
+                        let c = count(l)
                         Label {
                             Text(l.name)
                         } icon: {
                             Image(systemName: "tag.fill").foregroundStyle(stableColor(l.name))
                         }
-                        .badge(l.count)
+                        .opacity(sc != nil && c == 0 ? 0.45 : 1)
+                        .badge(c)
                         .tag(Optional(l.name))
                     }
                 }
