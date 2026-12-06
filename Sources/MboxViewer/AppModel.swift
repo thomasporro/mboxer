@@ -31,10 +31,10 @@ final class AppModel {
     private(set) var progress = 0.0
     private(set) var indexingFound = 0      // messages found so far while indexing
     private(set) var indexingName = ""      // mailbox being opened
-    private(set) var info = ""
+    var info = ""   // status-bar line; set by the model only (internal so AppModel+Actions can write it)
     private(set) var bodySearching = false
     private(set) var bodyIndexProgress: Double?      // non-nil while the body index builds
-    private(set) var exportProgress: (done: Int, total: Int)?
+    var exportProgress: (done: Int, total: Int)?   // set by the model only (AppModel+Actions)
     var errorMessage: String?
     var errorTitle = "Couldn't Open Mailbox"
     var previewURL: URL?
@@ -63,7 +63,7 @@ final class AppModel {
     }
     /// Messages of the selected conversation, newest first (empty unless grouping and the thread has several).
     private(set) var threadMessages: [MessageMeta] = []
-    @ObservationIgnored private var threadIDs: [String: [Int]] = [:]
+    @ObservationIgnored private(set) var threadIDs: [String: [Int]] = [:]
 
     @ObservationIgnored private var byID: [MessageMeta] = []
     @ObservationIgnored private var fields: [SearchFields] = []
@@ -71,7 +71,7 @@ final class AppModel {
     @ObservationIgnored private var bodyIndex: BodyIndex?
     @ObservationIgnored private var bodyIndexFlag: CancelFlag?
     @ObservationIgnored private var bodySearchTask: Task<Void, Never>?
-    @ObservationIgnored private var exportFlag: CancelFlag?
+    @ObservationIgnored var exportFlag: CancelFlag?   // the running .eml export (AppModel+Actions)
     @ObservationIgnored private var openFlag: CancelFlag?
     @ObservationIgnored private var filterTask: Task<Void, Never>?
     @ObservationIgnored private var sortTask: Task<Void, Never>?   // the open in progress; a newer open or close() cancels it
@@ -352,234 +352,7 @@ final class AppModel {
             self.refilter()
         }
     }
-
-    // MARK: message commands
-
-    /// What the reader shows: the whole conversation or the single email.
-    var shownMessages: [ParsedMessage] {
-        guard selection.count == 1 else { return [] }
-        if !threadMessages.isEmpty { return conversation?.map(\.msg) ?? [] }
-        return reading.map { [$0] } ?? []
-    }
-    /// The newest email in the reader (the one Load Remote Images applies to).
-    var newestShownID: Int? { threadMessages.isEmpty ? readingID : conversation?.last?.id }
-    /// Load Remote Images has something to do: the shown email asks for remote pictures not loaded yet.
-    func canLoadRemoteImages(always: Bool) -> Bool {
-        !always && newestShownID != nil && remoteImagesID != newestShownID && shownMessages.contains(where: \.hasRemoteImages)
-    }
-
-    /// Selects the next (+1) or previous (-1) row of the list; the first row when nothing is selected.
-    func step(_ d: Int) {
-        guard !filtered.isEmpty else { return }
-        let i = selection.count == 1 ? filtered.firstIndex { selection.contains($0.id) } : nil
-        let j = i.map { min(max($0 + d, 0), filtered.count - 1) } ?? 0
-        selection = [filtered[j].id]
-    }
-
-    /// Quick Look one message (default: the selected one) as an .eml; Mail's previewer draws it.
-    func quickLook(_ id: Int? = nil) {
-        guard let file, let id = id ?? (selection.count == 1 ? selection.first : nil), let m = meta(id) else { return }
-        clearPreviews()
-        let dir = Self.previewDir.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        do {
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
-                                                    attributes: [.posixPermissions: 0o700])
-            previewURL = try Exporter.export(file, [m], to: dir).first
-        } catch {
-            errorTitle = "Couldn't Preview Message"
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    // MARK: export
-
-    /// Exports `rows` (the right-clicked rows), or the selection.
-    func exportSelected(_ rows: Set<Int>? = nil) {
-        let ids = messageIDs(rows ?? selection)
-        let metas = messages.filter { ids.contains($0.id) }
-        guard let file, !metas.isEmpty, exportProgress == nil else { return }
-        Task { if let dir = await chooseFolder(prompt: "Export") { export(file, metas, to: dir) } }
-    }
-
-    private func export(_ file: MboxFile, _ metas: [MessageMeta], to dir: URL) {
-        guard exportProgress == nil else { return }
-        let flag = CancelFlag()
-        exportFlag = flag
-        exportProgress = (0, metas.count)
-        Task.detached(priority: .userInitiated) { [weak self] in
-            var urls: [URL] = []
-            var failure: Error?
-            for (i, m) in metas.enumerated() {
-                if flag.cancelled { break }
-                do { urls += try Exporter.export(file, [m], to: dir) } catch { failure = error; break }
-                if i % 20 == 0 { await self?.setExportProgress(i + 1, metas.count) }
-            }
-            await self?.finishExport(urls, dir: dir, failure: failure)
-        }
-    }
-
-    /// The emails in the reader, oldest first: the conversation, or the one email.
-    var shownItems: [ConversationItem] {
-        guard selection.count == 1 else { return [] }
-        if !threadMessages.isEmpty { return conversation ?? [] }
-        guard let id = readingID, let m = meta(id), let msg = reading else { return [] }
-        return [ConversationItem(meta: m, msg: msg)]
-    }
-
-    /// The open mailbox's file name, without .mbox.
-    var mailboxName: String { file?.url.deletingPathExtension().lastPathComponent ?? "" }
-
-    /// Exports what the reader shows: the newest email or the whole conversation, as one PDF or as .eml files.
-    func exportShown(conversation whole: Bool, pdf: Bool) {
-        let all = shownItems
-        guard let newest = all.last else { return }
-        export(whole ? all : [newest], pdf: pdf)
-    }
-
-    /// Exports one message of the reader (by message id) as a PDF or an .eml file.
-    func exportMessage(_ id: Int, pdf: Bool) {
-        if let it = shownItems.first(where: { $0.id == id }) { export([it], pdf: pdf) }
-    }
-
-    /// Saves `items` as one PDF (save panel) or as .eml files (folder panel), then shows them in Finder.
-    func export(_ items: [ConversationItem], pdf: Bool) {
-        guard let file, let newest = items.last, exportProgress == nil else { return }
-        if !pdf {
-            Task { if let dir = await chooseFolder(prompt: "Export") { export(file, items.map(\.meta), to: dir) } }
-            return
-        }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.pdf]
-        panel.canCreateDirectories = true
-        panel.nameFieldStringValue = (Exporter.emlName(newest.meta) as NSString).deletingPathExtension + ".pdf"
-        Task {
-            guard let url = await runSheet(panel) else { return }
-            exportProgress = (0, 1)
-            do {
-                try await PDFExport.write(items, mailbox: mailboxName, to: url)
-                NSWorkspace.shared.activateFileViewerSelecting([url])
-                info = "Exported \(url.lastPathComponent)"
-            } catch {
-                errorTitle = "Couldn't Export PDF"
-                errorMessage = error.localizedDescription
-            }
-            exportProgress = nil
-        }
-    }
-
-    /// In conversation mode a row stands for its whole thread.
-    func messageIDs(_ rows: Set<Int>) -> Set<Int> {
-        groupThreads ? Set(rows.flatMap { id in meta(id).flatMap { threadIDs[$0.thread] } ?? [id] }) : rows
-    }
-
-    /// Saves the attachments of right-clicked rows; parses those messages off the main thread first.
-    func saveAttachments(of rows: Set<Int>) {
-        guard let file else { return }
-        let metas = messageIDs(rows).compactMap(meta).filter { !$0.attachments.isEmpty }
-        guard !metas.isEmpty else { return }
-        Task {
-            let parts = await Task.detached(priority: .userInitiated) {
-                metas.flatMap { ParsedMessage(data: file.rawMessage($0)).attachments }
-            }.value
-            saveAll(parts)
-        }
-    }
-
-    func cancelExport() { exportFlag?.cancelled = true }
-
-    private func setExportProgress(_ done: Int, _ total: Int) {
-        if exportProgress != nil { exportProgress = (done, total) }
-    }
-
-    private func finishExport(_ urls: [URL], dir: URL, failure: Error?) {
-        exportProgress = nil
-        exportFlag = nil
-        if let failure {
-            errorTitle = "Export Stopped"
-            errorMessage = "\(urls.count) messages were exported before an error: \(failure.localizedDescription)"
-        }
-        if urls.count > 0 && urls.count <= 200 {
-            NSWorkspace.shared.activateFileViewerSelecting(urls)
-        } else if !urls.isEmpty {
-            NSWorkspace.shared.open(dir)
-        }
-        info = "Exported \(urls.count) .eml file\(urls.count == 1 ? "" : "s")"
-    }
-
-    // MARK: attachments
-
-    private static var previewDir: URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("MboxViewer-Preview", isDirectory: true)
-    }
-
-    /// Quick Look needs a file: decode (off the main thread) into a private temp folder, cleared on next preview and at quit.
-    func preview(_ part: MimePart) {
-        clearPreviews()
-        let dir = Self.previewDir.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        Task {
-            do {
-                previewURL = try await Task.detached(priority: .userInitiated) {
-                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
-                                                            attributes: [.posixPermissions: 0o700])
-                    return try Exporter.saveAttachments([part], to: dir).first
-                }.value
-            } catch {
-                errorTitle = "Couldn't Preview Attachment"
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    func clearPreviews() {
-        try? FileManager.default.removeItem(at: Self.previewDir)
-    }
-
-    func save(_ part: MimePart) {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = part.displayName
-        Task {
-            guard let url = await runSheet(panel) else { return }
-            do {
-                try await Task.detached(priority: .userInitiated) { try part.decodedData().write(to: url, options: .atomic) }.value
-            } catch {
-                errorTitle = "Couldn't Save Attachment"
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    func saveAll(_ parts: [MimePart]) {
-        guard !parts.isEmpty else { return }
-        Task {
-            guard let dir = await chooseFolder(prompt: "Save") else { return }
-            do {
-                let urls = try await Task.detached(priority: .userInitiated) { try Exporter.saveAttachments(parts, to: dir) }.value
-                NSWorkspace.shared.activateFileViewerSelecting(urls)
-            } catch {
-                errorTitle = "Couldn't Save Attachments"
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
 }
-
-/// Runs a save/open panel as a sheet on the main window (a free panel when there is none).
-@MainActor
-func runSheet(_ panel: NSSavePanel) async -> URL? {
-    if let w = NSApp.mainWindow { return await panel.beginSheetModal(for: w) == .OK ? panel.url : nil }
-    return panel.runModal() == .OK ? panel.url : nil
-}
-
-@MainActor
-func chooseFolder(prompt: String) async -> URL? {
-    let panel = NSOpenPanel()
-    panel.canChooseFiles = false
-    panel.canChooseDirectories = true
-    panel.canCreateDirectories = true
-    panel.prompt = prompt
-    return await runSheet(panel)
-}
-
 
 /// Lets at most `limit` callers run at once; the rest wait in order.
 @MainActor
