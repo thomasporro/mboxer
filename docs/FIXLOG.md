@@ -103,3 +103,12 @@ Fix: one rule in MboxCore (`MailFlags.isUnread`) for rows and `is:unread`: an Un
 (Inbox, archive, Spam, Trash); sent mail, chats and mailboxes with no read state are never unread. Checked on the real file's
 label counts: 8,486 received messages without Opened.
 Rule: Read a flag from one shared function in MboxCore; check a fixture's labels against the real file's label counts (mboxcheck --labels).
+
+## One broken email swallowed the next card
+Symptom: in a conversation, an email with unbalanced HTML (an open `<table>`, a stray `</div>`) pulled the following emails
+inside its card, or closed the card early.
+Cause: every card's HTML body is pasted into one page; nothing kept an email's tags inside its own card.
+Fix: `HTMLBalance.balance` (MboxCore) drops closing tags with nothing open and closes what is left open (never `p`, `td`, `li`…
+whose end the browser infers), before quote folding; PDF export does the same per article. Well-formed HTML is unchanged
+(the conversation and reader snapshots are byte-identical).
+Rule: Never paste one email's HTML next to another's without balancing it first.

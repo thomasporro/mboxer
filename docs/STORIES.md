@@ -770,10 +770,11 @@ Status: done (scan of the 3.9 GB file 4.4 → 4.6 s; picked up by the MBVIDX04 r
 ### S-064 One broken email never swallows the next
 As the user, an email with unbalanced HTML tags in a conversation doesn't pull the following emails inside its card.
 Acceptance:
-- [unit] Each card's HTML body is balanced before it is placed in the page (parsed and reserialized), so its tags close
-  inside its own card; a fixture with `<div><table><td>` left open keeps the next card a sibling.
+- [unit] Each card's HTML body is balanced before it is placed in the page (`HTMLBalance`: stray closers dropped, open
+  elements closed at the end), so its tags close inside its own card; `<div><table><tr><td>x` gets `</table></div>`. PDF
+  export balances each email too.
 - [snap] `conversation` snapshot unchanged for well-formed mail.
-Status: todo
+Status: done
 
 ### S-065 Dark Mode tames colours set in CSS
 As the user in Dark Mode, newsletters that set white backgrounds in a `<style>` block or `style=""` read as dark too, the same

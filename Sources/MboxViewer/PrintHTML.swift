@@ -59,7 +59,7 @@ enum PrintHTML {
         if it.msg.security == .encrypted {
             body = "<p class=\"p-dim\">This email is encrypted. MboxViewer can't read it. Export it as an email file (.eml) and open it in Mail with your key.</p>"
         } else if let h = it.msg.displayHTML, !h.isEmpty {
-            body = h
+            body = HTMLBalance.balance(h)   // stays inside its own article (S-064)
         } else if let t = it.msg.plainText, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             body = "<pre>\(esc(t))</pre>"
         } else {
