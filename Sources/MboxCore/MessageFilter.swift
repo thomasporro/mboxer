@@ -17,6 +17,13 @@ public struct TopSender: Hashable, Sendable {
     public let name: String, addr: String, count: Int
 }
 
+/// Match counts per label (and All Messages) for an active search across the whole mailbox (S-050).
+public struct SearchCounts: Equatable, Sendable {
+    public let all: Int
+    public let labels: [String: Int]
+    public init(all: Int = 0, labels: [String: Int] = [:]) { self.all = all; self.labels = labels }
+}
+
 /// Which messages the list shows: label, then query (header fields plus body-index hits per word),
 /// then optionally one row per conversation. Keeps the order of `messages`.
 public enum MessageFilter {
@@ -35,6 +42,20 @@ public enum MessageFilter {
         var newest: [String: MessageMeta] = [:]
         for m in matches where (newest[m.thread]?.sortDate ?? .distantPast) <= m.sortDate { newest[m.thread] = m }
         return matches.filter { newest[$0.thread]?.id == $0.id }
+    }
+
+    /// Match counts per label across the whole mailbox for an active search (ignoring the currently selected label).
+    public static func labelCounts(_ messages: [MessageMeta], query: SearchQuery, hits: [String: Set<Int>],
+                                   fields: [SearchFields]) -> SearchCounts {
+        guard !query.isEmpty else { return SearchCounts() }
+        let hideDeleted = !query.mentionsLabel("deleted")
+        var all = 0
+        var byLabel: [String: Int] = [:]
+        for m in messages where query.matches(fields[m.id], body: { hits[$0]?.contains(m.id) == true }) {
+            if !(hideDeleted && m.isDeleted) { all += 1 }
+            for l in m.labels { byLabel[l, default: 0] += 1 }
+        }
+        return SearchCounts(all: all, labels: byLabel)
     }
 
     /// Most frequent senders (by lowercased address) among `rows`; ties by address.
