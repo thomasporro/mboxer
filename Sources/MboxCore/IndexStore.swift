@@ -2,7 +2,7 @@ import Foundation
 
 /// Saved indexes live in Application Support, named by the mailbox's size, mtime and a hash of its first 64 KB,
 /// so a mailbox that is moved or renamed (mtime kept) reuses its index.
-/// shortcut: an index whose mailbox changed is never deleted; prune by age if the folder grows.
+/// Old indexes are deleted when the mailbox at their path changes, and after 90 days unused (`prune`, S-059).
 public enum IndexStore {
     static let magic: UInt64 = 0x4D42_5649_4458_3033  // "MBVIDX03": labels include Thunderbird/Status flags (S-043)
 
@@ -43,7 +43,9 @@ public enum IndexStore {
         let st = try stamp(f)
         let url = baseURL(st).appendingPathExtension("index")
         removeLegacy(path)
+        record(path, base: url.deletingPathExtension().lastPathComponent)
         if let d = try? Data(contentsOf: url), let msgs = decode(d, st) {
+            markUsed(url.deletingPathExtension().lastPathComponent)
             return (MboxIndex(path: path, messages: msgs), true)
         }
         let idx = MboxIndex(path: path, messages: MboxScanner.scan(f.data, progress: progress, isCancelled: isCancelled))
@@ -62,6 +64,57 @@ public enum IndexStore {
         let v = (0 ..< 5).map { i in d.withUnsafeBytes { UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: i * 8, as: UInt64.self)) } }
         guard v[0] == magic, v[1] == st.size, v[2] == st.mtime, v[3] == st.head else { return nil }
         return Int(v[4])
+    }
+
+    // MARK: cleanup (S-059)
+
+    /// Which index each mailbox path last used, so a changed mailbox's old index can be deleted.
+    static func manifestURL(_ dir: URL) -> URL { dir.appendingPathComponent("paths.json") }
+
+    static func readManifest(_ dir: URL) -> [String: String] {
+        (try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: manifestURL(dir)))) ?? [:]
+    }
+
+    /// Notes that `path` now uses index `base`; the index it used before goes, unless another path still uses it.
+    static func record(_ path: String, base: String, in dir: URL = directory) {
+        var m = readManifest(dir)
+        let old = m[path]
+        guard old != base else { return }
+        m[path] = base
+        if let old, !m.values.contains(old) { remove(old, in: dir) }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(m).write(to: manifestURL(dir), options: .atomic)
+    }
+
+    /// An index's age counts from its last use, not its creation.
+    static func markUsed(_ base: String, in dir: URL = directory) {
+        for ext in ["index", "body"] {
+            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: dir.appendingPathComponent(base + "." + ext).path)
+        }
+    }
+
+    static func remove(_ base: String, in dir: URL) {
+        for ext in ["index", "body", "body.tmp"] { try? FileManager.default.removeItem(at: dir.appendingPathComponent(base + "." + ext)) }
+    }
+
+    /// Deletes indexes unused for `maxAge` (a deleted mailbox, or one moved and not opened since: it rescans once).
+    /// Returns how many indexes it deleted. A mailbox's own path is never checked: a moved mailbox keeps its index.
+    @discardableResult
+    public static func prune(maxAge: TimeInterval = 90 * 86_400, now: Date = Date(), in dir: URL = directory) -> Int {
+        let fm = FileManager.default
+        guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return 0 }
+        var newest: [String: Date] = [:]
+        for f in files where f.lastPathComponent != "paths.json" {
+            let base = String(f.lastPathComponent.prefix { $0 != "." })
+            let d = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
+            newest[base] = max(newest[base] ?? .distantPast, d)
+        }
+        let old = Set(newest.filter { now.timeIntervalSince($0.value) > maxAge }.keys)
+        guard !old.isEmpty else { return 0 }
+        old.forEach { remove($0, in: dir) }
+        let m = readManifest(dir).filter { !old.contains($0.value) }
+        try? JSONEncoder().encode(m).write(to: manifestURL(dir), options: .atomic)
+        return old.count
     }
 
     /// Indexes before M4 were JSON named by a hash of the path.
