@@ -1,0 +1,36 @@
+From anna@example.com Mon Nov 30 09:12:00 2026
+From: Anna Rossi <anna@example.com>
+To: Me <me@example.com>
+Subject: Kitchen quote
+Date: Mon, 30 Nov 2026 09:12:00 +0100
+Message-Id: <a1@example.com>
+Mime-Version: 1.0 (Mac OS X Mail 16.0)
+Content-Type: text/plain; charset=us-ascii
+
+Here is the updated quote.
+
+Anna
+
+From me@example.com Mon Nov 30 11:40:00 2026
+From: Me <me@example.com>
+To: Anna Rossi <anna@example.com>
+Subject: Re: Kitchen quote
+Date: Mon, 30 Nov 2026 11:40:00 +0100
+Message-Id: <a2@example.com>
+In-Reply-To: <a1@example.com>
+References: <a1@example.com>
+Mime-Version: 1.0 (Mac OS X Mail 16.0)
+Content-Type: text/plain; charset=us-ascii
+
+Thanks, I'll look tonight.
+
+From sara@example.org Sat Dec 05 20:45:00 2026
+From: Sara Verdi <sara@example.org>
+To: Me <me@example.com>
+Subject: Dinner on Saturday?
+Date: Sat, 05 Dec 2026 20:45:00 +0100
+Message-Id: <a3@example.org>
+Content-Type: text/plain; charset=us-ascii
+
+Are you free on Saturday?
+
