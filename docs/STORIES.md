@@ -733,7 +733,7 @@ Acceptance:
 - [unit] Without `X-GM-THRID`, a reply whose only link is `In-Reply-To` to a message that is itself a reply joins that
   message's conversation (root found by following parents), whatever order the messages appear in the file.
 - [unit] Messages with no `References`, no `In-Reply-To` and no thread id stay alone; Gmail mailboxes keep using `X-GM-THRID`.
-Status: todo
+Status: done (index format MBVIDX04: every mailbox reindexes once)
 
 ## M10 Find mail from Finder
 

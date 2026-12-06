@@ -125,7 +125,7 @@ public enum MboxScanner {
                     progress?(Double(pos) / Double(n) * 0.7, starts.count)
                 }
             }
-            func metaAt(_ k: Int) -> MessageMeta {
+            func metaAt(_ k: Int) -> (MessageMeta, ThreadLink) {
                 let s = starts[k]
                 let lineEnd = memchr(p + s, 10, n - s).map { offset(p, $0) } ?? n
                 var fromLineEnd = lineEnd
@@ -138,7 +138,7 @@ public enum MboxScanner {
                 return meta(id: k, p, msgStart, msgEnd, fromLine: fromLine)
             }
             // Headers and attachment names per message, on all cores, in chunks so cancel and progress stay responsive.
-            var out = [MessageMeta?](repeating: nil, count: starts.count)
+            var out = [(MessageMeta, ThreadLink)?](repeating: nil, count: starts.count)
             var done = 0
             while done < starts.count {
                 if isCancelled() { return [] }
@@ -150,18 +150,37 @@ public enum MboxScanner {
                 done += chunk
                 progress?(0.7 + 0.3 * Double(done) / Double(starts.count), starts.count)
             }
-            return out.map { $0! }
+            var metas = out.map { $0!.0 }
+            linkThreads(&metas, out.map { $0!.1 })
+            return metas
         }
     }
 
-    static func meta(id: Int, _ p: BytePtr, _ start: Int, _ end: Int, fromLine: String) -> MessageMeta {
+    /// A message's own Message-ID, and the message it answers when In-Reply-To is its only link (no thread id, no References).
+    struct ThreadLink { var own: String?, inReplyTo: String? }
+
+    /// A reply linked only by In-Reply-To joins the conversation of the message it answers, found by following parents
+    /// to one that has References or none (S-060). Its own key (the parent's id) stays when the parent isn't in the mailbox.
+    static func linkThreads(_ ms: inout [MessageMeta], _ links: [ThreadLink]) {
+        guard links.contains(where: { $0.inReplyTo != nil }) else { return }
+        var byID: [String: Int] = [:]
+        for (i, l) in links.enumerated() { if let o = l.own, byID[o] == nil { byID[o] = i } }
+        let before = ms
+        func root(_ i: Int, _ depth: Int) -> String {
+            guard depth < 200, let p = links[i].inReplyTo, let j = byID[p], j != i else { return before[i].thread }
+            return root(j, depth + 1)
+        }
+        for i in ms.indices where links[i].inReplyTo != nil { ms[i].thread = root(i, 0) }
+    }
+
+    static func meta(id: Int, _ p: BytePtr, _ start: Int, _ end: Int, fromLine: String) -> (MessageMeta, ThreadLink) {
         let cap = min(end, start + (1 << 20))
         let he = findHeaderEnd(p, start, cap)
         let headers = MIME.parseHeaders(headerString(p, start, he?.0 ?? cap))
         func get(_ name: String) -> String? { headers.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.value }
         let failed = headers.isEmpty || (he == nil && end > cap)
         let date = MIME.parseDate(get("Date")) ?? MIME.parseDate(fromLine.split(separator: " ", maxSplits: 2).dropFirst(2).first.map(String.init))
-        return MessageMeta(id: id, offset: start, length: end - start, date: date,
+        let meta = MessageMeta(id: id, offset: start, length: end - start, date: date,
                            from: MIME.decodeWords(get("From") ?? ""),
                            subject: MIME.decodeWords(get("Subject") ?? ""),
                            labels: MIME.parseLabels(get("X-Gmail-Labels")) + MailFlags.labels(get),   // Gmail's, or Thunderbird/Status flags
@@ -170,6 +189,7 @@ public enum MboxScanner {
                            sender: MIME.displayNames(get("From") ?? "").first ?? "",
                            to: ["To", "Cc", "Bcc"].compactMap { get($0).map(MIME.decodeWords) }.joined(separator: ", "),
                            attachments: attachmentNames(p, start, end))
+        return (meta, threadLink(get))
     }
 
     /// File names from every filename= / filename*= parameter in the message.
@@ -203,15 +223,22 @@ public enum MboxScanner {
         return out
     }
 
-    /// shortcut: without X-GM-THRID, a reply that has only In-Reply-To (no References) to a non-root
-    /// message starts its own group; full JWZ threading would fix that if non-Gmail mailboxes matter.
+    /// Gmail's thread id, else the first References id (the root), else In-Reply-To (resolved further by `linkThreads`),
+    /// else the message's own id.
     static func threadKey(_ get: (String) -> String?, id: Int) -> String {
         if let t = get("X-GM-THRID")?.trimmingCharacters(in: .whitespaces), !t.isEmpty { return "gm:" + t }
-        func firstID(_ s: String?) -> String? {
-            guard let s, let a = s.firstIndex(of: "<"), let b = s[a...].firstIndex(of: ">") else { return nil }
-            return s[a...b].lowercased()
-        }
         return firstID(get("References")) ?? firstID(get("In-Reply-To")) ?? firstID(get("Message-ID")) ?? "#\(id)"
+    }
+
+    static func threadLink(_ get: (String) -> String?) -> ThreadLink {
+        let gm = get("X-GM-THRID")?.trimmingCharacters(in: .whitespaces).isEmpty == false
+        return ThreadLink(own: firstID(get("Message-ID")),
+                          inReplyTo: gm || firstID(get("References")) != nil ? nil : firstID(get("In-Reply-To")))
+    }
+
+    static func firstID(_ s: String?) -> String? {
+        guard let s, let a = s.firstIndex(of: "<"), let b = s[a...].firstIndex(of: ">") else { return nil }
+        return s[a...b].lowercased()
     }
 }
 
