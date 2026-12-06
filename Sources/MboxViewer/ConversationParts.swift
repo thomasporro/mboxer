@@ -16,7 +16,7 @@ extension ConversationHTML {
         if let h = msg.displayHTML, !(options.preferPlain && msg.plainText != nil) {
             // Balanced first, so its tags close inside its own card and never nest the next one (S-064).
             body = forward ? HTMLBalance.balance(h) : Quote.collapse(HTMLBalance.balance(h), id: id)
-            simple = isSimple(h)
+            simple = DarkMode.isSimple(h)
         } else {
             let t = msg.plainText ?? ""
             if !forward, let q = Quote.textStart(t) {

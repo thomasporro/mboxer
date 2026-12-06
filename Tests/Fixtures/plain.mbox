@@ -31,3 +31,22 @@ Invoice in the portal.
 
 Luca
 
+
+From news@example.org Fri Dec 04 09:00:00 2026
+From: Garden Club <news@example.org>
+To: Me <me@example.com>
+Subject: Garden Club newsletter
+Date: Fri, 04 Dec 2026 09:00:00 +0100
+Message-ID: <p4@example.org>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><head><style>
+body { background: #ffffff }
+.card { background-color: #f7f7f7; color: #222222; padding: 12px }
+h1 { color: #111111 }
+</style></head><body>
+<div class="card"><h1>December in the garden</h1>
+<p>Plant garlic before the first frost, and bring the lemon tree indoors.</p>
+<p><a href="https://example.org/events">See this month's events</a></p></div>
+</body></html>

@@ -26,3 +26,15 @@ import Testing
     #expect(HTMLBalance.balance("<style>p { color: red }") == "<style>p { color: red }</style>")
     #expect(HTMLBalance.balance("<DIV>x</Div>") == "<DIV>x</Div>")
 }
+
+@Test func darkModeReadsCSSBackgrounds() {
+    #expect(DarkMode.isSimple("<p>hi</p>"))
+    #expect(DarkMode.isSimple(##"<table bgcolor="#FFFFFF"><td style="background-color: #fafafa !important">x</td></table>"##))
+    // <style> rules: the value ends at "}" or a line break, not at the next ";".
+    #expect(DarkMode.isSimple("<style>body{background:#fff}\n.box{background-color:rgb(250,250,250)}\n</style><div class=box>x</div>"))
+    #expect(DarkMode.isSimple("<style>\n  .wrap { background: white }\n</style>"))
+    // Designed: dark or saturated backgrounds, or pictures, keep their colours.
+    #expect(!DarkMode.isSimple("<style>.hero{background:#1a73e8}</style>"))
+    #expect(!DarkMode.isSimple(#"<div style="background: url(hero.png) #fff">x</div>"#))
+    #expect(!DarkMode.isSimple(##"<td bgcolor="#202124">x</td>"##))
+}

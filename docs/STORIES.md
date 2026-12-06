@@ -782,8 +782,9 @@ way inline `bgcolor` already does.
 Acceptance:
 - [unit] Light backgrounds from `style` attributes and `<style>` rules (`background`, `background-color`) are darkened and
   dark text on them lightened by the same rule as inline `bgcolor`; designed emails with dark or saturated colours stay as sent.
-- [snap] `reader` snapshot in Dark Mode with a fixture newsletter that uses a `<style>` white background.
-Status: todo
+- [snap] `reader` snapshot in Dark Mode with a fixture newsletter that uses a `<style>` white background
+  (`MBOXVIEWER_READER=Garden FIXTURE=Tests/Fixtures/plain.mbox scripts/snap.sh reader`).
+Status: done
 
 ### S-066 PDFs include forwarded emails and invitations
 As the user, exporting a conversation as PDF prints forwarded emails as an inset and invitations as an event card, as the reader shows them.

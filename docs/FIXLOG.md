@@ -112,3 +112,11 @@ Fix: `HTMLBalance.balance` (MboxCore) drops closing tags with nothing open and c
 whose end the browser infers), before quote folding; PDF export does the same per article. Well-formed HTML is unchanged
 (the conversation and reader snapshots are byte-identical).
 Rule: Never paste one email's HTML next to another's without balancing it first.
+
+## Newsletters styled with a `<style>` block stayed white in Dark Mode
+Symptom: an email whose white background came from a `<style>` rule (`body { background: #fff }`) kept its bright colours
+in Dark Mode, while the same email with inline `bgcolor` was recoloured.
+Cause: the background check read a CSS value up to the next `;`, quote or `>`; in a rule like `{background:#fff}` it ran on
+past `}` and the line break into the next rule, so the value never looked white.
+Fix: a value also ends at `}` or a line break; the check moved to MboxCore (`DarkMode.isSimple`) with tests.
+Rule: When reading CSS values with a pattern, stop at every rule and declaration boundary: `;`, `}`, quotes and line ends.
