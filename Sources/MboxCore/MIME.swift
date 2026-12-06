@@ -21,6 +21,10 @@ public struct MimePart: @unchecked Sendable {
         (disposition?.1["filename"] ?? params["name"]).map(MIME.decodeWords).flatMap { $0.isEmpty ? nil : $0 }
     }
     public var isAttachment: Bool { disposition?.0 == "attachment" || filename != nil || mimeType == "message/rfc822" }
+    public var isTNEF: Bool {
+        mimeType == "application/ms-tnef" || mimeType == "application/vnd.ms-tnef"
+            || filename?.lowercased() == "winmail.dat"
+    }
     public var contentID: String? {
         header("Content-ID")?.trimmingCharacters(in: CharacterSet(charactersIn: "<> \t"))
     }
@@ -78,6 +82,12 @@ public struct ParsedMessage: @unchecked Sendable {
         }
         plainText = plain?.decodedText()
         html = htmlPart?.decodedText()
+        // Outlook winmail.dat: unpack attached files so they show as ordinary attachments; keep formatting-only ones as-is.
+        att = att.flatMap { p -> [MimePart] in
+            guard p.isTNEF else { return [p] }
+            let unpacked = TNEF.extract(p.decodedData())
+            return unpacked.isEmpty ? [p] : unpacked.map(\.asMimePart)
+        }
         attachments = att
         // Plain-text mail with pictures goes through the HTML view too, so images (and GIF animation) show.
         let hasImages = att.contains { $0.mimeType.hasPrefix("image/") }

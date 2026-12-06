@@ -31,10 +31,12 @@ extension ConversationHTML {
             !(p.contentID.map { !$0.isEmpty && (msg.html ?? "").contains("cid:\($0)") } ?? false)
         }.map { j, p in
             let size = ByteCountFormatter.string(fromByteCount: Int64(p.approximateSize), countStyle: .file)
-            let name = esc(p.displayName)
-            return "<span class=\"mbv-att\"><a class=\"mbv-open\" href=\"mboxviewer-open:\(k)/\(offset + j)\" title=\"Preview \(name)\" aria-label=\"Preview \(name), \(size)\">"
-                + "<span aria-hidden=\"true\">📎</span><span class=\"mbv-name\">\(name)</span><span class=\"mbv-size\">\(size)</span></a>"
-                + "<a class=\"mbv-dl\" href=\"mboxviewer-save:\(k)/\(offset + j)\" title=\"Save \(name)…\" aria-label=\"Save \(name)\">↓</a></span>"
+            let label = esc(p.isTNEF ? "winmail.dat (Outlook formatting)" : p.displayName)
+            let openTitle = p.isTNEF ? "Outlook formatting only, no files inside" : "Preview \(label)"
+            let saveName = esc(p.displayName)
+            return "<span class=\"mbv-att\"><a class=\"mbv-open\" href=\"mboxviewer-open:\(k)/\(offset + j)\" title=\"\(openTitle)\" aria-label=\"Preview \(label), \(size)\">"
+                + "<span aria-hidden=\"true\">📎</span><span class=\"mbv-name\">\(label)</span><span class=\"mbv-size\">\(size)</span></a>"
+                + "<a class=\"mbv-dl\" href=\"mboxviewer-save:\(k)/\(offset + j)\" title=\"Save \(saveName)…\" aria-label=\"Save \(saveName)\">↓</a></span>"
         }.joined()
     }
 
