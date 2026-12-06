@@ -53,27 +53,11 @@ extension Commands {
         return url
     }
 
-    /// The messages' original bytes, each after its own "From " line, as a new mbox file.
+    /// The messages as a new mbox file (`Exporter.writeMbox`), with the CLI's errors.
     static func writeMbox(_ box: Box, _ metas: [MessageMeta], to url: URL) throws {
-        let fm = FileManager.default
-        guard !fm.fileExists(atPath: url.path) else { throw CLIError.invalid("\(url.path) exists. Choose a new file name") }
-        try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        guard fm.createFile(atPath: url.path, contents: nil), let h = try? FileHandle(forWritingTo: url) else {
-            throw CLIError.invalid("can't write \(url.path)")
-        }
-        defer { try? h.close() }
-        let data = box.file.data
-        for m in metas {
-            // The separator line ends just before the message; walk back to its start.
-            var start = m.offset - 1
-            while start > 0, data[data.startIndex + start - 1] != 10 { start -= 1 }
-            var chunk = m.offset > 0 ? Data(data[data.startIndex + Swift.max(start, 0) ..< data.startIndex + m.offset])
-                : Data("From MAILER-DAEMON Thu Jan  1 00:00:00 1970\n".utf8)
-            chunk.append(data[data.startIndex + m.offset ..< data.startIndex + Swift.min(m.offset + m.length, data.count)])
-            // A blank line before the next "From " line.
-            chunk.append(contentsOf: chunk.last == 10 ? [10] : [10, 10])
-            try h.write(contentsOf: chunk)
-        }
+        guard !FileManager.default.fileExists(atPath: url.path) else { throw CLIError.invalid("\(url.path) exists. Choose a new file name") }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        do { try Exporter.writeMbox(box.file, metas, to: url) } catch { throw CLIError.invalid("can't write \(url.path)") }
     }
 
     // MARK: Runs

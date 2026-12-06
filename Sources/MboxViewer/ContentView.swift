@@ -101,11 +101,7 @@ struct ContentView: View {
         .paneCard()
     }
 
-    var mailboxName: String {
-        let l = model.selectedLabel
-        if let y = model.selectedYear { return String(y) }
-        return l.isEmpty ? "All Messages" : GmailLabels.isCategory(l) ? GmailLabels.categoryName(l) : l
-    }
+    var mailboxName: String { model.listName }
 
     var listTitle: String {
         if let saved = model.activeSavedSearch { return saved.name }
@@ -370,6 +366,7 @@ struct Reader: View {
                 if n > 1 {
                     HStack {
                         Button("Export as Email Files…") { model.exportSelected() }.disabled(model.exportProgress != nil)
+                        Button("Export as Mailbox…") { model.exportMailbox() }.disabled(model.exportProgress != nil)
                         Button("Save Attachments…") { model.saveAttachments(of: model.selection) }
                             .disabled(!model.groupThreads && model.selection.compactMap(model.meta).allSatisfy { $0.attachments.isEmpty })
                     }

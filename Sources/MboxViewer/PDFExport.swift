@@ -165,10 +165,12 @@ struct ExportMenu: View {
             switch choice {
             case .selectedRows:
                 Button("Email Files (.eml)…") { model.exportSelected() }
+                Button("Mailbox (.mbox)…") { model.exportMailbox() }
             case .conversation(let count):
                 Section("Whole Conversation (\(count) Messages)") {
                     Button("PDF…") { model.exportShown(conversation: true, pdf: true) }
                     Button("Email Files (.eml)…") { model.exportShown(conversation: true, pdf: false) }
+                    Button("Mailbox (.mbox)…") { model.exportMailbox() }
                 }
                 Section("One Message") {
                     Menu("PDF") { messages(items, pdf: true) }
