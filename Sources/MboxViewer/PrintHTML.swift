@@ -51,7 +51,7 @@ enum PrintHTML {
         }
         if !atts.isEmpty {
             rows.append(("Attachments", atts.map { p in
-                "\(esc(p.displayName)) <span class=\"p-dim\">(\(ByteCountFormatter.string(fromByteCount: Int64(p.approximateSize), countStyle: .file)))</span>"
+                "\(esc(p.isTNEF ? "winmail.dat (Outlook formatting)" : p.displayName)) <span class=\"p-dim\">(\(ByteCountFormatter.string(fromByteCount: Int64(p.approximateSize), countStyle: .file)))</span>"
             }.joined(separator: "<br>")))
         }
         let meta = rows.map { "<tr><th>\($0.0)</th><td>\($0.1)</td></tr>" }.joined()
