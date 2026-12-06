@@ -137,7 +137,7 @@ extension ContentView {
         if model.file != nil {
             ToolbarItemGroup(placement: .primaryAction) {
                 ExportMenu()   // a document icon, not the Share glyph: it saves files, it doesn't share
-                let atts = model.shownMessages.flatMap(\.attachments)
+                let atts = model.shownMessages.flatMap(\.allAttachments)
                 Button { model.saveAll(atts) } label: { Label("Save Attachments…", systemImage: "paperclip") }
                     .disabled(atts.isEmpty)
                     .help(atts.isEmpty ? "This message has no attachments" : "Save \(atts.count) attachment\(atts.count == 1 ? "" : "s") to a folder")

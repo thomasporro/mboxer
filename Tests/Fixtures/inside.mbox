@@ -1,0 +1,166 @@
+From luca@example.net Mon Nov 30 18:00:00 2026
+From: Anna Rossi <anna@example.com>
+To: Me <me@example.com>
+Subject: Fwd: Kitchen quote, final version
+Date: Mon, 30 Nov 2026 18:00:00 +0100
+Message-ID: <fw-outer@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="outer"
+
+--outer
+Content-Type: text/plain; charset=utf-8
+
+See Luca's final quote below. Shall we go ahead?
+
+Anna
+--outer
+Content-Type: message/rfc822
+Content-Disposition: attachment
+
+From: Luca Bianchi <luca@example.net>
+To: Anna Rossi <anna@example.com>
+Cc: Sara Verdi <sara@example.org>
+Subject: Kitchen quote, final version
+Date: Mon, 30 Nov 2026 17:20:00 +0100
+Message-ID: <fw-inner@example.net>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="inner"
+
+--inner
+Content-Type: text/plain; charset=utf-8
+
+Hi Anna,
+here is the final quote for the kitchen, with the new worktop.
+
+Luca
+--inner
+Content-Type: application/pdf; name="Quote 2026-11.pdf"
+Content-Disposition: attachment; filename="Quote 2026-11.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZz4+ZW5kb2JqCnRyYWlsZXI8PC9Sb290IDEg
+MCBSPj4KJSVFT0YK
+--inner--
+
+--outer--
+
+From anna@example.com Tue Dec 01 08:30:00 2026
+From: Anna Rossi <anna@example.com>
+To: Me <me@example.com>
+Subject: Invitation: Kitchen measurements, Wed 9 Dec 2026 09:00
+Date: Tue, 01 Dec 2026 08:30:00 +0100
+Message-ID: <inv@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mix"
+
+--mix
+Content-Type: multipart/alternative; boundary="alt"
+
+--alt
+Content-Type: text/plain; charset=utf-8
+
+You have been invited to Kitchen measurements.
+--alt
+Content-Type: text/calendar; charset=utf-8; method=REQUEST
+
+BEGIN:VCALENDAR
+PRODID:-//Example//Calendar//EN
+VERSION:2.0
+METHOD:REQUEST
+BEGIN:VTIMEZONE
+TZID:Europe/Rome
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:kitchen-measure-1@example.com
+SUMMARY:Kitchen measurements
+DTSTART;TZID=Europe/Rome:20261209T090000
+DTEND;TZID=Europe/Rome:20261209T100000
+LOCATION:Via Roma 12\, Milano
+ORGANIZER;CN=Anna Rossi:mailto:anna@example.com
+ATTENDEE;CN=Me;PARTSTAT=NEEDS-ACTION:mailto:me@example.com
+DESCRIPTION:Bring the floor plan.\nThe builder joins at 9:30.
+END:VEVENT
+END:VCALENDAR
+
+--alt--
+--mix
+Content-Type: application/ics; name="invite.ics"
+Content-Disposition: attachment; filename="invite.ics"
+Content-Transfer-Encoding: base64
+
+QkVHSU46VkNBTEVOREFSClBST0RJRDotLy9FeGFtcGxlLy9DYWxlbmRhci8vRU4KVkVSU0lPTjoy
+LjAKTUVUSE9EOlJFUVVFU1QKQkVHSU46VlRJTUVaT05FClRaSUQ6RXVyb3BlL1JvbWUKRU5EOlZU
+SU1FWk9ORQpCRUdJTjpWRVZFTlQKVUlEOmtpdGNoZW4tbWVhc3VyZS0xQGV4YW1wbGUuY29tClNV
+TU1BUlk6S2l0Y2hlbiBtZWFzdXJlbWVudHMKRFRTVEFSVDtUWklEPUV1cm9wZS9Sb21lOjIwMjYx
+MjA5VDA5MDAwMApEVEVORDtUWklEPUV1cm9wZS9Sb21lOjIwMjYxMjA5VDEwMDAwMApMT0NBVElP
+TjpWaWEgUm9tYSAxMlwsIE1pbGFubwpPUkdBTklaRVI7Q049QW5uYSBSb3NzaTptYWlsdG86YW5u
+YUBleGFtcGxlLmNvbQpBVFRFTkRFRTtDTj1NZTtQQVJUU1RBVD1ORUVEUy1BQ1RJT046bWFpbHRv
+Om1lQGV4YW1wbGUuY29tCkRFU0NSSVBUSU9OOkJyaW5nIHRoZSBmbG9vciBwbGFuLlxuVGhlIGJ1
+aWxkZXIgam9pbnMgYXQgOTozMC4KRU5EOlZFVkVOVApFTkQ6VkNBTEVOREFSCg==
+--mix--
+
+From marco@builder.example Wed Dec 02 10:15:00 2026
+From: Marco Neri <marco@builder.example>
+To: Me <me@example.com>
+Subject: Budget and floor plan
+Date: Wed, 02 Dec 2026 10:15:00 +0100
+Message-ID: <tnef@builder.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="tn"
+
+--tn
+Content-Type: text/plain; charset=us-ascii
+
+Please find the budget and my notes attached.
+
+Marco
+--tn
+Content-Type: application/ms-tnef; name="winmail.dat"
+Content-Disposition: attachment; filename="winmail.dat"
+Content-Transfer-Encoding: base64
+
+eJ8+IgEAAQaQCAAEAAAAAAABAAEAAgKQBgAOAAAAAAAAAAAAAAAAAAAAAAAAAAIQgAEADQAAAEJV
+REdFVH4xLlhMUwCPAwIPgAYAGwAAAFBLAwQgZmFrZSBzcHJlYWRzaGVldCBieXRlc1gJAgWQBgAs
+AAAAAQAAAB4ABzcBAAAAGQAAAEJ1ZGdldCBraXRjaGVuIDIwMjcueGxzeAAAAADACAICkAYADgAA
+AAAAAAAAAAAAAAAAAAAAAAACEIABAA0AAABGTE9PUlB+MS5UWFQArwMCD4AGAB4AAABXYWxsIEE6
+IDMuMjAgbQpXYWxsIEI6IDIuNzUgbQpUBwIFkAYAKAAAAAEAAAAeAAc3AQAAABUAAABGbG9vciBw
+bGFuIG5vdGVzLnR4dAAAAAAXCA==
+--tn--
+
+From sara@example.org Thu Dec 03 12:00:00 2026
+From: Sara Verdi <sara@example.org>
+To: Me <me@example.com>
+Subject: Signed: contract for the kitchen
+Date: Thu, 03 Dec 2026 12:00:00 +0100
+Message-ID: <signed@example.org>
+MIME-Version: 1.0
+Content-Type: multipart/signed; protocol="application/pkcs7-signature"; micalg=sha-256; boundary="sig"
+
+--sig
+Content-Type: text/plain; charset=utf-8
+
+The contract is approved. This email is signed.
+
+Sara
+--sig
+Content-Type: application/pkcs7-signature; name="smime.p7s"
+Content-Disposition: attachment; filename="smime.p7s"
+Content-Transfer-Encoding: base64
+
+MIIBACBmYWtlIHBrY3M3IHNpZ25hdHVyZQ==
+--sig--
+
+From bank@example.bank Fri Dec 04 09:00:00 2026
+From: Example Bank <bank@example.bank>
+To: Me <me@example.com>
+Subject: Your statement (encrypted)
+Date: Fri, 04 Dec 2026 09:00:00 +0100
+Message-ID: <enc@example.bank>
+MIME-Version: 1.0
+Content-Type: application/pkcs7-mime; smime-type=enveloped-data; name="smime.p7m"
+Content-Disposition: attachment; filename="smime.p7m"
+Content-Transfer-Encoding: base64
+
+MIICACBmYWtlIHBrY3M3IGVudmVsb3BlZCBkYXRhIDCCAgAgZmFrZSBwa2NzNyBlbnZlbG9wZWQg
+ZGF0YSAwggIAIGZha2UgcGtjczcgZW52ZWxvcGVkIGRhdGEgMIICACBmYWtlIHBrY3M3IGVudmVs
+b3BlZCBkYXRhIA==

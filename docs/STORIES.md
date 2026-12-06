@@ -512,7 +512,14 @@ Acceptance:
 - [unit] The attachments inside a forwarded email count for `has:attachment` and `filename:` (they're in the file).
 - [snap] The forwarded email shows as an inset card under the body: From, Date, To/Cc, Subject, its text, its attachment chips.
 - [snap] The `.eml` chip stays, so the forwarded email can still be saved or opened in Mail.
-Status: todo
+UX:
+- Flow: select the email → its text, then the forwarded email as an inset card, open → click its header to fold it;
+  chips inside preview (click) and save (↓) like any attachment; toolbar Save Attachments… includes them
+- Surface: inline in the reader card (it is part of the email's content; a sheet or window would hide the email it came in)
+- States: forward inside a forward → nested inset, up to 3 deep, deeper ones stay `.eml` chips; no text → "(no text)"
+- Words: inset header "Forwarded Email", then labelled rows From, Date, To, Cc, Subject (the PDF's labels); chips unchanged
+- Access: the inset is a `<details>` (keyboard toggles it), `aria-label="Forwarded email from <Sender>"`
+Status: done
 
 ### S-047 See a calendar invitation as an event
 As the user, an invitation shows what, when and where at the top of the email, so I don't have to open the .ics file.
@@ -523,6 +530,14 @@ Acceptance:
 - [unit] Folded lines and escaped text (`\n`, `\,`) decode; a calendar with no event gives nothing.
 - [snap] An event block above the body: title, "Tue 1 Dec 2026, 09:00–10:00", location, organizer; a cancelled event says so.
 - [snap] The .ics chip stays (Quick Look and save).
+UX:
+- Flow: select the email → event block at the top of its card → its .ics chip still previews it in Quick Look (Calendar's view)
+- Surface: inline block at the top of the body (information that needs no action goes inline)
+- States: invitation; cancelled ("Cancelled" above the title, title struck through); reply ("Anna Rossi accepted",
+  "declined", "might attend"); all-day ("all day"); several days ("1 Dec – 3 Dec 2026"); no location or organizer → row left out
+- Words: kind line "Invitation" / "Cancelled" / "Reply"; rows "When", "Where", "Organizer"; times in the Mac's time zone,
+  "Tue 1 Dec 2026, 09:00–10:00"
+- Access: block is `role="group"` with `aria-label="Invitation: <title>"`; kind is a word, never colour alone
 Status: todo
 
 ### S-048 Open the files inside an Outlook winmail.dat
@@ -533,6 +548,13 @@ Acceptance:
   a damaged or empty one gives none.
 - [snap] Those files show as attachment chips (Quick Look, save, Save All); the winmail.dat chip is replaced by them.
 - [snap] A winmail.dat with no files keeps its chip, named "winmail.dat (Outlook formatting)".
+UX:
+- Flow: select the email → the files inside winmail.dat are chips like any attachment → click previews, ↓ saves
+- Surface: the existing attachment chips (no new UI)
+- States: files found → their chips replace the winmail.dat chip; none → chip "winmail.dat (Outlook formatting)",
+  help "Outlook formatting only, no files inside"
+- Words: file names as Outlook stored them (long names, not 8.3)
+- Access: unchanged chips
 Status: todo
 
 ### S-049 Know when an email is signed or encrypted
@@ -545,6 +567,14 @@ Acceptance:
 - [snap] A signed email shows "Signed" in its header, with help saying MboxViewer doesn't check the signature;
   its signature file is not listed as an attachment.
 - [snap] An encrypted email's body says it is encrypted and to open the .eml in Mail with its key; Export as Email File works.
+UX:
+- Flow: select the email → a "Signed" tag beside the sender (hover for what it means); an encrypted email's body says
+  what to do → toolbar Export › Email File (.eml)… → open it in Mail
+- Surface: inline tag in the card header; inline notice in the body (no alert: nothing to act on right now)
+- States: signed (S/MIME or PGP) → tag; encrypted → notice instead of text, no chips; signed and encrypted → encrypted notice
+- Words: tag "Signed", help "The sender signed this email. MboxViewer doesn't check signatures; open it in Mail to verify.";
+  notice "This email is encrypted. MboxViewer can't read it. Export it as an email file (.eml) and open it in Mail with your key."
+- Access: tag is text with a seal icon (aria-hidden), not colour alone; notice is a paragraph read in order
 Status: todo
 
 ## Later

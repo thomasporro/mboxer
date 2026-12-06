@@ -28,3 +28,8 @@
 | @name | Search by a person's name only, as sender or recipient; addresses are ignored | mention, handle |
 | Source | Where a mailbox came from: Gmail, Apple Mail, Thunderbird or another mail app; shown as "From …" under the window title | type, format, provider, kind |
 | Deleted | A message deleted in Thunderbird or another mail app but still in the file; kept out of All Messages | expunged, removed, trash |
+| Forwarded email | An email carried inside another as an attachment (message/rfc822), shown as an inset card | attached message, embedded email |
+| Invitation | A calendar event sent by email (.ics); also its cancellations and replies | meeting request, invite, event file |
+| winmail.dat | Outlook's container for formatting and attached files; the files inside show as attachments | TNEF, Outlook attachment |
+| Signed | The sender added a digital signature (S/MIME or PGP); MboxViewer shows it but doesn't check it | verified, trusted |
+| Encrypted | Only the recipient's key can read the email; MboxViewer can't show its text | locked, secure, protected |

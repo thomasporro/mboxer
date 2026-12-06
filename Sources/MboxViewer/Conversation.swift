@@ -26,7 +26,7 @@ enum ConversationHTML {
             if !hues.contains(h) { hues.append(h) }
         }
         var out = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:\">"
-            + css(topInset: topInset, hues: hues, opaque: options.opaque) + Quote.css
+            + css(topInset: topInset, hues: hues, opaque: options.opaque) + partsCSS + Quote.css
         out += "<div class=\"mbv-page\">"
         for k in items.indices.reversed() {   // newest on top, opened; k stays the index into items (attachment links)
             out += card(items[k], index: k, open: k == items.count - 1, exportButton: items.count > 1, options: options)
@@ -37,35 +37,13 @@ enum ConversationHTML {
     /// `exportButton`: a per-email Export button, in conversations only (a single email has the header's).
     static func card(_ it: ConversationItem, index k: Int, open: Bool, exportButton: Bool, options: Options) -> String {
         let m = it.meta
-        let forward = Quote.isForward(m.subject)
-        var body: String
-        var simple = true   // can be recoloured for Dark Mode
-        if let h = it.msg.displayHTML, !(options.preferPlain && it.msg.plainText != nil) {
-            // shortcut: an email with unbalanced tags can nest the next card inside its own; one WKWebView per card would isolate them.
-            body = forward ? h : Quote.collapse(h, id: "\(m.id)")
-            simple = isSimple(h)
-        } else {
-            let t = it.msg.plainText ?? ""
-            if !forward, let q = Quote.textStart(t) {
-                body = "<pre>\(esc(String(t[..<q])))</pre><details class=\"mbv-q\"><summary class=\"mbv-l\" aria-label=\"Show or hide quoted text\">•••</summary><pre>\(esc(String(t[q...])))</pre></details>"
-            } else {
-                body = "<pre>\(esc(t))</pre>"
-            }
-        }
-        if body.isEmpty { body = "<p class=\"mbv-empty\">(no text)</p>" }
+        let (body, simple) = bodyHTML(it.msg, id: "\(m.id)", forward: Quote.isForward(m.subject), options: options)
         let fromRaw = it.msg.root.header("From") ?? m.from
         let addr = emailAddress(MIME.decodeWords(fromRaw))
         let initials = initialsOf(m.sender)
         let rcpts = ["To", "Cc", "Bcc"].map { recipients($0, it.msg.root.header($0)) }.joined()
-        let atts = it.msg.attachments.enumerated().filter { _, p in
-            !(p.contentID.map { !$0.isEmpty && (it.msg.html ?? "").contains("cid:\($0)") } ?? false)
-        }.map { j, p in
-            let size = ByteCountFormatter.string(fromByteCount: Int64(p.approximateSize), countStyle: .file)
-            let name = esc(p.displayName)
-            return "<span class=\"mbv-att\"><a class=\"mbv-open\" href=\"mboxviewer-open:\(k)/\(j)\" title=\"Preview \(name)\" aria-label=\"Preview \(name), \(size)\">"
-                + "<span aria-hidden=\"true\">📎</span><span class=\"mbv-name\">\(name)</span><span class=\"mbv-size\">\(size)</span></a>"
-                + "<a class=\"mbv-dl\" href=\"mboxviewer-save:\(k)/\(j)\" title=\"Save \(name)…\" aria-label=\"Save \(name)\">↓</a></span>"
-        }.joined()
+        let atts = attachmentChips(it.msg, card: k, offset: 0)
+        let forwards = forwardedHTML(it.msg, card: k, options: options)
         let c = AvatarColor.rgb(hue: stableHue(addr))
         let bg = "rgb(\(Int(c.r * 255)),\(Int(c.g * 255)),\(Int(c.b * 255)))"
         return """
@@ -79,6 +57,7 @@ enum ConversationHTML {
         </summary>
         \(rcpts.isEmpty ? "" : "<div class=\"mbv-rcpts\">\(rcpts)</div>")
         <div class="mbv-body\(simple ? " mbv-simple" : "")">\(body)</div>
+        \(forwards)
         \(atts.isEmpty ? "" : "<div class=\"mbv-atts\" role=\"group\" aria-label=\"Attachments\">\(atts)</div>")
         </details>
         """
@@ -377,9 +356,10 @@ struct ConversationView: View {
                              enabled: model.exportProgress == nil)
             return
         }
+        // <attachment> indexes allAttachments: the email's own, then those of the emails it forwards.
         guard parts.count == 2, items.indices.contains(parts[0]),
-              items[parts[0]].msg.attachments.indices.contains(parts[1]) else { return }
-        let part = items[parts[0]].msg.attachments[parts[1]]
+              items[parts[0]].msg.allAttachments.indices.contains(parts[1]) else { return }
+        let part = items[parts[0]].msg.allAttachments[parts[1]]
         if url.scheme == "mboxviewer-save" { model.save(part) } else { model.preview(part) }
     }
 
