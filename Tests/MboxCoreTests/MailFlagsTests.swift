@@ -58,3 +58,14 @@ private func scan(_ messages: [String]) -> [MessageMeta] {
     #expect(rows("-in:deleted") == [0])
     #expect(rows("is:unread") == [])
 }
+
+@Test func recordedStatesOfferOnlyWhatTheMailboxHas() {
+    let plain = scan(["Subject: a", "Subject: b"])
+    #expect(RecordedStates(SearchFields.all(plain)) == RecordedStates())
+    let tb = scan(["X-Mozilla-Status: 0001\nSubject: read", "X-Mozilla-Status: 0000\nSubject: unread"])
+    #expect(RecordedStates(SearchFields.all(tb)) == RecordedStates(unread: true, starred: false, important: false))
+    let tbAll = scan(["X-Mozilla-Status: 0004\nX-Mozilla-Keys: $label1"])
+    #expect(RecordedStates(SearchFields.all(tbAll)) == RecordedStates(unread: true, starred: true, important: true))
+    let gmail = scan(["X-Gmail-Labels: Posta in arrivo,Aperto,Speciali"])
+    #expect(RecordedStates(SearchFields.all(gmail)) == RecordedStates(unread: true, starred: true, important: false))
+}

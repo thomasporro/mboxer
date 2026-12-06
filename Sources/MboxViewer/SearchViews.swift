@@ -108,9 +108,10 @@ struct FilterChips: View {
                 senderChip
                 timeChip
                 toggle("Has attachment", "paperclip", "has:attachment")
-                toggle("Unread", "envelope.badge", "is:unread")
-                toggle("Starred", "star", "is:starred")
-                toggle("Important", "flag", "is:important")
+                // Only states this mailbox records: a plain mbox has no read state, stars or Important (S-044).
+                if model.recorded.unread { toggle("Unread", "envelope.badge", "is:unread") }
+                if model.recorded.starred { toggle("Starred", "star", "is:starred") }
+                if model.recorded.important { toggle("Important", "flag", "is:important") }
                 Button { model.showSearchOptions = true } label: { Label("Search Options", systemImage: "slider.horizontal.3") }
                     .buttonStyle(.plain)
                     .chip(active: false)

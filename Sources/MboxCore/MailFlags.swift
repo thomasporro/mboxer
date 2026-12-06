@@ -54,3 +54,21 @@ extension MessageMeta {
     /// Deleted in Thunderbird or another mail app but still in the file: kept out of All Messages.
     public var isDeleted: Bool { labels.contains(MailFlags.deleted) }
 }
+
+/// Which states a mailbox records at all, so the list offers only filters that can match (S-044).
+public struct RecordedStates: Equatable, Sendable {
+    public var unread = false, starred = false, important = false
+    public init() {}
+    public init(unread: Bool, starred: Bool, important: Bool) { self.unread = unread; self.starred = starred; self.important = important }
+
+    /// `fields` from `SearchFields.all`: label keys are already normalized.
+    public init(_ fields: [SearchFields]) {
+        let starredKeys = Set(SearchQuery.systemLabels["starred"] ?? []), importantKeys = Set(SearchQuery.systemLabels["important"] ?? [])
+        for f in fields {
+            if !unread, MailFlags.isUnread(keys: f.labels) || f.labels.contains(where: { MailFlags.readKeys.contains($0) }) { unread = true }
+            if !starred, f.labels.contains(where: { starredKeys.contains($0) }) { starred = true }
+            if !important, f.labels.contains(where: { importantKeys.contains($0) }) { important = true }
+            if unread && starred && important { break }
+        }
+    }
+}
