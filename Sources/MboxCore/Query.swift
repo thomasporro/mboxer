@@ -33,19 +33,19 @@ public struct SearchQuery: Sendable {
     static let operators: Set<String> = ["from", "to", "cc", "bcc", "deliveredto", "subject", "label", "category", "in", "is",
         "has", "filename", "larger", "smaller", "size", "after", "before", "older", "newer", "older_than", "newer_than"]
 
-    /// Gmail system labels as Takeout writes them (English and Italian), by the name used in in:/is:.
-    static let systemLabels: [String: [String]] = [
-        "inbox": ["inbox", "posta-in-arrivo"], "starred": ["starred", "speciali"], "important": ["important", "importanti"],
-        "sent": ["sent", "posta-inviata"], "drafts": ["drafts", "bozze"], "draft": ["drafts", "bozze"],
-        "spam": ["spam"], "trash": ["trash", "cestino"], "chats": ["chat"], "chat": ["chat"],
-        "read": ["opened", "aperto"], "archived": ["archived", "archiviata"],
-    ]
+    /// System label keys by the name used in in:/is: (from `SystemLabel`).
+    static let systemLabels: [String: [String]] = {
+        var d = Dictionary(uniqueKeysWithValues: SystemLabel.all.map { ($0.key, $0.keys) })
+        for (alias, key) in SystemLabel.aliases { d[alias] = d[key] }
+        return d
+    }()
     static let categories: [String: [String]] = [
         "primary": ["personali", "personal", "primary"], "personal": ["personali", "personal"], "social": ["social"],
         "promotions": ["promozioni", "promotions"], "updates": ["aggiornamenti", "updates"], "forums": ["forum", "forums"],
         "purchases": ["acquisti", "purchases"], "travel": ["viaggi", "travel"],
     ]
-    static let categoryPrefixes = ["Categoria: ", "Category: ", "Category "]
+    /// How Takeout prefixes Gmail's categories ("Categoria: Promozioni"); the sidebar reads it too.
+    public static let categoryPrefixes = ["Categoria: ", "Category: ", "Category "]
 
     public init(_ s: String, now: Date = Date(), calendar: Calendar = .current) {
         var joinNext = false
