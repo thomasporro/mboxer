@@ -106,7 +106,6 @@ struct RowMarks: View {
 }
 
 extension MessageMeta {
-    var isUnread: Bool { labels.contains { $0 == "Unread" || $0 == "Non letti" } }
     var isStarred: Bool { labels.contains { $0 == "Starred" || $0 == "Speciali" } }
     /// What VoiceOver reads for a row: "Unread, starred, has attachment, from …, subject".
     var accessibilitySummary: String {

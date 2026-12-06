@@ -10,6 +10,9 @@ import Testing
     #expect(IndexStore.decode(d, st) == ms)
     #expect(IndexStore.decode(d, .init(size: st.size + 1, mtime: st.mtime, head: st.head)) == nil)   // other mailbox
     #expect(IndexStore.decode(d.dropLast(3), st) == nil)                                             // damaged
+    var old = d
+    old.replaceSubrange(0 ..< 8, with: withUnsafeBytes(of: UInt64(0x4D42_5649_4458_3032).littleEndian) { Data($0) })
+    #expect(IndexStore.decode(old, st) == nil)                                                        // MBVIDX02: rebuilt once
 }
 
 @Test func movedMailboxReusesIndex() throws {
@@ -45,7 +48,7 @@ import Testing
     let q = SearchQuery("is:unreadable"), notQ = SearchQuery("-is:unreadable")
     #expect(metas.filter { q.matches(SearchFields($0)) { _ in false } }.map(\.id) == [1])
     #expect(metas.filter { notQ.matches(SearchFields($0)) { _ in false } }.map(\.id) == [0])
-    #expect(SearchQuery("is:unread").matches(SearchFields(metas[0])) { _ in false })   // unread still means a label
+    #expect(!SearchQuery("is:unread").matches(SearchFields(metas[1])) { _ in false })   // is:unread is not is:unreadable
 }
 
 @Test func remoteImageDetection() {
