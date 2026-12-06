@@ -14,8 +14,8 @@ extension ConversationHTML {
         var body: String
         var simple = true
         if let h = msg.displayHTML, !(options.preferPlain && msg.plainText != nil) {
-            // shortcut: an email with unbalanced tags can nest the next card inside its own; one WKWebView per card would isolate them.
-            body = forward ? h : Quote.collapse(h, id: id)
+            // Balanced first, so its tags close inside its own card and never nest the next one (S-064).
+            body = forward ? HTMLBalance.balance(h) : Quote.collapse(HTMLBalance.balance(h), id: id)
             simple = isSimple(h)
         } else {
             let t = msg.plainText ?? ""
