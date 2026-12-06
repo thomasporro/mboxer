@@ -58,3 +58,14 @@ No Strong candidates.
 AppModel.swift is 547 lines (under the 600 trigger); the planned AppModel+Actions.swift move can wait. Conversation.swift is 340
 lines, mostly page CSS; moving the CSS string into its own file is the cheapest way under 300 if it grows. IndexStore moved out of
 Mbox.swift into IndexStore.swift. No Strong candidates.
+
+## Check-in 2026-12-06 (after M5 export work)
+
+AppModel.swift had grown to 629 lines (PDF and per-message export), past the 600 trigger.
+- Done (8a402f7): the planned pure move of message commands, export and attachments into `AppModel+Actions.swift`;
+  AppModel.swift is 402 lines. Cost: `threadIDs` is readable and `exportFlag`, `exportProgress`, `info` are settable
+  module-wide, because an extension in another file can't reach `private` members. Only the model writes them.
+- Done (8c760b4): PDF page breaks (`PageBreaks.cuts`) moved from PDFExport into MboxCore with 8 tests. This is the
+  logic behind the 14,400 pt fix (FIXLOG), which before this had only a manual check.
+Remaining untested app-side logic: the export menu's choices (ExportMenu) and the stale-result guards in AppModel;
+both need a debug bridge or an app test target, still Speculative. No Strong candidates.
