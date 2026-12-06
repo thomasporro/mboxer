@@ -97,6 +97,7 @@ struct ContentView: View {
 
     var mailboxName: String {
         let l = model.selectedLabel
+        if let y = model.selectedYear { return String(y) }
         return l.isEmpty ? "All Messages" : GmailLabels.isCategory(l) ? GmailLabels.categoryName(l) : l
     }
 
@@ -194,6 +195,8 @@ struct Sidebar: View {
     static let all = "\u{1}all"          // sidebar tag of All Messages (model: selectedLabel "")
     static let savedPrefix = "\u{1}saved:"
     static let boxPrefix = "\u{1}box:"
+    static let yearPrefix = "\u{1}year:"
+    @AppStorage("sidebarYearsExpanded") private var yearsExpanded = false
 
     @ViewBuilder var body: some View {
         if model.file == nil {
@@ -211,7 +214,7 @@ struct Sidebar: View {
     @ViewBuilder var folderSection: some View {
         if let folder = model.folder {
             Section(folder.name) {
-                ForEach(folder.mailboxes, id: \.self) { url in
+                ForEach(folder.mailboxes, id: \.boxTag) { url in
                     let open = url == model.openedURL
                     Label((try? MailboxSource.resolve(url).name) ?? url.lastPathComponent, systemImage: open ? "archivebox.fill" : "archivebox")
                         .fontWeight(open ? .semibold : nil)
@@ -242,11 +245,14 @@ struct Sidebar: View {
         List(selection: Binding<String?>(
             get: {
                 if let saved = model.activeSavedSearch { return Self.savedPrefix + saved.id.uuidString }
+                if let y = model.selectedYear { return Self.yearPrefix + String(y) }
                 return model.selectedLabel.isEmpty ? Self.all : model.selectedLabel
             },
             set: { tag in
                 guard let tag else { return }
-                if tag.hasPrefix(Self.boxPrefix) {
+                if tag.hasPrefix(Self.yearPrefix) {
+                    model.selectedYear = Int(tag.dropFirst(Self.yearPrefix.count))
+                } else if tag.hasPrefix(Self.boxPrefix) {
                     model.switchMailbox(URL(fileURLWithPath: String(tag.dropFirst(Self.boxPrefix.count))))
                 } else if tag.hasPrefix(Self.savedPrefix) {
                     let raw = String(tag.dropFirst(Self.savedPrefix.count))
@@ -254,6 +260,7 @@ struct Sidebar: View {
                 } else if tag == Self.all {
                     if model.activeSavedSearch?.label.isEmpty == true { model.searchText = "" }
                     model.selectedLabel = ""
+                    model.selectedYear = nil
                 } else {
                     model.selectedLabel = tag
                 }
@@ -309,6 +316,17 @@ struct Sidebar: View {
                     }
                 }
             }
+            if model.yearCounts.count > 1 {
+                // Open while a year is selected, so the selected row never hides.
+                Section("Years", isExpanded: Binding(get: { yearsExpanded || model.selectedYear != nil }, set: { yearsExpanded = $0 })) {
+                    ForEach(model.yearCounts, id: \.year.yearTag) { y in
+                        let c = sc.map { $0.years[y.year] ?? 0 } ?? y.count
+                        Label(String(y.year), systemImage: "calendar")
+                            .opacity(sc != nil && c == 0 ? 0.45 : 1)
+                            .badge(c).tag(Optional(Self.yearPrefix + String(y.year)))
+                    }
+                }
+            }
         }
     }
 }
@@ -355,3 +373,7 @@ struct Reader: View {
         }
     }
 }
+
+// The sidebar List selects rows by their ForEach id, so rows outside the label list use their selection tag as id.
+private extension Int { var yearTag: String { Sidebar.yearPrefix + String(self) } }
+private extension URL { var boxTag: String { Sidebar.boxPrefix + path } }
