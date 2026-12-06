@@ -627,6 +627,50 @@ UX:
 - Access: Return confirms, Escape cancels; sheet field focused on open; sidebar rows use `magnifyingglass` icon and label text
 Status: done
 
+## M8 Agents can use the mailbox (`mbox` CLI)
+
+`mbox` is a headless command line over MboxCore for Claude Code, Codex and scripts. It reads the same cached indexes as
+the app and never writes the mailbox. Main goal: the fewest tokens per answer. By default it prints tab-separated rows,
+short dates, sender names without addresses, bodies without quoted history and with long links shortened, and a cut-off
+with a hint. `--json` returns one JSON object. It is a separate process, not the app's socket: the mailbox is read-only,
+so there is no writer to protect, and an agent can query any mailbox without changing what the user's window shows.
+
+### S-053 Find mail from the command line
+As an agent, I search a mailbox with the app's Gmail-style query and get short rows I can act on.
+Acceptance:
+- [unit] `mbox search <query>` uses `SearchQuery` + `MessageFilter` + the body index, with `--label`, `--limit` (20),
+  `--offset`, `--sort`, `--threads` and `--cols`. It prints `id date from subject` rows, then `next: --offset N` when more exist.
+- [unit] `count`, `stats --by year|month|sender|domain|label`, `labels`, `people`, `info` and `boxes` print one short table each.
+- [unit] Without `--box`, it uses `$MBOX`, then the mailbox last opened in the app. `--box` also takes a recent mailbox's name.
+Status: todo
+
+### S-054 Read mail from the command line in few tokens
+As an agent, I read a message, a conversation, its attachments and links without paying for quoted history or tracking URLs.
+Acceptance:
+- [unit] `show <id>` prints compact headers and body text (HTML turned into text), with quoted history cut, long URLs
+  shortened to `[link N host]`, and `--max` chars (3000) with a hint when cut. `--quotes`, `--links full` and `--max 0` turn these off.
+- [unit] `thread <id>`, `atts <id>`, `att <id> <n>` (text of txt/html/csv/ics/eml/pdf/rtf/doc/docx), `links <id>`, `headers <id>` and `raw <id>`.
+- [unit] `events [query]` lists calendar invitations, found by scanning the file for `BEGIN:VCALENDAR`.
+Status: todo
+
+### S-055 Export, save searches and show results in the app
+As an agent, I save attachments and .eml files, manage saved searches, and show a message to the user in the app.
+Acceptance:
+- [unit] `save <id> [--att n] --to dir` and `export <ids>|--query q --to dir` never overwrite files and print the paths.
+- [unit] `saved list|add|rename|rm|run` edit the app's saved searches; `rm` reports what it would delete until `--yes`. The app
+  reloads saved searches when it becomes active, so it neither misses nor overwrites a change from the CLI.
+- [manual] `mbox open <id> [--query q]` opens `mboxviewer://open?...`: the app opens the mailbox, runs the search and selects the message.
+Status: todo
+
+### S-056 Agents learn `mbox` cheaply
+Acceptance:
+- [unit] `mbox help` lists every command in one line each; `mbox help <cmd>` shows options and an example; errors say what to
+  run next; exit codes 0 ok, 1 error, 2 usage, 3 not found.
+- [unit] `mbox mcp` serves the same commands as MCP tools (stdin/stdout), marked read-only or destructive.
+- [manual] `.claude/skills/mbox/SKILL.md` (under 60 lines); `build.sh` puts `mbox` in `MboxViewer.app/Contents/Helpers`;
+  `scripts/install-cli.sh` links `~/.local/bin/mbox`.
+Status: todo
+
 ## Later
 - Browse by year in the sidebar (any mailbox).
 - Open several mailboxes at once, or a folder of `.mbox` files (Apple Mail exports several mailboxes as one folder).
