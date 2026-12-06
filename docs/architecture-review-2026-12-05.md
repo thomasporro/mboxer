@@ -110,3 +110,9 @@ with tests (66 passing). No Strong candidates.
 Files: Sources/MboxViewer/AppModel.swift (open, load, finishOpen, folder, recents: ~150 lines).
 Signal: AppModel heads for 600 lines; opening is the part that grew in M4, M5 and M9.
 Proposal: `AppModel+Open.swift` extension (pure move, like `AppModel+Actions`), when AppModel passes 600 lines.
+
+## Check-in at end of M10 (Finder)
+
+New target `MboxQuickLook` (Quick Look extension, depends only on MboxCore); its data comes from `MailboxSummary` (tested).
+Spotlight items are built in MboxCore (`SpotlightItems`, tested); the app only writes them (`SpotlightIndexer`).
+No file near 600 lines. No Strong candidates.
