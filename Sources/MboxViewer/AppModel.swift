@@ -116,6 +116,8 @@ final class AppModel {
     @ObservationIgnored private(set) var threadIDs: [String: [Int]] = [:]
 
     @ObservationIgnored private var byID: [MessageMeta] = []
+    /// The reader's newest load; an older load's result is dropped (S-068).
+    @ObservationIgnored private var readerLoads = Latest()
     @ObservationIgnored private var fields: [SearchFields] = []
     @ObservationIgnored private var textHits: [String: Set<Int>] = [:]   // body-index hits per search word, kept while typing
     @ObservationIgnored private var bodyIndex: BodyIndex?
@@ -368,6 +370,7 @@ final class AppModel {
             conversation = nil
             readingID = nil
             reading = nil
+            _ = readerLoads.next()   // a load still running is now stale
             return
         }
         if groupThreads, let ids = threadIDs[m.thread], ids.count > 1 {
@@ -377,13 +380,13 @@ final class AppModel {
             conversation = nil
             readingID = nil
             reading = nil
-            let ids = metas.map(\.id)
+            let ticket = readerLoads.next()
             Task.detached(priority: .userInitiated) { [weak self] in
                 // Long conversation: show the newest email at once, then all of them.
                 let newest = ConversationItem(meta: metas[metas.count - 1], msg: ParsedMessage(data: file.rawMessage(metas[metas.count - 1])))
-                if metas.count > 5 { await self?.finishConversation([newest], of: ids) }
+                if metas.count > 5 { await self?.finishConversation([newest], ticket) }
                 let items = metas.dropLast().map { ConversationItem(meta: $0, msg: ParsedMessage(data: file.rawMessage($0))) } + [newest]
-                await self?.finishConversation(items, of: ids)
+                await self?.finishConversation(items, ticket)
             }
         } else {
             threadMessages = []
@@ -392,8 +395,8 @@ final class AppModel {
         }
     }
 
-    private func finishConversation(_ items: [ConversationItem], of ids: [Int]) {
-        guard ids == threadMessages.map(\.id) else { return }  // selection moved on
+    private func finishConversation(_ items: [ConversationItem], _ ticket: Int) {
+        guard readerLoads.isCurrent(ticket) else { return }  // selection moved on
         conversation = items
     }
 
@@ -402,14 +405,15 @@ final class AppModel {
         guard readingID != id, let m = meta(id), let file else { return }
         readingID = id
         reading = nil
+        let ticket = readerLoads.next()
         Task.detached(priority: .userInitiated) { [weak self] in
             let parsed = ParsedMessage(data: file.rawMessage(m))
-            await self?.finishRead(id, parsed)
+            await self?.finishRead(parsed, ticket)
         }
     }
 
-    private func finishRead(_ id: Int, _ parsed: ParsedMessage) {
-        guard readingID == id else { return }  // selection moved on
+    private func finishRead(_ parsed: ParsedMessage, _ ticket: Int) {
+        guard readerLoads.isCurrent(ticket) else { return }  // selection moved on
         reading = parsed
     }
 
