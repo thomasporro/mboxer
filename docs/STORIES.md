@@ -651,7 +651,7 @@ Acceptance:
   shortened to `[link N host]`, and `--max` chars (3000) with a hint when cut. `--quotes`, `--links full` and `--max 0` turn these off.
 - [unit] `thread <id>`, `atts <id>`, `att <id> <n>` (text of txt/html/csv/ics/eml/pdf/rtf/doc/docx), `links <id>`, `headers <id>` and `raw <id>`.
 - [unit] `events [query]` lists calendar invitations, found by scanning the file for `BEGIN:VCALENDAR`.
-Status: todo
+Status: done
 
 ### S-055 Export, save searches and show results in the app
 As an agent, I save attachments and .eml files, manage saved searches, and show a message to the user in the app.
