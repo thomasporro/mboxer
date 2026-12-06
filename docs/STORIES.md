@@ -765,7 +765,7 @@ As the user, attachments whose name is only in `Content-Type: …; name=` show i
 Acceptance:
 - [unit] A part with `Content-Type: application/pdf; name="x.pdf"` and no `Content-Disposition` counts as an attachment
   named "x.pdf" at index time, including RFC 2231 and RFC 2047 encoded names; inline images with a Content-ID stay inline.
-Status: todo
+Status: done (scan of the 3.9 GB file 4.4 → 4.6 s; picked up by the MBVIDX04 reindex)
 
 ### S-064 One broken email never swallows the next
 As the user, an email with unbalanced HTML tags in a conversation doesn't pull the following emails inside its card.
