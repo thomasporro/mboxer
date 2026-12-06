@@ -10,7 +10,7 @@ enum Snapshot {
     /// (icons vanish, text dims). Draw the pre-macOS 26 material look instead, so the PNGs show what is really there.
     static let flatGlass = dir != nil && !CGPreflightScreenCaptureAccess()
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
 
@@ -40,6 +40,11 @@ enum Snapshot {
                 forceLoading = page == "loading"
                 model.findText = page == "find" ? "sabato" : ""
                 await model.filtersSettled()
+                model.showPeople = page == "people"
+                if page == "people" {
+                    for _ in 0 ..< 50 where model.people.all.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
+                    model.selectedPerson = model.people.all.first?.id
+                }
                 let ids = model.filtered.map(\.id)
                 switch page {
                 case "reader", "original":   // MBOXVIEWER_READER=<subject words> picks that email; else the first with attachments (To, Cc, chips)
