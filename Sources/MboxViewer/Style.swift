@@ -267,7 +267,7 @@ enum MessageMenu {
         let one = metas.count == 1
         let noun = model.groupThreads ? "Conversation" : "Message"
         var out: [Item] = []
-        if one { out += [.button("Quick Look") { model.quickLook(m.id) }, .divider] }
+        if one { out += [.button("Quick Look") { model.quickLook(m.id) }, .button("Show Original") { model.showOriginal(m.id) }, .divider] }
         out.append(.button(one ? "Copy Sender Address" : "Copy Sender Addresses") { copyToPasteboard(metas.map { emailAddress($0.from) }) })
         out.append(.button(one ? "Copy Subject" : "Copy Subjects") { copyToPasteboard(metas.map(\.subject)) })
         if one { out.append(.button("Search Messages from Sender") { model.searchText = "from:" + emailAddress(m.from) }) }
