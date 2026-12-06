@@ -1,7 +1,7 @@
 # MboxViewer: stories (UX, UI, performance pass)
 
 Source: BRIEF.md, README.md, code audit 2026-12-05. App is v1-complete; this backlog improves it.
-Snapshot pages (to add in S-001): `empty`, `indexing`, `list`, `reader`, `conversation`, `search-none`, `multi`, `settings`; each light and dark.
+Snapshot pages (added in S-001): `empty`, `indexing`, `list`, `reader`, `conversation`, `search-none`, `multi`, `settings`; each light and dark.
 Test file: ~/Downloads/Tutti i messaggi compresi Spam e Cestino-002.mbox (private; never log bodies).
 
 ## M1 Correct and fast (the app stays smooth on the 3.9 GB mailbox)
@@ -396,8 +396,63 @@ UX:
   keyboard (menu navigation); no hover-only action
 Status: done
 
+## M5 Any mbox, not only Gmail
+
+Fixtures: `Tests/Fixtures/sample.mbox` (Gmail), `Tests/Fixtures/Archive.mbox/mbox` (Apple Mail export folder),
+`Tests/Fixtures/Thunderbird/Inbox` + `Inbox.msf` (Thunderbird folder file, no extension), `Tests/Fixtures/plain.mbox` (other).
+Snapshot pages: `list` per fixture (`MBOXVIEWER_FIXTURE=<path>` in `scripts/snap.sh`).
+
+### S-041 See which kind of mailbox is open
+As the user, after opening a mailbox I see where it came from (Gmail, Apple Mail, Thunderbird or another mail app),
+so I know what labels and flags to expect from it.
+Screens: list (each fixture)
+Acceptance:
+- [unit] `MailboxKind.detect` gives Gmail when the first messages carry `X-GM-THRID` or `X-Gmail-Labels`; Thunderbird for
+  `X-Mozilla-Status` or a sibling `<name>.msf`; Apple Mail for a `.mbox` folder; Other mail app otherwise. Gmail headers win.
+- [unit] Detection reads at most the first 64 KB and the folder around the file, so a cached open stays instant.
+- [snap] `list` shows the kind beside the mailbox name for every fixture; `reader` and `conversation` keep it.
+Status: todo
+
+### S-042 Open an Apple Mail export
+As the user, I open a mailbox exported from Apple Mail (a `Name.mbox` folder with an `mbox` file inside) like any other.
+Screens: list (Apple Mail fixture)
+Depends: S-041
+Acceptance:
+- [unit] Opening a `.mbox` folder reads its `mbox` file; the mailbox is named after the folder ("Archive").
+- [unit] A folder without an `mbox` file says "“Name” isn't a mailbox" with what to choose instead.
+- [unit] Recent Mailboxes and reopen-at-launch keep the folder's path.
+- [manual] File › Open Mailbox… can choose the folder; dropping it on the window or the Dock icon opens it;
+  Finder's Open With lists MboxViewer for it (a double-click opens the folder in Finder: macOS treats it as a folder).
+Status: todo
+
+### S-043 Read, starred and deleted from Thunderbird and other mail apps
+As the user, a Thunderbird or other mbox shows which messages I read and flagged, and messages I deleted there
+don't sit among my mail.
+Screens: list (Thunderbird and other fixtures)
+Depends: S-041
+Acceptance:
+- [unit] `X-Mozilla-Status` flags: not read → Unread, flagged → Starred, expunged → Deleted. `Status:`/`X-Status:`
+  (R read, F flagged, D deleted) do the same for other mail apps.
+- [unit] A mailbox with no read state at all (no status headers) shows no message as unread.
+- [unit] `X-Mozilla-Keys` tags become labels (`$label1`…`$label5` → Important, Work, Personal, To Do, Later; other `$` keys ignored).
+- [unit] Deleted messages are left out of All Messages and shown under Deleted; `in:deleted` finds them.
+- [unit] Gmail indexes from before this change rebuild once (index format version bump), then load from cache again.
+Status: todo
+
+### S-044 Sidebar shows only what the mailbox has
+As the user, a mailbox without Gmail labels has a short sidebar with no empty or Gmail-only sections.
+Screens: list (each fixture)
+Depends: S-043
+Acceptance:
+- [snap] Thunderbird fixture: Mailboxes (All Messages, Unread, Starred, Deleted) and Labels (its tags); no Categories.
+- [snap] Plain fixture: Mailboxes shows only All Messages; no other section.
+- [snap] Gmail fixture: unchanged.
+- [unit] Filter chips Unread and Starred are offered only when the mailbox records read state or stars.
+Status: todo
+
 ## Later
-- (empty)
+- Browse by year in the sidebar (any mailbox).
+- Open several mailboxes at once, or a folder of `.mbox` files (Apple Mail exports several mailboxes as one folder).
 
 ## Dropped
 - Sending, replying, editing mail: brief says read-only viewer.
