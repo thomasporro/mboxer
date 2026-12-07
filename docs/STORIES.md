@@ -1378,6 +1378,90 @@ Acceptance:
 Status: done. 99.9 % of Inbox mail has a category (docs/research/after-m14.md); the sidebar already has the Categories
 group, so no follow-up story and no classifier.
 
+## M16 Polish from daily use of M15 (user feedback, 2026-12-08)
+
+Same performance rule as M15: measure on the 3.9 GB mailbox, numbers in `docs/PERF.md`, no main-thread stall over
+100 ms. Apple Intelligence features show only where `Summarise.state` is enabled; elsewhere nothing of them is visible.
+
+### S-112 Turn on the Attachments page when I want it
+As the user, the Attachments page does no work until I ask for it, and tells me how to turn it on.
+Screens: gallery-off, gallery, settings
+Acceptance:
+- [snap] With the new setting "Show attachments gallery" off (the default), Attachments shows an empty state: what the
+  page does, and a "Turn On in Settings…" button.
+- [self] The button opens Settings on the tab that holds the toggle, with the toggle highlighted (`SettingsRequest`).
+- [self] While off, no gallery list, thumbnails or text recognition run (`galleryItems` stays nil, no OCR progress).
+- [unit] "Read text in images" sits under it and is disabled while the gallery is off.
+- [manual] Turning it on fills the page without reopening the mailbox; first thumbnail ≤ 100 ms after the list shows.
+Status: todo
+
+### S-113 The Attachments page fits a half-screen window
+As the user, I put the window on half the screen and the Attachments page is still whole.
+Screens: gallery-narrow
+Acceptance:
+- [snap] At the window's minimum width the title, file count and kind picker are fully visible; the grid uses fewer
+  columns instead of overflowing to the leading edge.
+- [manual] Resizing from full to half width: no stall over 100 ms.
+Status: todo
+
+### S-114 Leave Attachments from the sidebar in one click
+As the user, I select a file in Attachments, click All Messages, and the message list shows.
+Acceptance:
+- [self] Selecting a gallery item, then a mailbox, label or category in the sidebar, shows the list for it (today the
+  click is ignored until another page is picked).
+- [self] Same for People → any sidebar row.
+Status: todo
+
+### S-115 Move through files with the arrow keys, like Finder
+As the user, I click a file, press Space, and use the arrow keys to look at the next ones while the preview stays open.
+Acceptance:
+- [self] Arrow keys move the gallery selection by one cell (left/right) or one row (up/down), with Quick Look open or
+  closed; the preview follows the selection.
+- [manual] A click selects the cell on mouse-down, with no visible delay (≤ 16 ms to the selection ring); measure the
+  click-to-ring time before and after.
+- [manual] Holding an arrow key moves through 600+ files with no stall over 100 ms.
+Status: todo
+
+### S-116 See who signed an email at a glance, and the details on click
+As the user, a small badge next to the sender says Verified or Not verified; clicking it shows the checks and the route.
+Screens: trust, trust-warn
+Acceptance:
+- [snap] The badge sits on the sender line, after the address, in the same style as other pills; no separate line under
+  the recipients (today misaligned with To/Cc).
+- [snap] Clicking it opens a panel: the verdict and signer first, then each check (SPF, DKIM, DMARC) with its result,
+  then Delivery as a list where each hop shows the server name on one line (long names truncate in the middle, full name
+  on hover), the time and the delay; odd delays stand out.
+- [self] The panel closes with Escape or a second click; Snapshot opens it on the `trust` page.
+- [manual] Reader render time per email unchanged (S-105: 0.23 ms).
+Status: todo
+
+### S-117 Ask, search and act from one box with ⌘K
+As the user, I press ⌘K, type, and pick with the arrow keys what to do: open an email, search, filter, or ask.
+Screens: command, command-ask
+Acceptance:
+- [snap] ⌘K opens a centred panel over the window, in the system's look (glass, large field, no sheet chrome). Escape
+  closes it.
+- [snap] Typing lists, in this order: matching emails (up to 8, sender, subject, date), "Search for “…”", "Show only
+  these emails" (applies the filter), and, when Apple Intelligence is on, "Ask “…”".
+- [self] ↑/↓ moves the highlight, Return runs it: on an email it opens that email in the reader without changing the
+  list's filter; Search puts the text in the search field; Ask shows the answer and its numbered sources in the panel,
+  each source opens with Return.
+- [manual] Results in the panel within 300 ms of the last key on the 3.9 GB mailbox; no main-thread stall over 100 ms.
+- [self] The old Ask sheet is gone; Message › Ask About Your Mail… (⌃⌘A) opens ⌘K with Ask selected.
+Status: todo
+
+### S-118 Summarise or ask about the conversation from its header
+As the user, I see Summarise and Ask buttons on the conversation header, and the summary reads as part of the thread.
+Screens: summary
+Depends: S-117
+Acceptance:
+- [snap] With Apple Intelligence on, the conversation header shows Summarise and Ask buttons; off, neither shows.
+- [snap] The summary appears as a card inside the reader, under the conversation title, in the same card style as the
+  emails, with a close button; not a grey bar above the page.
+- [self] Ask opens ⌘K limited to this conversation's emails ("Ask about this conversation").
+- [manual] First words of the summary within 2 s for a 10-email thread (S-108).
+Status: todo
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
