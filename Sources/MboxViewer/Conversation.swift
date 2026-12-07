@@ -57,6 +57,7 @@ enum ConversationHTML {
         <span class="mbv-snip">\(esc(snippet(it.msg)))</span>
         </summary>
         \(rcpts.isEmpty ? "" : "<div class=\"mbv-rcpts\">\(rcpts)</div>")
+        \(trustHTML(it.msg))
         \(remoteNote(it.msg, options))
         \(eventHTML(it.msg.event))
         <div class="mbv-body\(simple ? " mbv-simple" : "")">\(body)</div>

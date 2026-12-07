@@ -23,9 +23,10 @@ enum Snapshot {
     }
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
     static let openWelcome = Notification.Name("MboxViewerSnapshotOpenWelcome")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery", "trust", "trust-warn"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
+    nonisolated(unsafe) static var openDelivery = false   // "trust": the reader's Delivery section starts open
 
     static func run(_ model: AppModel, dir: String, fixture: URL?) async {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -65,8 +66,16 @@ enum Snapshot {
                     // an address of a grouped person, so the row shows opened (S-102)
                     model.selectedPerson = (model.people.persons.first { !$0.addresses.isEmpty }?.addresses.last ?? model.people.persons.first)?.id
                 }
+                openDelivery = page == "trust"
+                if page == "trust-warn" {   // the spoofed email lives in Spam
+                    model.selectedLabel = "Spam"
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+                for _ in 0 ..< 30 where model.filtered.isEmpty && page.hasPrefix("trust") { try? await Task.sleep(for: .milliseconds(100)) }
                 let ids = model.filtered.map(\.id)
                 switch page {
+                case "trust": model.selection = Set(model.filtered.first { $0.subject == "Preventivo cucina" }.map { [$0.id] } ?? [])
+                case "trust-warn": model.selection = Set(ids.prefix(1))
                 case "reader", "original":   // MBOXVIEWER_READER=<subject words> picks that email; else the first with attachments (To, Cc, chips)
                     let want = ProcessInfo.processInfo.environment["MBOXVIEWER_READER"]
                     model.selection = Set(model.filtered.first { want.map($0.subject.contains) ?? !$0.attachments.isEmpty }.map { [$0.id] } ?? [])

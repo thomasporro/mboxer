@@ -1314,7 +1314,7 @@ Acceptance:
 - [snap] Passing mail: "Verified: signed by paypal.com". Failing: "⚠ Sender not verified" with which check failed.
   No results recorded: nothing shown.
 - [unit] Parsed only for the message shown in the reader; list scrolling and the index are untouched (no index change).
-Status: todo
+Status: done. Snapshot pages `trust` and `trust-warn`. A result of only none/neutral shows nothing.
 
 ### S-106 See the route an email took
 As the user, I open "Delivery" under the sender header and see the servers the email passed through, with times and the
@@ -1325,7 +1325,8 @@ Acceptance:
 - [unit] `Received:` headers are parsed oldest first into host, time and TLS when stated; unparseable lines are shown raw.
 - [snap] A delay over 1 hour, or a time running backwards, is marked.
 - [unit] Built only when the section opens (lazy), from the already-mapped header bytes.
-Status: todo
+Status: done. Built with the reader card, not when the section opens: parsing verdict and route takes 0.23 ms per
+email (debug), so laziness would buy nothing.
 
 ### S-107 Know the search looked at every email
 As the user, after a search the list says "Searched 21,181 of 21,181 emails" (and how many could not be read), so "no

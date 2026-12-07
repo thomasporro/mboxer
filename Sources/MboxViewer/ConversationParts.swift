@@ -112,12 +112,66 @@ extension ConversationHTML {
         return " <span class=\"mbv-sig\" title=\"\(esc(help))\">\(sealIcon)Signed</span>"
     }
 
+    /// "Verified: signed by paypal.com" or "Sender not verified: DKIM and SPF failed" (S-105), then Delivery, the servers
+    /// the email passed (S-106). Both read what the receiving server recorded; nothing is checked over the network.
+    static func trustHTML(_ msg: ParsedMessage) -> String {
+        let headers = msg.root.headers
+        let hops = Trust.route(headers)
+        var line = ""
+        switch Trust.verdict(headers) {
+        case .verified(let signer)?:
+            let help = "When this email arrived, the receiving server confirmed its signature\(signer.isEmpty ? "" : " from \(signer)"). MboxViewer reads that record; it doesn't check again."
+            line = "<span class=\"mbv-ok\" title=\"\(esc(help))\">\(sealIcon)Verified\(signer.isEmpty ? "" : ": signed by \(esc(signer))")</span>"
+        case .notVerified(let failed)?:
+            let checks = failed.count > 1 ? failed.dropLast().joined(separator: ", ") + " and " + failed.last! : failed.joined()   // English, like the rest of the UI
+            let help = "When this email arrived, the receiving server's \(checks) check failed. The sender may not be who it claims to be."
+            line = "<span class=\"mbv-warn\" title=\"\(esc(help))\">\(warnIcon)Sender not verified: \(esc(checks)) failed</span>"
+        case nil: break
+        }
+        guard !line.isEmpty || !hops.isEmpty else { return "" }
+        let items = hops.map { h -> String in
+            guard h.from != nil || h.by != nil || h.date != nil else { return "<li><code>\(esc(h.raw))</code></li>" }
+            var li = "\(esc(h.from ?? "?")) → \(esc(h.by ?? "?"))"
+            if h.tls { li += " \(lockIcon)" }
+            if let d = h.date { li += " <span class=\"mbv-mail\">\(esc(Fmt.medium.string(from: d)))</span>" }
+            if let delay = h.delay, h.isOdd {
+                li += delay < 0 ? " <span class=\"mbv-odd\">earlier than the step before</span>"
+                    : " <span class=\"mbv-odd\">\(esc(Self.duration.string(from: delay) ?? "")) later</span>"
+            }
+            return "<li title=\"\(esc(h.raw))\">\(li)</li>"
+        }.joined()
+        let route = hops.isEmpty ? "" : """
+            <details class="mbv-route"\(Snapshot.openDelivery ? " open" : "")><summary>Delivery: \(hops.count) \(hops.count == 1 ? "server" : "servers")</summary>\
+            <ol aria-label="Servers, oldest first">\(items)</ol></details>
+            """
+        return "<div class=\"mbv-trust\">\(line)\(route)</div>"
+    }
+
+    static let duration: DateComponentsFormatter = {
+        let f = DateComponentsFormatter()
+        f.unitsStyle = .abbreviated
+        f.allowedUnits = [.day, .hour, .minute]
+        f.maximumUnitCount = 2
+        return f
+    }()
+
+    static let warnIcon = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 1.8l6.5 11.7h-13z\"/><path d=\"M8 6.2v3.4M8 11.6v.2\"/></svg>"
+
     static let sealIcon = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 1.4l2.1 1.6 2.6.3.3 2.6L14.6 8l-1.6 2.1-.3 2.6-2.6.3L8 14.6l-2.1-1.6-2.6-.3-.3-2.6L1.4 8l1.6-2.1.3-2.6 2.6-.3z\"/><path d=\"M5.4 8.2L7.2 10l3.6-3.8\"/></svg>"
     static let lockIcon = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><rect x=\"3\" y=\"7\" width=\"10\" height=\"7.5\" rx=\"2\"/><path d=\"M5.5 7V5a2.5 2.5 0 0 1 5 0v2\"/></svg>"
 
     /// Styles for the pieces above; same steps as the card CSS (8/12/16 px, 16 and 12 px radii).
     static let partsCSS = """
     <style>
+    .mbv-trust{margin-top:-8px;padding:0 16px 8px 56px;font-size:12px;line-height:20px;color:var(--dim)}
+    .mbv-ok,.mbv-warn{display:inline-flex;align-items:center;gap:4px;margin-right:12px}
+    .mbv-ok{color:#1a7f37}.mbv-warn,.mbv-odd{color:#b35900}
+    @media (prefers-color-scheme:dark){.mbv-ok{color:#3fb950}.mbv-warn,.mbv-odd{color:#f0a040}}
+    .mbv-trust svg{width:12px;height:12px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-1px}   /* grid: ok icon stroke width */
+    .mbv-route{display:inline}
+    .mbv-route summary{display:inline;cursor:pointer}
+    .mbv-route ol{margin:4px 0 0;padding-left:20px}
+    .mbv-route code{font-size:11px;word-break:break-all}
     .mbv-fw{margin:0 8px 8px;border-radius:16px;background:var(--chip);border:1px solid var(--chip-edge);overflow:hidden}
     .mbv-fw .mbv-fw{margin:0 8px 8px}
     .mbv-fw-head{list-style:none;cursor:pointer;padding:8px 12px;font-weight:600;color:var(--dim)!important;font-size:12px}
