@@ -199,3 +199,9 @@ Rule: An email is drawn on our paper with our colours; never let its own Dark Mo
 - Cause: the file was rewritten from a tool result that came back condensed or empty, and the commit didn't show it.
 - Fix: restored from 25c46b6~1, then updated for M11–M14.
 Rule: before committing a doc rewrite, check `git diff --stat`: a doc losing all its lines is a bug, not an edit.
+
+## Header narrower than the cards on short threads (S-091)
+- Symptom: with scroll bars always shown, a thread too short to scroll had its header end ~8 pt before the cards.
+- Cause: the SwiftUI header always reserves the legacy scroller's width (S-078); the web page only took that width once it scrolled.
+- Fix: `html{scrollbar-gutter:stable}` in the reader page, so the page reserves the same width whether or not it scrolls.
+Rule: when native chrome sits over a web view, reserve scroller space the same way on both sides, scrolling or not.
