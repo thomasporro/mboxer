@@ -1,0 +1,22 @@
+From calendar@example.com Fri Dec 19 17:26:00 2025
+From: Paolo Tonietto <calendar@example.com>
+To: Me <me@example.com>
+Subject: Invito: Padel 58 - lun 22 dic 2025
+Date: Fri, 19 Dec 2025 17:26:00 +0100
+Message-ID: <darkcss-1@example.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+
+<html><head><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<style>
+:root { color-scheme: light dark; supported-color-schemes: light dark; }
+.label { color: #3c4043; font-weight: bold }
+.value { color: #3c4043 }
+@media (prefers-color-scheme: dark) { .label, .value { color: #e8eaed !important } .card { background: #202124 } }
+[data-ogsc] .value { color: #ffffff !important }
+</style></head>
+<body><table class="card" style="border:1px solid #dadce0;border-radius:8px" width="100%"><tr><td style="padding:24px">
+<div class="label">Quando</div><div class="value">luned&igrave; 22 dic 2025 &middot; 12:30 &ndash; 14:00 (Ora dell&rsquo;Europa centrale - Roma)</div>
+<br><div class="label">Invitati</div><div class="value">Paolo Tonietto - organizzatore<br>Martina Carolo<br>Thomas Porro</div>
+<br><a href="https://meet.google.com/abc" style="background:#1a73e8;color:#fff;padding:8px 16px;border-radius:4px">Partecipa con Google Meet</a>
+</td></tr></table></body></html>

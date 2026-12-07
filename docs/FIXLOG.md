@@ -177,3 +177,11 @@ Cause: `MIME.stripTags` removed tags with `<[^>]+>`, which stops at the first `>
 Fix: comments go first, then style/script/head/title, then tags; `MIME.decodeEntities` reads numeric and common named
 entities; invisible spacers collapse. Body index version 3 re-reads message text once.
 Rule: Strip HTML comments before tags, and decode numeric entities wherever HTML becomes text.
+
+## Invitations read grey on white in Dark Mode
+Symptom: Google Calendar and Teams invitations showed light grey text on the reader's white paper.
+Cause: those emails ship `@media (prefers-color-scheme: dark)` rules and `color-scheme: light dark`; the reader's web view is
+dark, so their rules lightened the text while the paper stayed white.
+Fix: `DarkMode.lightOnly` (in `MIME.safeHTML`) switches off the sender's dark-mode media queries, `color-scheme` meta and
+properties, and Outlook's `[data-ogsc]` rules. Fixture `Tests/Fixtures/darkcss.mbox`.
+Rule: An email is drawn on our paper with our colours; never let its own Dark Mode CSS run.

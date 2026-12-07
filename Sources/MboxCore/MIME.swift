@@ -482,7 +482,7 @@ public enum MIME {
     }
 
     public static func safeHTML(_ html: String, inline parts: [MimePart]) -> String {
-        var h = html
+        var h = DarkMode.lightOnly(html)
         var shown = ""
         var budget = 40_000_000  // shortcut: images past ~40 MB per message aren't shown inline; Quick Look still opens them
         for p in parts {
