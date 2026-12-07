@@ -89,17 +89,17 @@ enum PerfProbe {
     /// `MBOXVIEWER_PERF=open|scroll` (scripts/perf.sh, S-097). `open`: time to the list, to the message-text and
     /// attachment-text indexes, their sizes, memory and the worst stall. `scroll`: then scrolls the list and People.
     nonisolated static let mode = ProcessInfo.processInfo.environment["MBOXVIEWER_PERF"]
-    static var openStarted = Date()
+    nonisolated(unsafe) static var openStarted = Date()   // set once per open on the main thread; perf runs only read it
 
     static func run(_ model: AppModel, mode: String, opened info: String) async {
         let watch = StallWatch()   // covers indexing: typing must stay smooth while it runs
-        log(String(format: "list shown %.2f s (%@)", Date().timeIntervalSince(openStarted), info))
+        log(String(format: "list shown %.2f s (%@), at %.2f s", Date().timeIntervalSince(openStarted), info, Date().timeIntervalSince(openStarted)))
         var t = Date()
         while model.bodyIndexProgress != nil { try? await Task.sleep(for: .milliseconds(20)) }
-        log(String(format: "message text index %.1f s", Date().timeIntervalSince(t)))
+        log(String(format: "message text index %.1f s, at %.2f s", Date().timeIntervalSince(t), Date().timeIntervalSince(openStarted)))
         t = Date()
         while !model.textIndexesDone { try? await Task.sleep(for: .milliseconds(20)) }
-        log(String(format: "attachment text index %.1f s", Date().timeIntervalSince(t)))
+        log(String(format: "attachment text index %.1f s, at %.2f s", Date().timeIntervalSince(t), Date().timeIntervalSince(openStarted)))
         let s = watch.summary()
         log(String(format: "stall while indexing: max %.0f ms, p95 %.0f ms, >50 ms: %d", s.max * 1000, s.p95 * 1000, s.over50))
         let files = (try? FileManager.default.contentsOfDirectory(at: IndexStore.directory, includingPropertiesForKeys: [.fileSizeKey])) ?? []
@@ -123,22 +123,22 @@ enum PerfProbe {
         exit(0)
     }
 
-    /// Scrolls the message list from top to bottom, one page every 16 ms.
+    /// Scrolls the message list like a fast trackpad flick: 40 pt every 8 ms (5,000 pt/s) over 20,000 pt.
     static func listScroll(_ watch: StallWatch) async {
         func find(_ v: NSView) -> NSTableView? { (v as? NSTableView) ?? v.subviews.lazy.compactMap(find).first }
         guard let t = NSApp.windows.lazy.compactMap({ $0.contentView.flatMap(find) }).first,
               let clip = t.enclosingScrollView?.contentView else { return log("no list table") }
         try? await Task.sleep(for: .milliseconds(500))
         watch.reset()
-        var y = 0.0, pages = 0
-        while y + clip.bounds.height < t.bounds.height {
-            y += clip.bounds.height; pages += 1
+        var y = 0.0
+        while y < min(20_000, t.bounds.height - clip.bounds.height) {
+            y += 40
             clip.scroll(to: NSPoint(x: 0, y: y))
             t.enclosingScrollView?.reflectScrolledClipView(clip)
-            try? await Task.sleep(for: .milliseconds(16))
+            try? await Task.sleep(for: .milliseconds(8))
         }
         let s = watch.summary()
-        log(String(format: "scroll list (%d pages): stall max %.0f ms, p95 %.0f ms, >50 ms: %d, >16 ms: %d", pages, s.max * 1000, s.p95 * 1000, s.over50, s.over16))
+        log(String(format: "scroll list 5,000 pt/s for %.0f pt: stall max %.0f ms, p95 %.0f ms, >50 ms: %d, >16 ms: %d", y, s.max * 1000, s.p95 * 1000, s.over50, s.over16))
     }
 
     /// Footprint as Activity Monitor shows it, now and at its peak, in MB.
@@ -168,6 +168,9 @@ final class StallWatch: @unchecked Sendable {
                 DispatchQueue.main.async { done.signal() }
                 done.wait()
                 let late = Date().timeIntervalSince(sent)
+                if late > 0.1, PerfProbe.mode != nil {   // when it happened, to match it with the phase lines
+                    FileHandle.standardError.write(Data(String(format: "TYPETEST stall %.0f ms ending at %.2f s\n", late * 1000, Date().timeIntervalSince(PerfProbe.openStarted)).utf8))
+                }
                 state.withLock { s in
                     s.max = Swift.max(s.max, late)
                     if late > 0.05 { s.over50 += 1 }

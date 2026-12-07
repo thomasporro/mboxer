@@ -35,7 +35,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // bundled app with no window) opens that file; otherwise reopen the last mailbox.
         let launchPath = ProcessInfo.processInfo.environment["MBOXVIEWER_FIXTURE"]
             ?? CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0) })
-        if let launchPath {
+        if let launchPath, PerfProbe.mode != nil {   // after launch settles, so launch work isn't counted as opening
+            Task { try? await Task.sleep(for: .seconds(2)); model.open(URL(fileURLWithPath: launchPath)) }
+        } else if let launchPath {
             model.open(URL(fileURLWithPath: launchPath))
         } else {
             workspace.restore()
