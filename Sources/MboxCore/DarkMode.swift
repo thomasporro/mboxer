@@ -2,6 +2,22 @@ import Foundation
 
 /// Which emails the reader may show light-on-dark in Dark Mode.
 public enum DarkMode {
+    /// The reader draws each email on its own paper (white, or dark for simple emails), never in the sender's Dark Mode
+    /// colours: invitations and newsletters ship `@media (prefers-color-scheme: dark)` rules that turn their text light,
+    /// which then reads grey on white (S-083). Those rules, `color-scheme` declarations and Outlook's dark-mode selectors
+    /// are switched off.
+    public static func lightOnly(_ html: String) -> String {
+        guard html.range(of: "color-scheme", options: .caseInsensitive) != nil || html.contains("data-ogs") else { return html }
+        var h = html.replacingOccurrences(of: #"(?i)prefers-color-scheme\s*:\s*dark"#, with: "prefers-color-scheme:mbv-off",
+                                          options: .regularExpression)   // an unknown value never matches
+        h = h.replacingOccurrences(of: #"(?i)<meta[^>]+name\s*=\s*["']?(?:supported-)?color-scheme[^>]*>"#, with: "",
+                                   options: .regularExpression)
+        h = h.replacingOccurrences(of: #"(?i)(?<![-\w])(?:supported-)?color-scheme\s*:\s*[^;}"']*"#, with: "color-scheme:light",
+                                   options: .regularExpression)
+        // Outlook.com's dark mode marks rules [data-ogsc] / [data-ogsb]; no element here carries them, but rename to be safe.
+        return h.replacingOccurrences(of: "[data-ogs", with: "[data-mbv-off-ogs")
+    }
+
     /// An email whose only backgrounds are white-ish can be recoloured for Dark Mode without breaking its design.
     /// Checks `bgcolor`, `style=""` and `<style>` rules (S-065); designed newsletters with dark or saturated colours keep them.
     public static func isSimple(_ html: String) -> Bool {

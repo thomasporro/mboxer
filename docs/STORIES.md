@@ -1035,7 +1035,7 @@ Acceptance:
   and the paper rule agree per element); light text on a white `<td>`/`<div>` background is darkened.
 - [snap] Fixtures shaped like the two invitations in the feedback read with dark text in Dark Mode
   (`MBOXVIEWER_READER=… scripts/snap.sh reader`).
-Status: todo
+Status: done (DarkMode.lightOnly; fixture darkcss.mbox: MBOXVIEWER_READER=Padel FIXTURE=Tests/Fixtures/darkcss.mbox scripts/snap.sh reader)
 
 ### S-084 Remote content is off until I turn it on
 As a new user, emails don't load anything from the internet; an email with blocked remote images says so, and clicking

@@ -19,3 +19,17 @@ import Testing
     #expect(MIME.decodeEntities("A & B &bogus; &#65;&#x42;") == "A & B &bogus; AB")
     #expect(MIME.decodeEntities("no entities") == "no entities")
 }
+
+// S-083: the sender's Dark Mode CSS never runs on the reader's white paper.
+@Test func sendersDarkModeRulesAreSwitchedOff() {
+    let html = """
+    <meta name="color-scheme" content="light dark"><style>:root{color-scheme: light dark}
+    @media (prefers-color-scheme: dark) { .v { color: #e8eaed } } [data-ogsc] .v { color: #fff }</style><p class="v">x</p>
+    """
+    let out = DarkMode.lightOnly(html)
+    #expect(!out.contains("prefers-color-scheme: dark") && out.contains("prefers-color-scheme:mbv-off"))
+    #expect(!out.contains("<meta name=\"color-scheme\""))
+    #expect(out.contains("color-scheme:light}"))
+    #expect(!out.contains("[data-ogsc]"))
+    #expect(DarkMode.lightOnly("<p>plain</p>") == "<p>plain</p>")
+}
