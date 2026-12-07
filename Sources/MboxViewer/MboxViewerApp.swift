@@ -5,12 +5,13 @@ import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = AppModel()
+    let workspace = Workspace.shared
+    var model: AppModel { workspace.current }
 
     /// Finder "Open With", double-click on a .mbox, dropping on the Dock icon, or a `mboxviewer://` link from `mbox open`.
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first else { return }
-        if url.scheme == "mboxviewer" { model.reveal(url) } else { model.open(urls.filter(\.isFileURL)) }
+        if url.scheme == "mboxviewer" { model.reveal(url) } else { workspace.open(urls.filter(\.isFileURL)) }
     }
 
     /// A Spotlight result (S-062): its identifier is the `mboxviewer://open` link of the email.
@@ -37,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let launchPath {
             model.open(URL(fileURLWithPath: launchPath))
         } else {
-            model.openLast()
+            workspace.restore()
         }
         if let dir = Snapshot.dir {
             // The launch path (any fixture: a .mbox file, an Apple Mail folder, a Thunderbird file without extension).
@@ -45,7 +46,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func applicationWillTerminate(_ notification: Notification) { model.clearPreviews() }
+    func applicationWillTerminate(_ notification: Notification) {
+        workspace.save()
+        for m in workspace.models { m.clearPreviews() }
+    }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
@@ -55,12 +59,11 @@ struct MboxViewerApp: App {
 
     var body: some Scene {
         Window("MboxViewer", id: "main") {
-            ContentView()
-                .environment(delegate.model)
+            WorkspaceRoot()
                 .frame(minWidth: 900, minHeight: 600)
         }
         .defaultSize(width: 1300, height: 900)
-        .commands { AppCommands(model: delegate.model) }
+        .commands { AppCommands(workspace: delegate.workspace) }
         WindowGroup("Original", id: "original", for: OriginalRef.self) { $ref in OriginalView(ref: ref) }
             .defaultSize(width: 820, height: 720)
         Settings { SettingsView() }
@@ -82,8 +85,19 @@ enum AppAppearance {
 }
 
 
+/// The window's content for the mailbox shown; the reader and list start fresh for each mailbox (message ids repeat).
+private struct WorkspaceRoot: View {
+    @State private var workspace = Workspace.shared
+    var body: some View {
+        ContentView()
+            .environment(workspace.current)
+            .environment(workspace)
+    }
+}
+
 struct AppCommands: Commands {
-    let model: AppModel
+    let workspace: Workspace
+    var model: AppModel { workspace.current }
     @AppStorage("groupThreads") private var groupThreads = false
     @AppStorage("twoLineRows") private var twoLineRows = false
     @AppStorage("readerOnRight") private var readerOnRight = false
@@ -91,10 +105,10 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Open Mailbox…") { model.openPanel() }.keyboardShortcut("o")
+            Button("Open Mailbox…") { workspace.openPanel() }.keyboardShortcut("o")
             Menu("Open Recent") {
                 ForEach(model.recentMailboxes, id: \.self) { url in
-                    Button(url.deletingPathExtension().lastPathComponent) { model.open(url) }
+                    Button(url.deletingPathExtension().lastPathComponent) { workspace.open([url]) }
                 }
             }
             .disabled(model.recentMailboxes.isEmpty)
@@ -147,6 +161,12 @@ struct AppCommands: Commands {
             Picker("Reader", selection: $readerOnRight) {
                 Text("Reader Below").tag(false)
                 Text("Reader on Right").tag(true)
+            }
+            Divider()
+            // ⌘1…⌘9: the open mailboxes in sidebar order (S-087).
+            ForEach(Array(workspace.models.prefix(9).enumerated()), id: \.offset) { i, m in
+                Toggle(m.displayName, isOn: Binding(get: { m === workspace.current }, set: { _ in workspace.select(i) }))
+                    .keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
             }
             Divider()
         }
