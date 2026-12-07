@@ -219,3 +219,12 @@ Rule: parse markup by Unicode scalars or UTF-8, never by Character: joiners and 
   or moved each other's file.
 - Fix: a unique temp file per build, then `rename(2)` over the old index (atomic).
 Rule: a cache file several processes may write gets a unique temp name and an atomic rename.
+
+## Reader shrank to 700 px on a Facebook alert (S-094)
+- Symptom: "New Developer Alert for MyMercato" drew its cards and background in the left half of the reader.
+- Cause: the email has a second `<body style="max-width:700px;margin:0 auto">` after a table. The HTML parser merges a
+  stray `<body>`'s attributes onto the page's own body; the reader CSS overrode width and margin but not max-width.
+- Fix: the reader's `html,body` also force `max-width:none`, `display:block`, `position:static`, `float:none`,
+  `transform:none`; print/PDF force width, max-width, margin, padding. Tags stay: dropping `<body>` would lose the body
+  class that 1,069 emails' CSS needs.
+Rule: an email's `<html>`/`<body>` attributes land on the page root; pin every page layout property there with `!important`.
