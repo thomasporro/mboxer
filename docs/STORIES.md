@@ -1097,7 +1097,7 @@ Acceptance:
 - [unit] `IndexStore` deletes exactly that path's index files and its `paths.json` entry, not another path sharing nothing.
 - [manual] A confirmation names the mailbox and the size freed ("Delete the index of “Inbox”? 120 MB. It will be
   rebuilt next time you open it."); an open mailbox closes first.
-Status: todo
+Status: done (unit test deletingOneMailboxsIndexKeepsTheOthers; alert not snapshotted)
 
 ### S-090 People scroll smoothly
 As the user, the People page opens at once and scrolls and sorts without lag on the 3.9 GB mailbox.

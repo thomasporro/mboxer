@@ -27,12 +27,14 @@ struct OpenMailboxes: View {
     }
 }
 
-/// Close Mailbox and Show in Finder for one open mailbox (S-088).
+/// Close Mailbox, Delete Index… and Show in Finder for one open mailbox (S-088, S-089).
 struct MailboxMenu: View {
     let model: AppModel
 
     var body: some View {
         Button("Close Mailbox") { Workspace.shared.close(model) }
+        Button("Delete Index…") { Workspace.shared.deleteIndex(of: model) }
+            .disabled(model.openedURL == nil)
         Divider()
         Button("Show in Finder") { model.openedURL.map { NSWorkspace.shared.activateFileViewerSelecting([$0]) } }
             .disabled(model.openedURL == nil)
