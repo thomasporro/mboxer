@@ -1166,15 +1166,202 @@ Acceptance:
 - [snapshot] Reader, dark: cards lighter than the backdrop (about 31 on 16), with a hairline edge.
 Status: done (`Color.paneBackdrop` behind the panes; full hairline and a soft shadow on `.paneCard()`)
 
+## M15 Get everything out of an archive, and stay fast (research: `docs/research/after-m14.md`)
+
+Performance rule for every M15 story: measure on the 3.9 GB mailbox (21,181 messages) before and after, and add the
+numbers to `docs/PERF.md` (S-097). Budgets carried from M1/M4: no main-thread stall over 100 ms (PerfProbe `StallWatch`),
+search results within 300 ms of the last key (S-005), cached open ≤ 0.05 s (S-028), cold scan ≤ 5 s (4.6 s today), memory
+does not grow with attachment size (S-030). New background work runs at `.utility` priority or lower, is cancellable,
+and is cached by the index key so it never runs twice for the same mailbox. Features on macOS 26+ use `#available`; the
+app still targets macOS 14.
+
+### S-097 Know the speed before changing it
+As the developer, I run one command and get the mailbox's open, index and memory numbers, so every M15 story can show it
+made nothing slower.
+Acceptance:
+- [self] `MBOXVIEWER_PERF=open MboxViewer <file>` prints cold scan, cached open, body index, attachment-text index (time and
+  file size), peak and idle memory (`phys_footprint`), and the worst main-thread stall, then quits. Timings only, never content.
+- [self] `MBOXVIEWER_PERF=scroll` scrolls the list top to bottom and the People table, and prints worst and p95 stall.
+- [manual] First run on the 3.9 GB mailbox recorded as the baseline row in `docs/PERF.md` (date, commit, macOS, Mac).
+Status: todo
+
+### S-098 Open a Google Takeout .zip, .tgz or .mbox.gz without unpacking it
+As the user, I drop the Takeout archive Google gave me onto the window and read my mail, without unpacking it in Finder first.
+Screens: indexing, list
+Acceptance:
+- [unit] A .zip's mbox entries are listed from the central directory; a .tgz's from its tar headers; each entry opens as a
+  mailbox (a Takeout with several .mbox files opens like a folder, S-057).
+- [unit] A stored (uncompressed) zip entry is memory-mapped at its offset, with no copy. A compressed entry is
+  decompressed once, streamed in 1 MB blocks, to a cache file named by the index key; Delete Cache (S-089) removes it.
+- [self] Indexing shows "Unpacking Takeout 42%" with Cancel; cancelling deletes the partial cache file.
+- [manual] 3.9 GB mailbox zipped: unpack time (target ≥ 300 MB/s on Apple silicon), memory during unpack stays under
+  +100 MB, second open is a cached open (≤ 0.05 s). Disk used by the cache shown in Settings › General next to Delete Cache.
+- [unit] Zip64 (Takeouts over 4 GB), a damaged archive, and an archive with no mbox inside each give a clear message, not a crash.
+Status: todo
+
+### S-099 Search the words in photos and scanned PDFs
+As the user, searching "IKEA" finds the receipt someone sent me as a phone photo or a scanned PDF.
+Screens: search, reader
+Acceptance:
+- [unit] Image attachments (JPEG, PNG, HEIC, TIFF) and PDF pages with no text layer are read with Vision text recognition
+  (`VNRecognizeTextRequest` on macOS 14, `RecognizeDocumentsRequest` on 26+); the text goes into its own file `.ocr`
+  beside `.atts` and is searched by plain words and `attachment:`.
+- [unit] Images under 200 px on their short side (logos, spacers, signatures) are skipped; larger images are downsampled to
+  at most 2,048 px before recognition; image-only PDFs stop after 20 pages per file.
+- [self] Text recognition starts after the attachment-text index, at `.utility` priority, at most half the cores, and
+  shows "Reading text in images 42%"; it pauses when Low Power Mode is on and resumes where it stopped.
+- [manual] 3.9 GB mailbox: total time, images per second, `.ocr` size, peak memory (target under +300 MB), and typing
+  "fattura" while it runs still meets S-005 (results within 300 ms, no stall over 100 ms). Recorded in PERF.md.
+- [self] Settings › Privacy (or General) has "Recognise text in images" (on by default); turning it off stops the work and
+  deletes `.ocr`.
+- [unit] Same row snippet and attachment chip marking as S-074 when the match is in recognised text.
+Status: todo
+
+### S-100 Browse every photo and document in one gallery
+As the user, I choose Attachments in the sidebar and see a grid of every image and document in my open mailboxes, newest
+first; double-clicking one opens its email.
+Screens: gallery (new snapshot page, light and dark)
+Acceptance:
+- [unit] The grid lists attachments from the index (name, type, size, message, date, sender), without reading the mailbox;
+  index format bumps once if size or type is missing.
+- [unit] The same file sent many times shows once: candidates grouped by (size, name), content hashed only on a collision.
+- [snap] Filters: kind (Photos, Documents, Other), person (the people picker, S-037), year (the year sidebar, S-058).
+- [unit] Thumbnails come from `CGImageSourceCreateThumbnailAtIndex` at the cell's pixel size (QuickLook thumbnails for
+  PDF and Office), decoded off the main thread from mapped slices, started per visible cell, cancelled off screen,
+  at most 6 at once, kept in a cache capped at 64 MB.
+- [manual] 3.9 GB mailbox: first thumbnails within 300 ms of opening the page; scroll the whole grid with no stall over
+  100 ms and p95 under 16 ms (S-097 scroll probe); memory after the full scroll under +200 MB of the list's.
+- [self] Space shows Quick Look of the selected item; Return or double-click opens the email in the reader.
+Status: todo
+
+### S-101 Save chosen photos and documents to a folder
+As the user, I select some (or all, ⌘A) gallery items and choose Save to Folder… to copy them out at once.
+Screens: gallery
+Depends: S-100
+Acceptance:
+- [unit] Files are written from mapped slices off the main thread (S-029); names that clash get " 2", " 3"; each file's
+  date is set to its email's date so Photos and Finder sort them right.
+- [manual] Save every photo of the 3.9 GB mailbox: progress with Cancel, no stall over 100 ms, memory flat while writing.
+Status: todo
+
+### S-102 One person, many addresses
+As the user, People shows one row per person even when they wrote from several addresses, and the row opens to list each
+address with its own count.
+Screens: people
+Acceptance:
+- [unit] Addresses group into one person when they share a normalised display name; role and shared addresses
+  (`info@`, `noreply@`, `support@`, or an address used under 3+ different names) never group. Pure function in MboxCore with tests.
+- [snap] A grouped row shows the person's total and opens to its addresses with their counts; clicking one address shows
+  only that address's mail (`from:addr OR to:addr`, unchanged).
+- [unit] Grouping runs inside the people index build, off the main thread; build time on the 3.9 GB mailbox grows by
+  under 10 %.
+- [manual] Opening People: no stall over 100 ms (today one 105 ms stall, S-090).
+Status: todo
+
+### S-103 Fix a wrong grouping by hand
+As the user, I right-click an address and choose Split into Own Person, or drag one person onto another to merge them.
+Screens: people
+Depends: S-102
+Acceptance:
+- [unit] Fixes are saved in a small JSON sidecar beside the index (keyed like the index), never in the mailbox; they
+  survive a reindex and apply to every open mailbox.
+- [unit] A fix updates counts without rebuilding the people index (only the affected rows change).
+- [self] Undo (⌘Z) reverses the last split or merge.
+Status: todo
+
+### S-104 Search all of one person's mail with `person:`
+As the user, I type `person:"Mario Rossi"` (or pick a person in the people picker) and see mail from and to every one of
+their addresses; `from:` stays a literal address search.
+Screens: search
+Depends: S-102
+Acceptance:
+- [unit] `person:` expands to the person's addresses before filtering; `from:`, `to:` behave as today.
+- [unit] The CLI and MCP accept `person:` the same way; `mbox people` lists grouped persons with their addresses.
+- [manual] Typing `person:mario` meets S-005 (results within 300 ms, no stall over 100 ms).
+Status: todo
+
+### S-105 See whether an email's sender was verified
+As the user, the reader's header shows whether the email passed SPF, DKIM and DMARC when Google received it, in plain words.
+Screens: trust (new snapshot page)
+Acceptance:
+- [unit] Results come from the email's own `Authentication-Results` (and `ARC-Authentication-Results`) headers, from the
+  receiving server nearest the archive; nothing is checked over the network. Pure parser in MboxCore with real-world fixtures.
+- [snap] Passing mail: "Verified: signed by paypal.com". Failing: "⚠ Sender not verified" with which check failed.
+  No results recorded: nothing shown.
+- [unit] Parsed only for the message shown in the reader; list scrolling and the index are untouched (no index change).
+Status: todo
+
+### S-106 See the route an email took
+As the user, I open "Delivery" under the sender header and see the servers the email passed through, with times and the
+delay between them.
+Screens: trust
+Depends: S-105
+Acceptance:
+- [unit] `Received:` headers are parsed oldest first into host, time and TLS when stated; unparseable lines are shown raw.
+- [snap] A delay over 1 hour, or a time running backwards, is marked.
+- [unit] Built only when the section opens (lazy), from the already-mapped header bytes.
+Status: todo
+
+### S-107 Know the search looked at every email
+As the user, after a search the list says "Searched 21,181 of 21,181 emails" (and how many could not be read), so "no
+results" means the mail is not there.
+Screens: search, search-none
+Acceptance:
+- [snap] The line names unreadable emails (S-032) and any index still building ("attachments not yet included").
+- [unit] Counts come from numbers the model already holds; no extra pass over messages.
+Status: todo
+
+### S-108 Summarise a conversation on this Mac
+As the user, I choose Summarise (toolbar or Message menu) and read a few lines about the conversation above the first email.
+Screens: summary (new snapshot page, with a canned summary)
+Acceptance:
+- [unit] Hidden unless macOS 26+ and `SystemLanguageModel.default` is available; when Apple Intelligence is off the menu
+  item explains why. No network use (Private Cloud Compute and cloud models are not used).
+- [unit] The conversation is trimmed to the model's context (`tokenCount`, quoted replies and signatures dropped first);
+  longer threads are summarised in chunks, then merged.
+- [self] Text streams in; changing the selection cancels it; a guardrail refusal says "This conversation can't be summarised".
+- [manual] 10 real conversations: time to first words (target ≤ 2 s) and to the end, memory while the model runs; no stall
+  over 100 ms. Recorded in PERF.md.
+- [unit] The summary is cached per conversation for the session; nothing is written to disk.
+Status: todo
+
+### S-109 Ask the archive a question
+As the user, I type a question ("when did the plumber send the quote?") in Ask and get an answer that links the emails it
+used.
+Screens: ask (new snapshot page, with a canned answer)
+Depends: S-104, S-108
+Acceptance:
+- [unit] The model turns the question into a `@Generable` filter (people, dates, words, labels, has attachment); a Tool
+  runs it through the existing `SearchQuery` engine and returns at most 20 headers and snippets; the answer cites them.
+- [self] The filter used is shown as an ordinary search ("Show these emails" runs it), so the user can check it.
+- [manual] 10 real questions compared with a hand search: right emails found, time to answer, refusal rate. Each tool call
+  meets S-005's 300 ms.
+- [unit] Same availability gate and no-network rule as S-108.
+Status: todo
+
+### S-110 Find out whether Gmail's categories are enough
+As the developer, I count how much of the 3.9 GB mailbox carries Gmail category labels (`Categoria: …`), to decide between
+showing them in the sidebar and building a classifier.
+Acceptance:
+- [manual] `mbox` count of messages per category vs Inbox mail without one, recorded in the research file.
+- [manual] If ≥ 90 % of Inbox mail has a category: a follow-up story adds a Categories group to the sidebar using the
+  existing `category:` operator. Otherwise a classifier goes to Later with the numbers.
+Status: todo
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
 - Local tags and notes in a file beside the mailbox: three leaders have them, but they change the read-only brief; waiting on the user.
 - Wildcards and searching any header: few people ask for them.
 - Repairing a damaged mbox: S-064 already reads past one broken email.
+- Photos inside .zip attachments in the gallery (S-100's leftover).
+- Maildir folders; header statistics (domains, lists, mail clients); App Intents entities for Shortcuts (research after-m14).
+- Search by meaning (vector embeddings): prototype after S-109; ~22 min and 205–410 MB to build for 200k emails [M].
 
 ## Dropped
 - Sending, replying, editing mail: brief says read-only viewer.
 - Accounts, sync, sharing: no network by design.
 - Upload to Outlook, PST export: out of scope in brief.
+- Opening PST or MSG files: out of scope in brief (after-m14).
+- Cloud or Private Cloud Compute models for S-108/S-109: they break the no-network rule.
 - Password lock and portable app: macOS FileVault and the user's own folders cover it.
