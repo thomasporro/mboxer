@@ -1,4 +1,5 @@
 import AppKit
+import Quartz
 import MboxCore
 import os
 
@@ -178,6 +179,39 @@ enum PerfProbe {
         log(String(format: "first thumbnail %.0f ms", Date().timeIntervalSince(t) * 1000))
         try? await Task.sleep(for: .seconds(2))   // first screen of thumbnails
         log(String(format: "memory with first thumbnails %.0f MB", memory().now))
+        // S-115: with Quick Look open, → moves to the next file and the preview follows. Numbers and true/false only.
+        if model.galleryShown.count > 1 {
+            model.gallerySelection = [model.galleryShown[0].id]
+            model.previewGalleryItem(model.galleryShown[0])
+            t = Date()
+            while !(QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible), Date().timeIntervalSince(t) < 5 {
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+            if let panel = QLPreviewPanel.shared(), panel.isVisible {
+                let steps = min(20, model.galleryShown.count - 1)
+                watch.reset()
+                t = Date()
+                for _ in 0 ..< steps {
+                    let right = String(UnicodeScalar(UInt16(NSRightArrowFunctionKey))!)
+                    if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                windowNumber: panel.windowNumber, context: nil, characters: right,
+                                                charactersIgnoringModifiers: right, isARepeat: false, keyCode: 124) { NSApp.postEvent(e, atStart: false) }
+                    try? await Task.sleep(for: .milliseconds(60))
+                }
+                try? await Task.sleep(for: .milliseconds(300))
+                let at = model.galleryShown.firstIndex { model.gallerySelection.contains($0.id) } ?? -1
+                let follows = at >= 0 && model.previewURL?.deletingPathExtension().lastPathComponent
+                    == (model.galleryShown[at].name as NSString).deletingPathExtension
+                s = watch.summary()
+                log(String(format: "quick look → ×%d: at file %d, preview follows %@, stall max %.0f ms",
+                           steps, at, follows ? "yes" : "no", s.max * 1000))
+            } else {
+                log("quick look did not open")
+            }
+            model.previewURL = nil
+            try? await Task.sleep(for: .milliseconds(500))
+        }
         func scrollView() -> NSScrollView? {
             func all(_ v: NSView) -> [NSScrollView] { ((v as? NSScrollView).map { [$0] } ?? []) + v.subviews.flatMap(all) }
             return NSApp.windows.flatMap { $0.contentView.map(all) ?? [] }

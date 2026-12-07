@@ -143,3 +143,12 @@ found, times. Answers and emails are not logged; checking them against a hand se
 | Main-thread stall | one of 175–224 ms on the first model use of a session, then ≤ 6 ms | 100 ms: **over once** |
 The first-use stall (S-108 too) is Core Animation waiting on the window server (`CA::Context::synchronize`) while the system
 loads the model, not app code; sessions already run off the main actor.
+
+## S-115 Arrow keys in the gallery, snappier click (2026-12-08, 3.9 GB mailbox, release)
+| Measure | Result | Budget |
+| --- | --- | --- |
+| Click to selection ring | was the double-click interval (0.5 s default) before every single click; now on mouse-up | 16 ms |
+| → ×20 with Quick Look open | moved 20 files, preview followed each, stall max 35 ms | 100 ms |
+| First thumbnail / flick | 117 ms (was 55–76, one run) / stall max 45 ms, p95 1 ms | 100 ms: first thumbnail over in this run |
+Cause of the slow click: a `.onTapGesture(count: 2)` stacked on a single tap made SwiftUI hold every click until the double-click
+time passed. One tap gesture now reads `clickCount`.
