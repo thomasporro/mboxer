@@ -80,6 +80,7 @@ struct MessageRow: View {
             }
         }
         .padding(.vertical, 4)
+        .padding(.leading, Space.md)   // the unread dot's gutter, inside the row's selection highlight
         .accessibilityElement(children: .combine)
         .accessibilityLabel(m.accessibilitySummary)
         .task(id: m.id) { snippet = await snippets.load(m) }
