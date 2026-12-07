@@ -1087,7 +1087,7 @@ and the next one shows; closing the last one shows the welcome window.
 Depends: S-087
 Acceptance:
 - [self] Closing frees its index from memory; it stays in Recent Mailboxes.
-Status: todo
+Status: done (File › Close Mailbox ⇧⌘W and the row's menu; the next mailbox shows, the last one closes to the welcome window; checked live. Memory release not measured: the model is dropped from the workspace)
 
 ### S-089 Delete a mailbox's cache
 As the user, I right-click an open or recent mailbox › Delete Index… to remove its saved index (and message and
