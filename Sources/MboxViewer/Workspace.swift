@@ -69,6 +69,21 @@ final class Workspace {
         if current === m { current = models[min(i, models.count - 1)] }
     }
 
+    /// Asks, then closes the mailbox and deletes its index from this Mac; the mailbox file stays (S-089).
+    func deleteIndex(of m: AppModel) {
+        let urls = m.folder?.mailboxes ?? m.openedURL.map { [$0] } ?? []
+        let size = ByteCountFormatter.string(fromByteCount: IndexStore.size(of: urls), countStyle: .file)
+        let alert = NSAlert()
+        alert.messageText = "Delete the index of “\(m.displayName)”?"
+        alert.informativeText = "The mailbox closes and its index (\(size)) is removed from this Mac. "
+            + "The mailbox itself isn’t touched; opening it again rebuilds the index."
+        alert.addButton(withTitle: "Delete Index").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        close(m)   // first, so no index task writes the files again
+        IndexStore.delete(of: urls)
+    }
+
     func select(_ index: Int) {
         if models.indices.contains(index) { current = models[index] }
     }

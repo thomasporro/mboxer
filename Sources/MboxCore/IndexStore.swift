@@ -88,13 +88,42 @@ public enum IndexStore {
 
     /// An index's age counts from its last use, not its creation.
     static func markUsed(_ base: String, in dir: URL = directory) {
-        for ext in ["index", "body"] {
+        for ext in ["index", "body", "atts"] {
             try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: dir.appendingPathComponent(base + "." + ext).path)
         }
     }
 
+    /// Every file of one index: message (.index), body (.body) and attachment (.atts) indexes, and unfinished ones.
+    static func files(_ base: String, in dir: URL) -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
+            .filter { $0.hasPrefix(base + ".") }.map { dir.appendingPathComponent($0) }
+    }
+
     static func remove(_ base: String, in dir: URL) {
-        for ext in ["index", "body", "body.tmp"] { try? FileManager.default.removeItem(at: dir.appendingPathComponent(base + "." + ext)) }
+        files(base, in: dir).forEach { try? FileManager.default.removeItem(at: $0) }
+    }
+
+    /// Names of the indexes of these mailboxes (files or Apple Mail folders), whatever path they were indexed at.
+    static func bases(of opened: [URL], in dir: URL) -> Set<String> {
+        Set(opened.compactMap { u in
+            guard let file = try? MailboxSource.resolve(u).file, let f = try? MboxFile(url: file), let st = try? stamp(f) else { return nil }
+            return baseURL(st, in: dir).lastPathComponent
+        })
+    }
+
+    /// Bytes the indexes of these mailboxes take on disk (S-089).
+    public static func size(of opened: [URL], in dir: URL = directory) -> Int64 {
+        bases(of: opened, in: dir).flatMap { files($0, in: dir) }
+            .reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+    }
+
+    /// Deletes the indexes of these mailboxes; the next open rebuilds them (S-089).
+    public static func delete(of opened: [URL], in dir: URL = directory) {
+        let gone = bases(of: opened, in: dir)
+        gone.forEach { remove($0, in: dir) }
+        let m = readManifest(dir)
+        let kept = m.filter { !gone.contains($0.value) }
+        if kept.count != m.count { try? JSONEncoder().encode(kept).write(to: manifestURL(dir), options: .atomic) }
     }
 
     /// Deletes indexes unused for `maxAge` (a deleted mailbox, or one moved and not opened since: it rescans once).
