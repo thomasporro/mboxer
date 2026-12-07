@@ -1349,7 +1349,8 @@ Acceptance:
 - [manual] 10 real conversations: time to first words (target ≤ 2 s) and to the end, memory while the model runs; no stall
   over 100 ms. Recorded in PERF.md.
 - [unit] The summary is cached per conversation for the session; nothing is written to disk.
-Status: todo
+Status: done. Message › Summarise (⌃⌘S); snapshot page `summary`. Token counts need macOS 26.4; 26.0–26.3 estimate
+from bytes. Long threads (40 emails) take ~21 s to first words because their parts are summarised first.
 
 ### S-109 Ask the archive a question
 As the user, I type a question ("when did the plumber send the quote?") in Ask and get an answer that links the emails it

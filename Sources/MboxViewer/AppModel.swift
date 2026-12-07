@@ -539,6 +539,49 @@ final class AppModel {
         gallerySelection.formIntersection(galleryShown.map(\.id))
     }
 
+    // MARK: summary (S-108)
+
+    struct Summary: Equatable {
+        let key: Int   // the conversation's first email
+        var text = ""
+        var error: String?
+    }
+    private(set) var summary: Summary?
+    @ObservationIgnored private var summaryTask: Task<Void, Never>?
+    @ObservationIgnored private var summaries: [Int: String] = [:]   // this session only; nothing goes to disk
+
+    /// Summarise the conversation in the reader, streaming into `summary`.
+    func summarise(_ items: [ConversationItem]) {
+        guard #available(macOS 26, *), let key = items.first?.id else { return }
+        summaryTask?.cancel()
+        if let done = summaries[key] { summary = Summary(key: key, text: done); return }
+        summary = Summary(key: key)
+        let emails = items.map { SummaryText.email(from: $0.meta.sender, date: $0.meta.date, body: $0.msg.searchText) }
+        summaryTask = Task { [weak self] in
+            do {
+                for try await text in Summariser.stream(emails) {
+                    guard let self, self.summary?.key == key else { return }
+                    self.summary?.text = text
+                }
+                if let self, let s = self.summary, s.key == key { self.summaries[key] = s.text }
+            } catch is CancellationError {
+            } catch {
+                if let self, self.summary?.key == key { self.summary?.error = Summariser.message(for: error) }
+            }
+        }
+    }
+
+    func summaryFinished(_ key: Int) -> Bool { summaries[key] != nil }
+
+    /// Closing it, or showing another conversation, stops a summary still being written.
+    func closeSummary() {
+        summaryTask?.cancel()
+        summary = nil
+    }
+
+    /// Snapshot page "summary": a canned summary, no model.
+    func showCannedSummary(_ text: String, key: Int) { summary = Summary(key: key, text: text) }
+
     /// "Searched 21,178 of 21,181 emails (3 could not be read); attachments not yet included" (S-107), from counts the
     /// model already holds, so "no results" can be trusted. Nil when not searching.
     var searchCoverage: String? {
