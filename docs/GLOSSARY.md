@@ -25,6 +25,7 @@
 | Starred | A message with Gmail's star (label Starred / Speciali), or flagged in Thunderbird or another mail app | flagged, favorite |
 | Unreadable message | A message whose headers could not be read | failed to parse, corrupt |
 | Folder of mailboxes | A folder holding several mailboxes (or several mailboxes opened together); the sidebar lists them under the folder's name | archive, collection, library |
+| Welcome window | The window shown when no mailbox is open: Open Mailbox…, Get Your Gmail Archive…, and recent mailboxes (Window › Welcome to MboxViewer, ⇧⌘1) | start screen, launcher, splash |
 | Open Mailboxes | Every mailbox open in the window at once; the sidebar section lists them, ⌘1…⌘9 switch | tabs, workspaces, projects |
 | Close Mailbox | Stop showing one open mailbox; it stays in Recent Mailboxes | Remove, Eject |
 | Recent Mailboxes | Mailboxes opened before, newest first | History |

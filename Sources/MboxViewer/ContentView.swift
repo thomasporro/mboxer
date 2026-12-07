@@ -13,6 +13,9 @@ struct ContentView: View {
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(Workspace.self) private var workspace
+    @AppStorage(WelcomeView.showKey) private var showWelcome = true
     @State private var dropping = false   // a file is dragged over the window
 
     var body: some View {
@@ -63,12 +66,22 @@ struct ContentView: View {
             if ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS"] != nil { openSettings() }
         }
         .onReceive(NotificationCenter.default.publisher(for: Snapshot.openSettings)) { _ in openSettings() }
+        .onReceive(NotificationCenter.default.publisher(for: Snapshot.openWelcome)) { _ in openWindow(id: WelcomeView.id) }
+        .onAppear(perform: showWelcomeIfEmpty)
+        .onChange(of: workspace.hasOpenMailbox) { _, open in if !open { showWelcomeIfEmpty() } }   // the last one closed
         .onChange(of: groupThreads) { _, v in if model.groupThreads != v { model.groupThreads = v } }   // set in Settings
         .onChange(of: model.originalRequest) { _, ref in
             guard let ref else { return }
             openWindow(id: "original", value: ref)
             model.originalRequest = nil
         }
+    }
+
+    /// Nothing open: the welcome window instead of an empty main window (S-086), unless turned off there.
+    func showWelcomeIfEmpty() {
+        guard Snapshot.dir == nil, showWelcome, !workspace.hasOpenMailbox else { return }
+        openWindow(id: WelcomeView.id)
+        dismissWindow(id: "main")
     }
 
     @ViewBuilder var listPane: some View {
