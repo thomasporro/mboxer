@@ -11,11 +11,11 @@ struct NoResults: View {
         VStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.system(size: 28)).foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            Text("No Results").font(.title3.bold()).foregroundStyle(.secondary)
+            Text("No Results").scaledFont(.title3, weight: .bold).foregroundStyle(.secondary)
             Text("No messages match “\(model.searchText)”.").foregroundStyle(.secondary)
             if let p = model.bodyIndexProgress {
                 Text("Message text is still being indexed (\(Int(p * 100))%). Matches in message text will appear when it finishes.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .scaledFont(.callout).foregroundStyle(.secondary)
             }
             HStack {
                 Button("Clear Search") { model.searchText = "" }
@@ -35,7 +35,7 @@ struct IndexingView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text("Indexing “\(model.indexingName)”").font(.title3.weight(.semibold))
+            Text("Indexing “\(model.indexingName)”").scaledFont(.title3, weight: .semibold)
                 .lineLimit(1).truncationMode(.middle)
             ProgressView(value: model.progress)
                 .animation(Motion.progress, value: model.progress)
@@ -44,7 +44,7 @@ struct IndexingView: View {
                 .contentTransition(.numericText(value: Double(model.indexingFound)))
                 .animation(Motion.numberRoll, value: model.indexingFound)
             Text("Only needed the first time. Next time this mailbox opens instantly.")
-                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .scaledFont(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button("Cancel") { model.close() }.keyboardShortcut(.cancelAction)
         }
         .frame(width: 380)
@@ -69,7 +69,7 @@ struct EmptyWindow: View {
                 let recents = model.recentMailboxes
                 if !recents.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Recent Mailboxes").font(.headline).foregroundStyle(.secondary)
+                        Text("Recent Mailboxes").scaledFont(.headline).foregroundStyle(.secondary)
                         ForEach(recents, id: \.self) { url in
                             Button { model.open(url) } label: {
                                 Label(url.deletingPathExtension().lastPathComponent, systemImage: "tray.full")

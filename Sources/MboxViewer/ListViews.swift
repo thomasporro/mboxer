@@ -66,15 +66,16 @@ struct MessageRow: View {
                 }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(m.sender).fontWeight(m.isUnread ? .bold : .semibold).lineLimit(1).help(m.from)
+                    Text(m.sender).scaledFont(.body, weight: m.isUnread ? .bold : .semibold).lineLimit(1).help(m.from)
                     ThreadBadge(n: threadCount)
                     Spacer()
                     RowMarks(m: m)
-                    Text(Fmt.smart(m.date)).font(.caption).foregroundStyle(.secondary)
+                    Text(Fmt.smart(m.date)).scaledFont(.caption).foregroundStyle(.secondary)
                         .help(m.date.map { Fmt.full.string(from: $0) } ?? "")
                 }
-                Text(m.subject.isEmpty ? "(no subject)" : m.subject).lineLimit(1)
-                Text(snippet ?? snippets.cached(m.id) ?? " ").font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                // Each text sets its size: macOS List rows don't pass the window's font down.
+                Text(m.subject.isEmpty ? "(no subject)" : m.subject).scaledFont(.body).lineLimit(1)
+                Text(snippet ?? snippets.cached(m.id) ?? " ").scaledFont(.callout).foregroundStyle(.secondary).lineLimit(2)
                 LabelChips(labels: m.labels)
             }
         }
@@ -145,8 +146,11 @@ struct SortMenu: View {
                 Toggle(o.name, isOn: Binding(get: { model.sortOrder.first == o.order }, set: { _ in model.sortOrder = [o.order] }))
             }
         } label: {
-            Label(current, systemImage: "arrow.up.arrow.down").labelStyle(.titleAndIcon)
+            MenuLabel(title: current, icon: "arrow.up.arrow.down")
         }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
         .help("Sort messages")
         .accessibilityLabel("Sort: \(current)")
     }
@@ -171,7 +175,7 @@ struct ListCount: View {
             }
             if !model.info.isEmpty { Text(model.info).transition(.opacity) }
         }
-        .font(.subheadline)
+        .scaledFont(.subheadline)
         .foregroundStyle(.secondary)
         .lineLimit(1)
         .animation(Motion.numberRoll, value: model.filtered.count)
@@ -217,7 +221,7 @@ struct StatusBar: View {
                     Button("Cancel") { model.cancelExport() }.controlSize(.small)
                 }
             }
-            .font(.caption)
+            .scaledFont(.caption)
             .lineLimit(1)
             .padding(.horizontal, Space.md)
             .padding(.vertical, Space.xs)

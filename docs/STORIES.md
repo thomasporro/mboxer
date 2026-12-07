@@ -1006,7 +1006,7 @@ Acceptance:
   floating conversation header (its height is measured, not fixed); rows grow in height with the text.
 - [snap] Settings › General shows "Text size" with a slider and a sample; View › Bigger / Smaller / Actual Size and
   ⌘+ / ⌘- / ⌘0 change the same setting.
-Status: todo
+Status: done (TextSize: -3…+8 steps scale every font, avatars, table rows, control size, sidebar row size and the reader's page zoom; the reader's top inset divides by the zoom, so cards never slide under the header; checked at -3 and +8)
 
 ### S-081 ⌘F goes to Search
 As the user, ⌘F puts the cursor in the toolbar search field, as in Mail's mailbox search; Find in the open message moves

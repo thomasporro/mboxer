@@ -139,7 +139,7 @@ struct FilterChips: View {
                 }
             }
         } label: {
-            Text(current.map { "From: \($0)" } ?? "From")
+            MenuLabel(title: current.map { "From: \($0)" } ?? "From")
         }
         .chip(active: current != nil)
     }
@@ -156,7 +156,7 @@ struct FilterChips: View {
             Divider()
             Button("Custom Range…") { model.showSearchOptions = true }
         } label: {
-            Text(name ?? "Any Time")
+            MenuLabel(title: name ?? "Any Time")
         }
         .chip(active: current != nil)
     }
@@ -182,8 +182,10 @@ private struct Chip: ViewModifier {
     let active: Bool
     func body(content: Content) -> some View {
         content
-            .font(.callout)
-            .menuStyle(.borderlessButton)
+            .scaledFont(.callout)
+            .menuStyle(.button)   // drawn by SwiftUI, so its text follows the app's text size (AppKit pop-ups don't)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
             .fixedSize()
             .padding(.horizontal, Space.md)
             .padding(.vertical, Space.xs)
@@ -197,6 +199,19 @@ extension View {
     func chip(active: Bool) -> some View { modifier(Chip(active: active)) }
 }
 
+/// A menu's title with its chevron, for menus drawn as plain SwiftUI buttons.
+struct MenuLabel: View {
+    let title: String
+    var icon: String?
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            if let icon { Image(systemName: icon) }
+            Text(title)
+            Image(systemName: "chevron.down").imageScale(.small).fontWeight(.semibold).accessibilityHidden(true)
+        }
+    }
+}
+
 /// People under the Search field while typing `from:`, `to:`, `cc:`, `bcc:` or `@`; picking one fills in the word.
 struct PeopleSuggestions: View {
     @Environment(AppModel.self) var model
@@ -208,7 +223,7 @@ struct PeopleSuggestions: View {
                 let detail = "\(n) \(n == 1 ? "message" : "messages")"
                 VStack(alignment: .leading, spacing: 0) {
                     Text(p.name.isEmpty ? p.address : p.name).lineLimit(1)
-                    Text(p.name.isEmpty ? detail : "\(p.address) · \(detail)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(p.name.isEmpty ? detail : "\(p.address) · \(detail)").scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .searchCompletion(c.completed(with: p))
                 .accessibilityElement(children: .ignore)
@@ -238,13 +253,13 @@ struct SaveSearchSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.lg) {
-            Text(isRename ? "Rename Saved Search" : "Save Search").font(.headline)
+            Text(isRename ? "Rename Saved Search" : "Save Search").scaledFont(.headline)
             VStack(alignment: .leading, spacing: Space.xs) {
                 TextField("Name", text: $name)
                     .textFieldStyle(.roundedBorder)
                     .focused($focused)
                     .onSubmit(commit)
-                Text(querySummary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(querySummary).scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             HStack {
                 Spacer()

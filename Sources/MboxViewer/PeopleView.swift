@@ -28,9 +28,9 @@ struct PeopleTable: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack {
-                Text("People").font(.headline)
+                Text("People").scaledFont(.headline)
                 Spacer()
-                Text("\(model.people.all.count.formatted()) people").font(.caption).foregroundStyle(.secondary)
+                Text("\(model.people.all.count.formatted()) people").scaledFont(.caption).foregroundStyle(.secondary)
             }
             .padding(.horizontal, Space.md)
             .padding(.vertical, Space.sm)
@@ -49,7 +49,7 @@ struct PersonDetail: View {
             let years = p.perYear.keys.sorted()
             VStack(alignment: .leading, spacing: Space.lg) {
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(p.name.isEmpty ? p.address : p.name).font(.title2.bold()).textSelection(.enabled)
+                    Text(p.name.isEmpty ? p.address : p.name).scaledFont(.title2, weight: .bold).textSelection(.enabled)
                     Text(p.address).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 Text("\(p.messages.formatted()) messages · \(p.sent.formatted()) from them · \(p.received.formatted()) to them")

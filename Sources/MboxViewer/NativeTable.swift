@@ -7,6 +7,7 @@ import SwiftUI
 /// Cells are the same SwiftUI views as before, hosted per visible cell.
 struct MessageTable: NSViewRepresentable {
     @Environment(AppModel.self) var model
+    @AppStorage(TextSize.key) private var textStep = 0
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -41,6 +42,11 @@ struct MessageTable: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
+        let height = (24 * TextSize.scale(textStep)).rounded()
+        if let table = context.coordinator.table, table.rowHeight != height {
+            table.rowHeight = height
+            table.reloadData()   // cells pick up the new text size
+        }
         context.coordinator.update(model)
     }
 
@@ -176,7 +182,7 @@ private final class HostCell: NSTableCellView {
 
     func show(_ v: some View) {
         host.frame = bounds
-        host.rootView = AnyView(v.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading))
+        host.rootView = AnyView(v.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).scaledFont(.body))
     }
 }
 
