@@ -392,14 +392,16 @@ private struct SettingHighlight: ViewModifier {
     @State private var pulse = false
 
     func body(content: Content) -> some View {
+        // Out to the grouped Form row's own edges (its content sits 10 pt in), so the whole row is ringed.
+        let row = EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10)   // grid: ok measured Form row inset
         content
-            .padding(Space.xs)
+            .padding(row)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(Color.accentColor.opacity(request.highlight == key ? 0.15 : 0)))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(Color.accentColor, lineWidth: 2)   // grid: ok focus ring
                 .opacity(request.highlight == key ? (pulse ? 1 : 0.35) : 0))
-            .padding(-Space.xs)
+            .padding(EdgeInsets(top: -row.top, leading: -row.leading, bottom: -row.bottom, trailing: -row.trailing))
             .animation(Motion.ui, value: request.highlight)
             .task(id: request.highlight) {
                 guard request.highlight == key else { return }

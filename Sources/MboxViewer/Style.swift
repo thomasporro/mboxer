@@ -219,12 +219,15 @@ extension View {
     }
 
     /// The list and the reader sit on the window as rounded cards (Outlook-style).
+    /// A full hairline and a soft shadow lift them off the window background, which is close to white in light mode.
+    /// The shadow sits on the background shape, not the content, so the list and the web view are not re-rendered for it.
     func paneCard() -> some View {
-        background(.background)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 0.5))   // grid: ok hairline stroke
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return clipShape(shape)
+            .background(shape.fill(.background).shadow(color: paneCardShadow, radius: 3, y: 1))   // grid: ok shadow
+            .overlay(shape.strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1))   // grid: ok hairline stroke
     }
+
 
     /// A Liquid Glass rounded panel (material fallback before macOS 26).
     @ViewBuilder func glassPanel() -> some View {
@@ -366,4 +369,17 @@ extension View {
     func scaledFont(_ style: Font.TextStyle, weight: Font.Weight? = nil, monospacedDigits: Bool = false) -> some View {
         modifier(ScaledFont(style: style, weight: weight, monospacedDigits: monospacedDigits))
     }
+}
+
+/// Pane card shadow. Light: faint; dark: deeper, since dark cards sit on a near-black window.
+private let paneCardShadow = Color(nsColor: NSColor(name: nil) {
+    $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .black.withAlphaComponent(0.5) : .black.withAlphaComponent(0.12)
+})
+
+extension Color {
+    /// Behind the pane cards. The macOS 26 window background (246 light, 25 dark) is the cards' own white or near-black,
+    /// so the backdrop darkens it: 6 % black in light mode, 40 % in dark.
+    static let paneBackdrop = Color(nsColor: NSColor(name: nil) {
+        $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .black.withAlphaComponent(0.4) : .black.withAlphaComponent(0.06)
+    })
 }
