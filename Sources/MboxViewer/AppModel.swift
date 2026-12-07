@@ -84,6 +84,8 @@ final class AppModel {
     var originalRequest: OriginalRef?
     /// Find in Message bar over the reader, and its text (kept between messages).
     var showFind = false
+    /// Bumped by Edit › Find › Search (⌘F): the toolbar search field takes focus (S-081).
+    var searchFocusRequest = 0
     var findText = ""
     /// Gmail-style "search options" panel under the search field.
     var showSearchOptions = false
