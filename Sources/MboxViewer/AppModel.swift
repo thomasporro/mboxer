@@ -162,14 +162,6 @@ final class AppModel {
 
     // MARK: opening
 
-    func openPanel() {
-        let panel = NSOpenPanel()
-        panel.message = "Choose an mbox file, a mailbox exported from Apple Mail, or a folder of mailboxes"
-        panel.canChooseDirectories = true   // Apple Mail exports a Name.mbox folder
-        panel.allowsMultipleSelection = true
-        if panel.runModal() == .OK, !panel.urls.isEmpty { open(panel.urls) }
-    }
-
     func open(_ url: URL) { open([url]) }
 
     /// Opens the first mailbox of what the user picked; with several (a folder of them, or several files) the sidebar
@@ -202,11 +194,6 @@ final class AppModel {
     private func addFolderCounts(_ counts: [URL: Int], for mailboxes: [URL]) {
         guard folder?.mailboxes == mailboxes else { return }   // another folder opened meanwhile
         folder?.counts.merge(counts) { old, _ in old }
-    }
-
-    func openLast() {
-        guard let p = UserDefaults.standard.string(forKey: Self.lastMailboxKey), FileManager.default.fileExists(atPath: p) else { return }
-        open(URL(fileURLWithPath: p))
     }
 
     /// Back to the empty window: no mailbox open.

@@ -10,6 +10,10 @@ extension AppModel {
         // At once, not in the task: at launch this runs before the app reopens the last mailbox, which it then skips.
         if let path = value("path") {
             let wanted = URL(fileURLWithPath: path)
+            // Another open mailbox, or one not open yet while this one shows mail: reveal it there (S-087).
+            let ws = Workspace.shared
+            if let other = ws.model(for: wanted), other !== self { ws.current = other; return other.reveal(url) }
+            if ws.model(for: wanted) == nil, file != nil || indexing { return ws.open([wanted]).reveal(url) }
             let wantedFile = (try? MailboxSource.resolve(wanted).file)?.resolvingSymlinksInPath().path
             if file?.url.resolvingSymlinksInPath().path != wantedFile {
                 if folder?.mailboxes.contains(wanted) == true { switchMailbox(wanted) } else { open(wanted) }
