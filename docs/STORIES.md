@@ -1055,7 +1055,7 @@ Screens: settings
 Acceptance:
 - [snap] Settings is a `Form` with `.formStyle(.grouped)` sections, standard toolbar tab items with SF Symbols, labels on
   the left, controls on the right, footers in secondary text; no hand-drawn boxes. Light and Dark snapshots of each tab.
-Status: todo
+Status: done (SettingsView.swift: coloured symbol tiles per row, Appearance picture tiles, switches and menus; snapshots MBOXVIEWER_SETTINGS=general|reading|privacy scripts/snap.sh settings)
 
 ### S-086 Welcome window like Xcode
 As the user, launching with nothing open shows a welcome window: app icon, name and version with Open Mailbox… on the
