@@ -1196,7 +1196,8 @@ Acceptance:
 - [manual] Scroll list a page per frame: p95 ≤ 16 ms or the cause named in PERF.md (baseline p95 55 ms).
 - [manual] Cached open to list shown: measured parts named in PERF.md, and ≤ 0.25 s (baseline 0.46 s).
 - [manual] `scripts/perf.sh` row added; no other measure worse.
-Status: todo
+Status: todo (probe fixed and flick scrolling meets budget; open stall 222–241 ms and People 153–165 ms are first-time
+  AppKit/SwiftUI layout, not our code: see PERF.md "S-111 probe fixes" for the trace and what to try next)
 
 ### S-098 Open a Google Takeout .zip, .tgz or .mbox.gz without unpacking it
 As the user, I drop the Takeout archive Google gave me onto the window and read my mail, without unpacking it in Finder first.

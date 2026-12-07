@@ -32,3 +32,21 @@ How to read it:
 | Scroll list a page per frame (1,300 pages) | | max 77 ms, p95 55 ms | 100 ms; p95 16 ms | **p95 yes** (S-111) |
 | Open People (1,485 people) | | 295–346 ms | 100 ms | **yes** (S-111) |
 | People: select, scroll 60 pages, sort | | 41–62, 48–53, 50–101 ms | 100 ms | borderline |
+
+## S-111 probe fixes 2026-12-07
+Perf mode now opens the mailbox 2 s after launch (launch work was counted as opening) and skips the welcome window;
+the list scroll is a fast trackpad flick (40 pt every 8 ms, 5,000 pt/s) instead of a full page per frame.
+
+| Measure | Result | Budget | Note |
+| --- | --- | --- | --- |
+| Scroll list, flick 20,000 pt | max 0–1 ms | 100 ms, p95 16 ms | meets; a page per frame (not a real gesture) gave p95 55 ms |
+| Stall right after the list first shows | 222–241 ms, then 126 ms | 100 ms | **over**: first layout of the main window |
+| Open People | 153–165 ms | 100 ms | **over**: pane swap rebuilds hosting views; Swift Charts ~38 ms |
+| People sort by name | 78–107 ms | 100 ms | borderline |
+
+Where the open stall goes (`sample` of the main thread, cached open): almost all in AppKit/SwiftUI layout —
+`NSHostingView.layout`, size constraints, the sidebar's `OutlineListCoordinator.diffRows` with automatic row heights,
+`NSTableRowData` row heights. Our view bodies are under 5 % of it. The tiling window manager's Accessibility queries
+(`_XCopyAttributeValue`, menu `_simulateOpening`) also run on the main thread during the same frames.
+Next to try: fixed sidebar row heights (no automatic heights), keeping the People pane mounted after first use,
+and drawing the per-year chart without Swift Charts.

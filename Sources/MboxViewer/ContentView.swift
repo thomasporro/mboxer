@@ -79,7 +79,7 @@ struct ContentView: View {
 
     /// Nothing open: the welcome window instead of an empty main window (S-086), unless turned off there.
     func showWelcomeIfEmpty() {
-        guard Snapshot.dir == nil, showWelcome, !workspace.hasOpenMailbox else { return }
+        guard Snapshot.dir == nil, PerfProbe.mode == nil, showWelcome, !workspace.hasOpenMailbox else { return }
         openWindow(id: WelcomeView.id)
         dismissWindow(id: "main")
     }
