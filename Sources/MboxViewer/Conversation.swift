@@ -117,7 +117,7 @@ enum ConversationHTML {
         .mbv-card{display:block!important;width:auto!important;max-width:100%!important;box-sizing:border-box;margin:0 0 12px!important;border-radius:24px;overflow:hidden;color:var(--text);background:var(--card);
         -webkit-backdrop-filter:\(blur);backdrop-filter:\(blur);border:1px solid var(--edge);
         box-shadow:0 10px 30px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.25)}
-        .mbv-head{list-style:none;cursor:pointer;padding:12px 16px;display:grid;grid-template-columns:32px minmax(0,1fr) auto;column-gap:12px;align-items:center;border-radius:24px}
+        .mbv-head{list-style:none;cursor:pointer;padding:12px 16px;display:grid;grid-template-columns:32px minmax(min(40%,8em),1fr) minmax(0,auto);column-gap:12px;align-items:center;border-radius:24px}
         .mbv-card:not([open])>.mbv-head:hover{background:var(--hover)}   /* open cards: the To/Cc rows below have their own hover */
         .mbv-head:focus-visible,.mbv-card a:focus-visible,.mbv-l:focus-visible{outline:3px solid var(--focus)!important;outline-offset:2px}
         .mbv-head::-webkit-details-marker{display:none}
@@ -126,8 +126,8 @@ enum ConversationHTML {
         .mbv-who{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--text)!important}
         .mbv-who b{color:var(--text)!important}
         .mbv-addr,.mbv-date,.mbv-snip{color:var(--dim)!important}
-        .mbv-date{white-space:nowrap;font-size:12px}
-        .mbv-head:has(.mbv-exp){grid-template-columns:32px minmax(0,1fr) auto auto}   /* conversations: a column for Export */
+        .mbv-date{white-space:nowrap;font-size:12px;overflow:hidden;text-overflow:ellipsis;min-width:0}   /* narrow pane or big text: the name keeps room */
+        .mbv-head:has(.mbv-exp){grid-template-columns:32px minmax(min(40%,8em),1fr) minmax(0,auto) auto}   /* conversations: a column for Export */
         .mbv-exp{display:inline-flex;width:24px;height:24px;margin:-4px -8px -4px -4px;border-radius:50%;align-items:center;justify-content:center;color:var(--dim)!important}
         .mbv-exp:hover{background:var(--hover);color:var(--text)!important}
         .mbv-exp:focus-visible{outline:3px solid var(--focus)!important}
@@ -194,6 +194,7 @@ struct ConversationView: View {
     @AppStorage("preferPlainText") private var preferPlain = false
     @AppStorage("darkSimpleEmails") private var darkSimpleEmails = true
     @AppStorage("loadAvatars") private var loadAvatars = false
+    @AppStorage(TextSize.key) private var textStep = 0
     @ObservedObject private var avatarStore = AvatarStore.shared
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
@@ -237,6 +238,7 @@ struct ConversationView: View {
             HTMLView(html: page, remoteImages: remoteImages, onLink: { url in openLink(url) },
                      transparent: true,
                      topInset: headerHeight > 0 ? headerHeight + 12 : nil,
+                     zoom: TextSize.scale(textStep),
                      avatars: avatarURIs, darkBodies: darkSimpleEmails && colorScheme == .dark,
                      highlights: SearchQuery(model.searchText).highlightTerms,
                      attachmentHits: attachmentHits,
@@ -244,7 +246,7 @@ struct ConversationView: View {
                      onLoaded: { shownKey = pageKey })
                 .overlay(alignment: .bottomLeading) {
                     if let hoverLink {
-                        Text(hoverLink).font(.caption).lineLimit(1).truncationMode(.middle)
+                        Text(hoverLink).scaledFont(.caption).lineLimit(1).truncationMode(.middle)
                             .padding(.horizontal, Space.md).padding(.vertical, Space.xs)
                             .glassCapsule()
                             .padding(Space.md)
@@ -281,7 +283,7 @@ struct ConversationView: View {
                 }
             VStack(alignment: .leading, spacing: Space.sm) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(items.last?.msg.header("Subject") ?? "(no subject)").font(.title3.bold())
+                    Text(items.last?.msg.header("Subject") ?? "(no subject)").scaledFont(.title3, weight: .bold)
                         .lineLimit(2).textSelection(.enabled)
                     Spacer()
                     ExportMenu()
@@ -294,7 +296,7 @@ struct ConversationView: View {
                 if single {
                     if !ownLabels.isEmpty { LabelChips(labels: ownLabels).gridProbe("meta", area: "reader header") }
                 } else {
-                    Text("\(items.count) messages · " + participants).font(.callout).foregroundStyle(.secondary)
+                    Text("\(items.count) messages · " + participants).scaledFont(.callout).foregroundStyle(.secondary)
                         .lineLimit(1).help(participants)
                         .gridProbe("meta", area: "reader header")
                 }
@@ -304,7 +306,7 @@ struct ConversationView: View {
                         Button("Load Remote Images") { model.remoteImagesID = newestID }
                             .help("Fetches the images from the internet; the sender can see that you opened the message")
                     }
-                    .font(.callout)
+                    .scaledFont(.callout)
                     .controlSize(.small)
                 }
             }

@@ -15,6 +15,8 @@ struct HTMLView: NSViewRepresentable {
     var transparent = false
     /// Top padding of the page (room for a floating header), applied without reloading.
     var topInset: CGFloat? = nil
+    /// Page zoom: the app's text size (S-080).
+    var zoom: CGFloat = 1
     /// Sender pictures (lowercased address -> data URI) swapped in for the initials, without reloading.
     var avatars: [String: String] = [:]
     /// Recolour simple email bodies for Dark Mode, without reloading.
@@ -64,8 +66,8 @@ struct HTMLView: NSViewRepresentable {
         cfg.userContentController.addUserScript(WKUserScript(source: Self.hoverScript, injectionTime: .atDocumentEnd,
                                                              forMainFrameOnly: true, in: .defaultClient))
         let view = WKWebView(frame: .zero, configuration: cfg)
+        view.pageZoom = zoom
         view.navigationDelegate = context.coordinator
-        view.pageZoom = ReaderWeb.zoom
         ReaderWeb.view = view
         return view
     }
@@ -75,8 +77,11 @@ struct HTMLView: NSViewRepresentable {
         context.coordinator.onHoverLink = onHoverLink
         context.coordinator.onLoaded = onLoaded
         context.coordinator.scrollToOpenCard = scrollToOpenCard
-        if let topInset, context.coordinator.topInset != topInset {
-            context.coordinator.topInset = topInset
+        if view.pageZoom != zoom { view.pageZoom = zoom }
+        // The inset is in points; CSS pixels grow with page zoom, so divide by it.
+        if let topInset, context.coordinator.topInset != topInset / zoom || context.coordinator.zoom != zoom {
+            context.coordinator.topInset = topInset / zoom
+            context.coordinator.zoom = zoom
             context.coordinator.applyInset(view)
         }
         view.setValue(!transparent, forKey: "drawsBackground")
@@ -120,6 +125,7 @@ struct HTMLView: NSViewRepresentable {
         }
         var scrollToOpenCard = false
         var topInset: CGFloat?
+        var zoom: CGFloat = 1
         var avatars: [String: String] = [:]
         var darkBodies = false
         var highlights: [String] = []
@@ -225,10 +231,6 @@ struct HTMLView: NSViewRepresentable {
 @MainActor
 enum ReaderWeb {
     static weak var view: WKWebView?
-    /// Page zoom; kept for the session, applied to every message.
-    static var zoom = 1.0 { didSet { view?.pageZoom = zoom } }
-
-    static func zoom(by step: Double) { zoom = step == 0 ? 1 : min(max(zoom + step, 0.5), 3) }
 
     /// Selects and scrolls to the next match; calls back whether there was one.
     static func find(_ text: String, backwards: Bool = false, found: ((Bool) -> Void)? = nil) {
@@ -262,7 +264,7 @@ struct FindBar: View {
                 .frame(width: 200)
                 .focused($focused)
                 .onSubmit { go(false) }
-            if missing { Text("Not Found").font(.caption).foregroundStyle(.secondary) }
+            if missing { Text("Not Found").scaledFont(.caption).foregroundStyle(.secondary) }
             Button { go(true) } label: { Label("Previous Match", systemImage: "chevron.left") }
                 .help("Find the previous match (⇧⌘G)")
             Button { go(false) } label: { Label("Next Match", systemImage: "chevron.right") }

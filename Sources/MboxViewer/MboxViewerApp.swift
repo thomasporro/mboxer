@@ -86,6 +86,7 @@ private struct GeneralSettings: View {
     @AppStorage("twoLineRows") private var twoLineRows = false
     @AppStorage("readerOnRight") private var readerOnRight = false
     @AppStorage(AppAppearance.key) private var appearance = ""
+    @AppStorage(TextSize.key) private var textStep = 0
 
     var body: some View {
         Form {
@@ -97,8 +98,18 @@ private struct GeneralSettings: View {
                 }
                 .pickerStyle(.segmented)
                 .onChange(of: appearance) { _, v in AppAppearance.apply(v) }
+                LabeledContent("Text size") {
+                    HStack(spacing: Space.sm) {
+                        Image(systemName: "textformat.size.smaller").accessibilityHidden(true)
+                        Slider(value: Binding(get: { Double(textStep) }, set: { textStep = Int($0.rounded()) }),
+                               in: Double(TextSize.range.lowerBound)...Double(TextSize.range.upperBound), step: 1)
+                            .accessibilityValue("\(Int(13 + textStep)) points")
+                        Image(systemName: "textformat.size.larger").accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: 240)
+                }
             } footer: {
-                Text("System follows the Light or Dark setting of your Mac.").settingsFooter()
+                Text("System follows the Light or Dark setting of your Mac. Text size applies to the whole window; View › Bigger (⌘+) and Smaller (⌘-) change it too.").settingsFooter()
             }
             Section {
                 Picker("Show", selection: $groupThreads) {
@@ -304,9 +315,9 @@ struct AppCommands: Commands {
                 .disabled(model.findText.isEmpty || model.selection.count != 1)
         }
         CommandGroup(before: .sidebar) {
-            Button("Actual Size") { ReaderWeb.zoom(by: 0) }.keyboardShortcut("0")
-            Button("Zoom In") { ReaderWeb.zoom(by: 0.1) }.keyboardShortcut("+")
-            Button("Zoom Out") { ReaderWeb.zoom(by: -0.1) }.keyboardShortcut("-")
+            Button("Actual Size") { TextSize.change(by: 0) }.keyboardShortcut("0")
+            Button("Bigger") { TextSize.change(by: 1) }.keyboardShortcut("+")
+            Button("Smaller") { TextSize.change(by: -1) }.keyboardShortcut("-")
             Divider()
             Toggle("Show Conversations", isOn: $groupThreads).keyboardShortcut("t", modifiers: [.command, .option])
             Toggle("Show Message Preview", isOn: $twoLineRows).keyboardShortcut("p", modifiers: [.command, .option])

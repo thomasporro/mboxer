@@ -9,6 +9,7 @@ struct ContentView: View {
     @AppStorage("groupThreads") private var groupThreads = false
     @AppStorage("listWidth") private var listWidth = 460.0
     @AppStorage("listHeight") private var listHeight = 300.0
+    @AppStorage(TextSize.key) private var textStep = 0
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
@@ -18,6 +19,7 @@ struct ContentView: View {
         @Bindable var model = model
         NavigationSplitView {
             Sidebar()
+                .environment(\.sidebarRowSize, TextSize.sidebarRowSize(textStep))   // the sidebar's own native sizes
                 .navigationSplitViewColumnWidth(min: 180, ideal: 230)
         } detail: {
             detail
@@ -25,6 +27,8 @@ struct ContentView: View {
         .navigationTitle(model.file == nil ? "MboxViewer" : model.mailboxName)
         .navigationSubtitle(model.source?.subtitle ?? "")   // where the mailbox came from (S-041)
         .toolbar { toolbarItems }
+        .scaledFont(.body)   // the app's text size (S-080) for every view without its own style
+        .controlSize(TextSize.controlSize(textStep))
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
             guard !files.isEmpty else { return false }
@@ -38,7 +42,7 @@ struct ContentView: View {
                     .strokeBorder(Color.accentColor, lineWidth: 3)   // grid: ok stroke width
                     .overlay {
                         Label("Drop to Open", systemImage: "tray.and.arrow.down")
-                            .font(.title3.weight(.semibold))
+                            .scaledFont(.title3, weight: .semibold)
                             .padding(.horizontal, Space.xl).padding(.vertical, Space.md)
                             .glassCapsule()
                     }
@@ -86,7 +90,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: Space.sm) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(listTitle).font(.headline).lineLimit(1)
+                        Text(listTitle).scaledFont(.headline).lineLimit(1)
                         ListCount()
                     }
                     Spacer()
@@ -97,7 +101,7 @@ struct ContentView: View {
                             .foregroundStyle(.tint)
                             .help("Save this search to the sidebar (⌘S)")
                     }
-                    SortMenu().menuStyle(.borderlessButton).fixedSize()
+                    SortMenu().scaledFont(.body).fixedSize()
                 }
                 .padding(.horizontal, Space.md)
                 .padding(.top, Space.sm)
