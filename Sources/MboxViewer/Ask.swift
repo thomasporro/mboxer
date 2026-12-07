@@ -21,25 +21,32 @@ struct MailFilter {
 extension AppModel {
     /// Ask: the question becomes a search (shown, so it can be checked and run), the search runs here, and the model
     /// answers from the 20 newest matches only, citing them. On this Mac only.
-    func askQuestion(_ question: String) {
+    /// `scope`: answer from these emails only (one conversation, S-118), with no search.
+    func askQuestion(_ question: String, about scope: [Int]? = nil) {
         guard #available(macOS 26, *) else { return }
         askTask?.cancel()
         ask = Ask(question: question, busy: true)
-        askTask = Task { await runAsk(question) }
+        askTask = Task { await runAsk(question, scope) }
     }
 
     @available(macOS 26, *)
-    private func runAsk(_ question: String) async {
+    private func runAsk(_ question: String, _ scope: [Int]?) async {
         do {
-            let f = try await Self.plan(question)
-            var filter = AskFilter(people: f.people, words: f.words, after: f.after, before: f.before, hasAttachment: f.hasAttachment)
-            var sources = filter.isUseful ? await search(forAsk: filter.query) : []
-            while sources.isEmpty, let r = filter.relaxed {
-                filter = r
-                sources = await search(forAsk: r.query)
+            var query = "", sources: [AskSource]
+            if let scope {
+                sources = await self.sources(of: scope)
+            } else {
+                let f = try await Self.plan(question)
+                var filter = AskFilter(people: f.people, words: f.words, after: f.after, before: f.before, hasAttachment: f.hasAttachment)
+                sources = filter.isUseful ? await search(forAsk: filter.query) : []
+                while sources.isEmpty, let r = filter.relaxed {
+                    filter = r
+                    sources = await search(forAsk: r.query)
+                }
+                query = filter.query
             }
             guard !Task.isCancelled, ask.question == question else { return }
-            ask.query = filter.query
+            ask.query = query
             ask.sources = sources
             guard !sources.isEmpty else {
                 ask.answer = "No emails match. Try other words, or search by hand."
@@ -78,82 +85,4 @@ extension AppModel {
         return try await planner.respond(to: question, generating: MailFilter.self).content
     }
 
-    /// A cited email: shown in the list with the search that found it.
-    func openAskSource(_ id: Int) {
-        searchText = ask.query
-        showAsk = false
-        Task {
-            await filtersSettled()
-            selection = [id]
-        }
-    }
-}
-
-struct AskSheet: View {
-    @Environment(AppModel.self) var model
-    @State private var question = ""
-
-    var body: some View {
-        let ask = model.ask
-        VStack(alignment: .leading, spacing: Space.md) {
-            Text("Ask About Your Mail").scaledFont(.headline)
-            TextField("Question", text: $question, prompt: Text("When did the plumber send the quote?"))
-                .onSubmit(send)
-            if !ask.query.isEmpty {
-                HStack(spacing: Space.sm) {
-                    Text("Searched for").foregroundStyle(.secondary)
-                    Text(ask.query).monospaced().textSelection(.enabled).lineLimit(2)
-                    Spacer(minLength: 0)
-                    Button("Show These Emails") { model.searchText = ask.query; model.showAsk = false }
-                        .help("Run this search in the message list")
-                }
-                .scaledFont(.callout)
-            }
-            if let e = ask.error {
-                Text(e).foregroundStyle(.secondary)
-            } else if ask.busy && ask.answer.isEmpty {
-                HStack(spacing: Space.sm) { ProgressView().controlSize(.small); Text("Searching and reading on this Mac…").foregroundStyle(.secondary) }
-            } else if !ask.answer.isEmpty {
-                Text(ask.answer).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-            }
-            if !ask.sources.isEmpty {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        ForEach(Array(ask.sources.enumerated()), id: \.element.id) { i, s in
-                            Button { model.openAskSource(s.id) } label: {
-                                HStack(spacing: Space.sm) {
-                                    Text("[\(i + 1)]").monospacedDigit().foregroundStyle(.secondary)
-                                    Text(s.from).lineLimit(1)
-                                    Text(s.subject).foregroundStyle(.secondary).lineLimit(1)
-                                    Spacer(minLength: Space.sm)
-                                    Text(Fmt.smart(s.date)).foregroundStyle(.secondary)
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .help("Open this email")
-                        }
-                    }
-                }
-                .frame(maxHeight: 200)
-                .scaledFont(.callout)
-            }
-            HStack {
-                Text("Answers come from Apple Intelligence on this Mac and can be wrong.").scaledFont(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button("Done") { model.askTask?.cancel(); model.showAsk = false }.keyboardShortcut(.cancelAction)
-                Button("Ask") { send() }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty || ask.busy)
-            }
-        }
-        .padding(Space.lg)
-        .frame(width: 600)
-        .onAppear { question = model.ask.question }
-    }
-
-    private func send() {
-        let q = question.trimmingCharacters(in: .whitespaces)
-        if !q.isEmpty { model.askQuestion(q) }
-    }
 }

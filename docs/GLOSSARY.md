@@ -51,3 +51,4 @@
 | People | The sidebar page listing every person in the mailbox with message counts | Contacts, Correspondents, Address Book |
 | Show Messages | Search all mail for one person's messages, from or to them | Filter, View Mail |
 | Settings search | The field at the top of the Settings sidebar; it lists matching settings by page | Filter, Find |
+| Quick Find | The ⌘K box over the window: open an email, search, or ask Apple Intelligence | command palette, Spotlight, ask sheet |
