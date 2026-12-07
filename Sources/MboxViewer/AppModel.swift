@@ -76,9 +76,9 @@ final class AppModel {
         didSet { resort() }
     }
     var selection = Set<Int>() { didSet { if selection != oldValue { loadReader() } } }
-    var selectedLabel = "" { didSet { showPeople = false; if !selectedLabel.isEmpty { selectedYear = nil }; refilter() } }   // "" = all messages
+    var selectedLabel = "" { didSet { page = .mail; if !selectedLabel.isEmpty { selectedYear = nil }; refilter() } }   // "" = all messages
     /// A year picked in the sidebar's Years section: all of that year's mail, instead of a label (S-058).
-    var selectedYear: Int? { didSet { if selectedYear != nil { showPeople = false }; if selectedYear != nil, !selectedLabel.isEmpty { selectedLabel = "" }; if selectedYear != oldValue { refilter() } } }
+    var selectedYear: Int? { didSet { if selectedYear != nil { page = .mail }; if selectedYear != nil, !selectedLabel.isEmpty { selectedLabel = "" }; if selectedYear != oldValue { refilter() } } }
     /// Messages per year, newest first (sidebar Years section).
     private(set) var yearCounts: [(year: Int, count: Int)] = []
     var searchText = "" { didSet { if !searchText.isEmpty, showPeople { showPeople = false }; scheduleBodySearch(); refilter(debounce: true) } }
