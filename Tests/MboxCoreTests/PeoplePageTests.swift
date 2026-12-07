@@ -48,11 +48,12 @@ import Testing
     }
     let people = People(metas)
     #expect(people.all.count == 20_000)
+    let limit = _isDebugAssertConfiguration() ? 0.4 : 0.1   // both directions: 50 ms each in release; debug runs ~5× slower in parallel
     for column in People.Sort.allCases {
         let t = Date()
         let up = people.sorted(by: column, ascending: true)
         let down = people.sorted(by: column, ascending: false)
-        #expect(Date().timeIntervalSince(t) < 0.1, "\(column) took \(Date().timeIntervalSince(t))")   // both directions: 50 ms each
+        #expect(Date().timeIntervalSince(t) < limit, "\(column) took \(Date().timeIntervalSince(t))")
         #expect(up.map(\.id) == down.reversed().map(\.id))
     }
     let byName = people.sorted(by: .name, ascending: true)
