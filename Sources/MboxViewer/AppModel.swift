@@ -539,6 +539,19 @@ final class AppModel {
         gallerySelection.formIntersection(galleryShown.map(\.id))
     }
 
+    /// "Searched 21,178 of 21,181 emails (3 could not be read); attachments not yet included" (S-107), from counts the
+    /// model already holds, so "no results" can be trusted. Nil when not searching.
+    var searchCoverage: String? {
+        guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty, !messages.isEmpty else { return nil }
+        let all = messages.count
+        var s = "Searched \((all - failedCount).formatted()) of \(all.formatted()) emails"
+        if failedCount > 0 { s += " (\(failedCount.formatted()) could not be read)" }
+        let pending = bodyIndexProgress != nil ? "message text and attachments"   // attachments are indexed after
+            : attachmentIndexProgress != nil ? "attachments" : imageTextProgress != nil ? "text in images" : nil
+        if let pending { s += "; \(pending) not yet included" }
+        return s
+    }
+
     /// After a hand fix in People (S-103): regroup the addresses already counted.
     func regroupPeople(_ fixes: PeopleFixes) {
         people = people.regrouped(fixes)

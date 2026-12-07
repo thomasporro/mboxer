@@ -109,6 +109,9 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(listTitle).scaledFont(.headline).lineLimit(1)
                         ListCount()
+                        if let c = model.searchCoverage, !model.filtered.isEmpty {
+                            Text(c).scaledFont(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
                     }
                     Spacer()
                     if model.canSaveSearch {

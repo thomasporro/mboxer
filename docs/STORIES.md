@@ -1335,7 +1335,7 @@ Screens: search, search-none
 Acceptance:
 - [snap] The line names unreadable emails (S-032) and any index still building ("attachments not yet included").
 - [unit] Counts come from numbers the model already holds; no extra pass over messages.
-Status: todo
+Status: done. Under the count while results show, and in No Results.
 
 ### S-108 Summarise a conversation on this Mac
 As the user, I choose Summarise (toolbar or Message menu) and read a few lines about the conversation above the first email.
