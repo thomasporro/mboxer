@@ -5,12 +5,13 @@ import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = AppModel()
+    let workspace = Workspace.shared
+    var model: AppModel { workspace.current }
 
     /// Finder "Open With", double-click on a .mbox, dropping on the Dock icon, or a `mboxviewer://` link from `mbox open`.
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first else { return }
-        if url.scheme == "mboxviewer" { model.reveal(url) } else { model.open(urls.filter(\.isFileURL)) }
+        if url.scheme == "mboxviewer" { model.reveal(url) } else { workspace.open(urls.filter(\.isFileURL)) }
     }
 
     /// A Spotlight result (S-062): its identifier is the `mboxviewer://open` link of the email.
@@ -30,21 +31,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task.detached(priority: .background) { try? await Task.sleep(for: .seconds(10)); IndexStore.prune() }
         }
         guard model.file == nil, !model.indexing else { return }  // already opened via Finder
-        // `MboxViewer <file.mbox>` opens that file; otherwise reopen the last mailbox.
-        if let p = CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0) }) {
-            model.open(URL(fileURLWithPath: p))
+        // `MboxViewer <file.mbox>` (or MBOXVIEWER_FIXTURE, which snapshots use: on macOS 27 a path argument leaves a
+        // bundled app with no window) opens that file; otherwise reopen the last mailbox.
+        let launchPath = ProcessInfo.processInfo.environment["MBOXVIEWER_FIXTURE"]
+            ?? CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0) })
+        if let launchPath {
+            model.open(URL(fileURLWithPath: launchPath))
         } else {
-            model.openLast()
+            workspace.restore()
         }
         if let dir = Snapshot.dir {
             // The launch path (any fixture: a .mbox file, an Apple Mail folder, a Thunderbird file without extension).
-            let fixture = CommandLine.arguments.dropFirst().first { !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0) }
-                .map { URL(fileURLWithPath: $0) }
-            Task { await Snapshot.run(model, dir: dir, fixture: fixture) }
+            Task { await Snapshot.run(model, dir: dir, fixture: launchPath.map { URL(fileURLWithPath: $0) }) }
         }
     }
 
-    func applicationWillTerminate(_ notification: Notification) { model.clearPreviews() }
+    func applicationWillTerminate(_ notification: Notification) {
+        workspace.save()
+        for m in workspace.models { m.clearPreviews() }
+    }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
@@ -54,179 +59,18 @@ struct MboxViewerApp: App {
 
     var body: some Scene {
         Window("MboxViewer", id: "main") {
-            ContentView()
-                .environment(delegate.model)
+            WorkspaceRoot()
                 .frame(minWidth: 900, minHeight: 600)
         }
         .defaultSize(width: 1300, height: 900)
-        .commands { AppCommands(model: delegate.model) }
+        .commands { AppCommands(workspace: delegate.workspace) }
+        Window(WelcomeView.title, id: WelcomeView.id) { WelcomeView().environment(Workspace.shared) }
+            .windowStyle(.hiddenTitleBar)
+            .windowResizability(.contentSize)
+            .commandsRemoved()
         WindowGroup("Original", id: "original", for: OriginalRef.self) { $ref in OriginalView(ref: ref) }
             .defaultSize(width: 820, height: 720)
         Settings { SettingsView() }
-    }
-}
-
-struct SettingsView: View {
-    @State private var tab = ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS"] ?? "general"
-
-    var body: some View {
-        TabView(selection: $tab) {
-            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag("general")
-            ReadingSettings().tabItem { Label("Reading", systemImage: "envelope.open") }.tag("reading")
-            PrivacySettings().tabItem { Label("Privacy", systemImage: "hand.raised") }.tag("privacy")
-        }
-        .frame(width: 520)
-        .scenePadding(.minimum)
-    }
-}
-
-private struct GeneralSettings: View {
-    @AppStorage("groupThreads") private var groupThreads = false
-    @AppStorage("twoLineRows") private var twoLineRows = false
-    @AppStorage("readerOnRight") private var readerOnRight = false
-    @AppStorage(AppAppearance.key) private var appearance = ""
-
-    var body: some View {
-        Form {
-            Section {
-                Picker("Appearance", selection: $appearance) {
-                    Text("System").tag("")
-                    Text("Light").tag("light")
-                    Text("Dark").tag("dark")
-                }
-                .pickerStyle(.segmented)
-                .onChange(of: appearance) { _, v in AppAppearance.apply(v) }
-            } footer: {
-                Text("System follows the Light or Dark setting of your Mac.").settingsFooter()
-            }
-            Section {
-                Picker("Show", selection: $groupThreads) {
-                    Text("Messages").tag(false)
-                    Text("Conversations").tag(true)
-                }
-                .pickerStyle(.segmented)
-                Picker("Rows", selection: $twoLineRows) {
-                    Text("Compact").tag(false)
-                    Text("With Preview").tag(true)
-                }
-                .pickerStyle(.segmented)
-            } header: {
-                Text("Message List")
-            } footer: {
-                Text(groupThreads ? "One row per conversation; selecting it shows every email in the thread."
-                                  : "One row per email.")
-                    .settingsFooter()
-            }
-            Section {
-                Picker("Position", selection: $readerOnRight) {
-                    Label("Below", systemImage: "rectangle.split.1x2").tag(false)
-                    Label("Right", systemImage: "rectangle.split.2x1").tag(true)
-                }
-                .pickerStyle(.segmented)
-            } header: {
-                Text("Reader")
-            } footer: {
-                Text("Drag the divider between the list and the reader to resize them.").settingsFooter()
-            }
-        }
-        .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-private struct ReadingSettings: View {
-    @AppStorage("preferPlainText") private var preferPlainText = false
-    @AppStorage("darkSimpleEmails") private var darkSimpleEmails = true
-
-    var body: some View {
-        Form {
-            Section {
-                Picker("Show emails as", selection: $preferPlainText) {
-                    Text("Formatted").tag(false)
-                    Text("Plain text when available").tag(true)
-                }
-                .pickerStyle(.radioGroup)
-            } footer: {
-                Text("Plain text skips the sender's layout, colours and images.").settingsFooter()
-            }
-            Section {
-                Toggle("Dark background for simple emails", isOn: $darkSimpleEmails)
-            } footer: {
-                Text("In Dark Mode, emails that are mostly text are shown light-on-dark. Designed newsletters keep their own colours.")
-                    .settingsFooter()
-            }
-        }
-        .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-private struct PrivacySettings: View {
-    @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
-    @AppStorage("loadAvatars") private var loadAvatars = false
-    @AppStorage(SpotlightIndexer.enabledKey) private var showInSpotlight = true
-    @State private var indexSize: Int64 = 0
-    @State private var pictureSize: Int64 = 0
-
-    var body: some View {
-        Form {
-            Section {
-                Toggle("Always load remote images", isOn: $alwaysLoadRemoteImages)
-            } header: {
-                Text("Internet")
-            } footer: {
-                Text("Senders can tell when you open their email. When off, use Load Remote Images on a single email instead.")
-                    .settingsFooter()
-            }
-            Section {
-                Toggle("Load sender pictures", isOn: $loadAvatars)
-            } footer: {
-                Text("Looks up senders on Gravatar (it receives a hash of each address) and company logos published via BIMI. Otherwise initials are shown.")
-                    .settingsFooter()
-            }
-            Section {
-                Toggle("Show emails in Spotlight", isOn: $showInSpotlight)
-                    .onChange(of: showInSpotlight) { _, on in if !on { SpotlightIndexer.removeAll() } }
-            } footer: {
-                Text(showInSpotlight
-                     ? "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added."
-                     : "Turning this on adds each mailbox to Spotlight the next time you open it.")
-                    .settingsFooter()
-            }
-            Section("Stored on This Mac") {
-                LabeledContent {
-                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([IndexStore.directory]) }
-                } label: {
-                    Text("Mailbox indexes")
-                    Text(size(indexSize) + " · rebuilt automatically when needed")
-                }
-                LabeledContent {
-                    Button("Clear") {
-                        AvatarStore.shared.clearCache()
-                        refresh()
-                    }
-                    .disabled(pictureSize == 0)
-                } label: {
-                    Text("Sender pictures")
-                    Text(size(pictureSize))
-                }
-            }
-        }
-        .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
-        .onAppear(perform: refresh)
-    }
-
-    func size(_ n: Int64) -> String { n == 0 ? "Empty" : ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
-
-    func refresh() {
-        indexSize = Self.folderSize(IndexStore.directory)
-        pictureSize = Self.folderSize(AvatarStore.shared.dir)
-    }
-
-    static func folderSize(_ url: URL) -> Int64 {
-        let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey])
-        return (files?.allObjects as? [URL] ?? []).reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
     }
 }
 
@@ -244,14 +88,21 @@ enum AppAppearance {
     }
 }
 
-private extension Text {
-    func settingsFooter() -> some View {
-        font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+
+/// The window's content for the mailbox shown; the reader and list start fresh for each mailbox (message ids repeat).
+private struct WorkspaceRoot: View {
+    @State private var workspace = Workspace.shared
+    var body: some View {
+        ContentView()
+            .environment(workspace.current)
+            .environment(workspace)
     }
 }
 
 struct AppCommands: Commands {
-    let model: AppModel
+    let workspace: Workspace
+    @Environment(\.openWindow) private var openWindow
+    var model: AppModel { workspace.current }
     @AppStorage("groupThreads") private var groupThreads = false
     @AppStorage("twoLineRows") private var twoLineRows = false
     @AppStorage("readerOnRight") private var readerOnRight = false
@@ -259,13 +110,17 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Open Mailbox…") { model.openPanel() }.keyboardShortcut("o")
+            Button("Open Mailbox…") { workspace.openPanel() }.keyboardShortcut("o")
             Menu("Open Recent") {
                 ForEach(model.recentMailboxes, id: \.self) { url in
-                    Button(url.deletingPathExtension().lastPathComponent) { model.open(url) }
+                    Button(url.deletingPathExtension().lastPathComponent) { workspace.open([url]) }
                 }
             }
             .disabled(model.recentMailboxes.isEmpty)
+            Divider()
+            Button("Close Mailbox") { workspace.close(workspace.current) }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
+                .disabled(!workspace.hasOpenMailbox)
         }
         CommandGroup(replacing: .saveItem) {
             Button("Save Search…") { model.savedSearchSheet = .save }
@@ -294,6 +149,9 @@ struct AppCommands: Commands {
             Button("Print…") { ReaderWeb.print() }.keyboardShortcut("p").disabled(model.selection.count != 1)
         }
         CommandGroup(after: .textEditing) {
+            Button("Search") { model.searchFocusRequest += 1 }
+                .keyboardShortcut("f")
+                .disabled(model.file == nil)
             Button("Find in Message…") { model.showFind = true }
                 .keyboardShortcut("f", modifiers: [.command, .option])
                 .disabled(model.selection.count != 1)
@@ -303,9 +161,9 @@ struct AppCommands: Commands {
                 .disabled(model.findText.isEmpty || model.selection.count != 1)
         }
         CommandGroup(before: .sidebar) {
-            Button("Actual Size") { ReaderWeb.zoom(by: 0) }.keyboardShortcut("0")
-            Button("Zoom In") { ReaderWeb.zoom(by: 0.1) }.keyboardShortcut("+")
-            Button("Zoom Out") { ReaderWeb.zoom(by: -0.1) }.keyboardShortcut("-")
+            Button("Actual Size") { TextSize.change(by: 0) }.keyboardShortcut("0")
+            Button("Bigger") { TextSize.change(by: 1) }.keyboardShortcut("+")
+            Button("Smaller") { TextSize.change(by: -1) }.keyboardShortcut("-")
             Divider()
             Toggle("Show Conversations", isOn: $groupThreads).keyboardShortcut("t", modifiers: [.command, .option])
             Toggle("Show Message Preview", isOn: $twoLineRows).keyboardShortcut("p", modifiers: [.command, .option])
@@ -313,6 +171,16 @@ struct AppCommands: Commands {
                 Text("Reader Below").tag(false)
                 Text("Reader on Right").tag(true)
             }
+            Divider()
+            // ⌘1…⌘9: the open mailboxes in sidebar order (S-087).
+            ForEach(Array(workspace.models.prefix(9).enumerated()), id: \.offset) { i, m in
+                Toggle(m.displayName, isOn: Binding(get: { m === workspace.current }, set: { _ in workspace.select(i) }))
+                    .keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
+            }
+            Divider()
+        }
+        CommandGroup(before: .windowList) {
+            Button(WelcomeView.title) { openWindow(id: WelcomeView.id) }.keyboardShortcut("1", modifiers: [.command, .shift])
             Divider()
         }
         CommandMenu("Message") {

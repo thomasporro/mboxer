@@ -18,11 +18,16 @@
 | One Message | A single message chosen from the open conversation | single, item |
 | Save Attachments… | Copy attachments to a folder | Download, Extract |
 | Load Remote Images | Fetch a message's pictures from the internet | Show Images, Download images |
+| Remote images blocked | The note on an email whose pictures come from the internet while Load remote images is off; it opens Settings › Privacy | Images disabled, External content |
+| Load Once | Load one email's remote images without changing the setting | Show Images, Allow |
 | Quick Look | Preview the selected message or attachment without opening another app | Preview, Peek |
 | Unread | A message not marked as read: Gmail's label Unread / Non letti, or the read state Thunderbird and other mail apps write | new |
 | Starred | A message with Gmail's star (label Starred / Speciali), or flagged in Thunderbird or another mail app | flagged, favorite |
 | Unreadable message | A message whose headers could not be read | failed to parse, corrupt |
 | Folder of mailboxes | A folder holding several mailboxes (or several mailboxes opened together); the sidebar lists them under the folder's name | archive, collection, library |
+| Welcome window | The window shown when no mailbox is open: Open Mailbox…, Get Your Gmail Archive…, and recent mailboxes (Window › Welcome to MboxViewer, ⇧⌘1) | start screen, launcher, splash |
+| Open Mailboxes | Every mailbox open in the window at once; the sidebar section lists them, ⌘1…⌘9 switch | tabs, workspaces, projects |
+| Close Mailbox | Stop showing one open mailbox; it stays in Recent Mailboxes | Remove, Eject |
 | Recent Mailboxes | Mailboxes opened before, newest first | History |
 | Person | Someone who sent or received messages in the mailbox: a name and an address; plural People | contact, user |
 | Suggestion | A person offered under Search while you type `from:`, `to:` or `@` | autocomplete, completion, hint |
