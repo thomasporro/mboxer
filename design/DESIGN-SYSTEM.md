@@ -10,6 +10,13 @@ Apple's look first (see the mac-design rules); tokens cover only what the system
   Cards share the floating header's 12 pt inset on both sides; the page uses overlay scrollers, so no gutter.
 - Check: `tools/grid-lint.sh`, and `swift tools/check-layout.swift /tmp/MboxViewer-shots/*-layout.json` after `scripts/snap.sh`.
 
+## Surfaces (`Sources/MboxViewer/Style.swift`)
+
+- The list and the reader are pane cards (`.paneCard()`): `.background` fill, full `separatorColor` hairline, soft shadow.
+- Behind them sits `Color.paneBackdrop`, a shade darker than the cards (6 % black light, 40 % dark). The macOS 26 window
+  background alone matches the cards in both modes, so never drop the backdrop.
+- Shadows go on the card's background shape, never on the list or web view (they would re-render offscreen).
+
 ## Motion (`Sources/MboxViewer/Motion.swift`)
 
 | Token | Use for | Value |

@@ -1156,7 +1156,15 @@ UX:
 - States: no match shows "No Results for “…”"; long result names truncate with the full name as a tooltip
 - Words: "Search", page names General, Reading, Privacy, About; results use each row's own label
 - Access: arrows move in the sidebar, Return opens the first result, Escape clears the search
-Status: done (sidebar 240 pt, window 880 × 560; rows tagged with `.settingHighlight`)
+Status: done (sidebar 240 pt, window 880 × 560; rows tagged with `.settingHighlight`, the ring fills the whole Form row)
+
+### S-096 Pane cards stand out from the window
+As the user, the message list and the reader read as cards on the window, in light and dark mode.
+Screens: reader, people
+Acceptance:
+- [snapshot] Reader, light: white cards on a visibly gray backdrop (255 on about 231).
+- [snapshot] Reader, dark: cards lighter than the backdrop (about 31 on 16), with a hairline edge.
+Status: done (`Color.paneBackdrop` behind the panes; full hairline and a soft shadow on `.paneCard()`)
 
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
