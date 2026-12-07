@@ -1473,6 +1473,81 @@ Status: done (Summarise and Ask… capsules in the floating header, disabled wit
   scoped to the conversation: no search, the model reads those emails (newest 20). Summary timing unchanged (S-108).
   Scoped Ask not run in a probe.)
 
+## M17 Polish from daily use of M16 (user feedback, 2026-12-08)
+
+Same performance rule as M15: measure on the 3.9 GB mailbox, numbers in `docs/PERF.md`, no main-thread stall over 100 ms.
+
+### S-119 The list scrolls to the email Quick Find opened
+As the user, I pick an email in ⌘K and the message list shows it selected, scrolled into view.
+Acceptance:
+- [self] After `openEmail`, the list's selected row is visible (snapshot page `quick-find-open` logs the row's visibility).
+- [manual] Works when the list had to switch to All Messages first, and with conversations grouped.
+Status: todo
+
+### S-120 Words in photos start reading as soon as I turn them on
+As the user, I turn on the gallery (or Find words in photos and scans) and the app starts reading photos right away,
+with the small "Reading text in images N%" bar, without reopening the mailbox.
+Acceptance:
+- [self] Turning either setting on, with the gallery on and the text indexes ready, starts image text for every open
+  mailbox; progress shows in the status pill; a saved result loads instead of reading again.
+- [self] Turning either off stops it (as today).
+- [manual] No main-thread stall over 100 ms when toggling on the 3.9 GB mailbox.
+Status: todo
+
+### S-121 Turn off Apple Intelligence features
+As the user, I can hide Summarise, Ask and the Ask row in Quick Find, even on a Mac where Apple Intelligence works.
+Screens: settings
+Acceptance:
+- [snap] Settings has "Use Apple Intelligence" (on by default where available, absent where the Mac can't run it),
+  with a footer saying what it adds and that it runs on this Mac.
+- [self] Off: the Message menu items, the header's Summarise and Ask, and Quick Find's Ask row are gone; Quick Find
+  still finds emails and searches.
+Status: todo
+
+### S-122 Ask about a conversation inside the conversation
+As the user, I press Ask… on a conversation and type my question right there in its header; the answer and its
+numbered sources show under it, like the summary.
+Screens: conversation-ask
+Depends: S-121
+Acceptance:
+- [snap] Ask… opens a field in the conversation header; Return asks; the answer streams in below with citations
+  [1] linking to the emails of the thread (clicking one scrolls the page to that email's card, or selects it).
+- [self] ⌘K never shows "Ask about this conversation" any more; it is mailbox-wide only.
+- [self] Escape or the close button hides the question and answer; another conversation clears them.
+Status: todo
+
+### S-123 Quick Find's search becomes filters
+As the user, I type "anna last month pdf" in ⌘K, choose Search, and the list's filter chips show From: Anna, the
+date, and Has attachment, with any other words searched as words.
+Screens: quick-find
+Acceptance:
+- [unit] MboxCore `SearchIntent.parse(_:people:now:)` turns known people (by name or address) into `person:`, dates
+  ("today", "yesterday", "last week/month/year", "this month", a year, a month name, "since March", "before 2020") into
+  `after:`/`before:`, and "attachment", "pdf", "photo", "allegato" into `has:attachment`; Italian and English words;
+  everything else stays a word; text that already has operators is left alone.
+- [self] The Search row shows the query it will run ("Search: person:"Anna Rossi" after:2026/11/01 …"); Return puts it
+  in the search field and the chips reflect it.
+- [manual] With Apple Intelligence on, a full question ("emails from the plumber about the quote") uses the planner;
+  shown before running. Parsing ≤ 5 ms per keystroke on the 3.9 GB mailbox's people.
+Status: todo
+
+### S-124 Check the sender again online
+As the user, I turn on an online check in Settings and every email I open has its signature verified again now,
+not only as the receiving server recorded it.
+Screens: trust, settings
+Acceptance:
+- [snap] Settings › Privacy: "Check senders online" (off by default), footer: the sender's domain sees a DNS lookup.
+- [snap] Off: the sender panel ends with "To check this email's signature again online, turn on Check senders online
+  in Settings." linking to Settings with the toggle highlighted.
+- [unit] DKIM: relaxed and simple canonicalisation, rsa-sha256, the `bh` body hash and the header signature, verified
+  against RFC 6376's example and a fixture signed with a test key (no network in tests).
+- [self] On: the panel shows "Checked again online: signature valid (key from example.com)", or "signature no longer
+  checkable: example.com retired its key" when the selector's record is missing, or "signature doesn't match" in orange;
+  plus the domain's DMARC policy (none, quarantine, reject).
+- [manual] DNS lookups off the main thread, 3 s timeout, cached per domain/selector for the session; reader shows the
+  email immediately and fills the result in; no stall over 100 ms.
+Status: todo
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
