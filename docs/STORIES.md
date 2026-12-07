@@ -1232,7 +1232,11 @@ Acceptance:
 - [self] Settings › Privacy (or General) has "Recognise text in images" (on by default); turning it off stops the work and
   deletes `.ocr`.
 - [unit] Same row snippet and attachment chip marking as S-074 when the match is in recognised text.
-Status: todo
+Status: done (MboxCore `ImageText` + `.ocr` index, after `.atts`; a quarter of the cores (as fast as half: the Neural Engine
+  is the limit); resumes from its last 32 messages; Low Power Mode pauses it; Settings › Privacy "Find words in photos and
+  scans" turns it off and deletes the text; CLI and MCP search it. 3.9 GB: 203 s, `.ocr` 1.6 MB. Over target: memory
+  +230–590 MB while it runs. Not done: RecognizeDocumentsRequest on macOS 26 (VNRecognizeTextRequest everywhere), and
+  the reader's attachment chip marking for words found only in a picture. Numbers in PERF.md.)
 
 ### S-100 Browse every photo and document in one gallery
 As the user, I choose Attachments in the sidebar and see a grid of every image and document in my open mailboxes, newest

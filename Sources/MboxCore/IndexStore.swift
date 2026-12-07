@@ -90,7 +90,7 @@ public enum IndexStore {
 
     /// An index's age counts from its last use, not its creation.
     static func markUsed(_ base: String, in dir: URL = directory) {
-        for ext in ["index", "body", "atts"] {
+        for ext in ["index", "body", "atts", "ocr", "gallery"] {
             try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: dir.appendingPathComponent(base + "." + ext).path)
         }
     }
@@ -127,6 +127,12 @@ public enum IndexStore {
         let m = readManifest(dir)
         let kept = m.filter { !gone.contains($0.value) }
         if kept.count != m.count { try? JSONEncoder().encode(kept).write(to: manifestURL(dir), options: .atomic) }
+    }
+
+    /// Deletes every mailbox's photo and scan text (Settings turned it off, S-099).
+    public static func deleteImageText(in dir: URL = directory) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+        files.filter { $0.lastPathComponent.contains("." + BodyIndex.Kind.images.rawValue) }.forEach { try? FileManager.default.removeItem(at: $0) }
     }
 
     /// Deletes indexes unused for `maxAge` (a deleted mailbox, or one moved and not opened since: it rescans once).

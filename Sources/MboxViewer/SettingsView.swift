@@ -47,6 +47,7 @@ private struct SettingsPage: Identifiable {
         SettingsPage(id: "privacy", title: "Privacy", symbol: "hand.raised.fill", color: .indigo, settings: [
             Setting(id: "remoteImages", title: "Load remote images", also: ["Tracking", "Pictures"]),
             Setting(id: "loadAvatars", title: "Load sender pictures", also: ["Gravatar", "BIMI", "Avatars", "Logos"]),
+            Setting(id: "imageText", title: "Find words in photos and scans", also: ["OCR", "Recognize", "Text", "Images", "Scanned", "PDF"]),
             Setting(id: "spotlight", title: "Show emails in Spotlight", also: ["Search", "Index"]),
             Setting(id: "indexes", title: "Mailbox indexes", also: ["Storage", "Disk", "Show in Finder"]),
             Setting(id: "pictureCache", title: "Sender pictures", also: ["Cache", "Clear", "Storage"]),
@@ -212,6 +213,7 @@ private struct PrivacySettings: View {
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
     @AppStorage("loadAvatars") private var loadAvatars = false
     @AppStorage(SpotlightIndexer.enabledKey) private var showInSpotlight = true
+    @AppStorage(AppModel.imageTextKey) private var imageText = true
     @State private var indexSize: Int64 = 0
     @State private var pictureSize: Int64 = 0
 
@@ -226,6 +228,21 @@ private struct PrivacySettings: View {
                 Text("Internet")
             } footer: {
                 Text("Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos.")
+                    .settingsFooter()
+            }
+            Section {
+                Toggle(isOn: $imageText) { SettingLabel("Find words in photos and scans", "text.viewfinder", .orange) }
+                    .onChange(of: imageText) { _, on in
+                        guard !on else { return }
+                        Workspace.shared.models.forEach { $0.stopImageText() }
+                        IndexStore.deleteImageText()
+                        refresh()
+                    }
+                    .settingHighlight("imageText")
+            } footer: {
+                Text(imageText
+                     ? "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans."
+                     : "Turning this on reads photos and scans the next time you open a mailbox.")
                     .settingsFooter()
             }
             Section {
