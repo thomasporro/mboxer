@@ -1108,6 +1108,15 @@ Acceptance:
 - [manual] PerfProbe shows no hang over 100 ms while scrolling People.
 Status: done (PeopleTable on NSTableView; probe on the 3.9 GB mailbox: scroll worst stall 350→23 ms, sort by name 103 s→60 ms, select 48→24 ms; opening People still one 105 ms stall)
 
+### S-091 Header lines up with short threads
+As the user with a mouse (scroll bars always shown), the conversation header's right edge lines up with the message cards
+even when the thread is too short to scroll.
+Screens: conversation
+Acceptance:
+- [snapshot] With AppleShowScrollBars=Always, a 3-message thread: header and cards end at the same x.
+- [snapshot] Default overlay scrollers: no change.
+Status: done (page keeps `scrollbar-gutter: stable`, the space the header already reserves)
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).

@@ -121,7 +121,9 @@ enum ConversationHTML {
         --chip:rgba(255,255,255,.12);--chip-edge:rgba(255,255,255,.22);--hover:rgba(255,255,255,.07);--focus:#4da3ff}}
         @media (prefers-contrast:more){:root{--edge:#888;--dim:var(--text);--chip-edge:#888}}
         html,body{margin:0!important;padding:0!important;background:transparent!important;width:auto!important;min-width:0!important}
-        /* No ::-webkit-scrollbar styles: the page keeps macOS overlay scrollers, which take no width (no strip on the right). */
+        /* No ::-webkit-scrollbar styles: the page keeps macOS overlay scrollers, which take no width (no strip on the right).
+           With scroll bars always shown, the gutter stays reserved on short threads too, so cards line up with the header. */
+        html{scrollbar-gutter:stable}
         @keyframes mbv-in{to{opacity:1}}
         .mbv-page{padding:\(topInset)px 12px 12px 12px!important;box-sizing:border-box!important;min-height:100vh;font:13px -apple-system,sans-serif;
         opacity:0;animation:mbv-in 0s linear .8s forwards;   /* shown by the app once placed under the header; fallback after .8 s */
