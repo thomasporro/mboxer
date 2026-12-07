@@ -1024,7 +1024,7 @@ Acceptance:
   `<script>` and `<head>`, decodes every named and numeric entity (`&#160;`, `&#x2019;`, `&nbsp;`) and collapses runs of
   spaces; a Teams notification fixture yields "Ciao ragazzi ma siete in ferie?".
 - [manual] Existing indexes refresh their snippets (index version bump) once.
-Status: todo
+Status: done (PreviewTextTests; snippets are built live so they change at once; the body index re-reads once, version 3)
 
 ### S-083 Invitations and designed emails read in Dark Mode
 As the user in Dark Mode, Google Calendar and Teams invitations and other emails drawn on white paper keep dark text;

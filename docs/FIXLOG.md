@@ -169,3 +169,11 @@ Symptom: after ⌘- the first card's sender line and To/Cc sat under the floatin
 Cause: the header height (points) was written into the page as CSS pixels, and page zoom then shrank that padding.
 Fix: the inset is divided by the page zoom; ⌘+ / ⌘- now change the app-wide text size (S-080).
 Rule: Convert point sizes to CSS pixels through the page zoom before writing them into a zoomed web view.
+
+## Previews showed "-->" and "&#160;" from Teams and Outlook mail
+Symptom: rows previewed "--> --> Ciao ragazzi ma siete in ferie? &#160;&#160;&#160;…".
+Cause: `MIME.stripTags` removed tags with `<[^>]+>`, which stops at the first `>` inside Outlook's conditional comments
+(`<!--[if mso]>…<![endif]-->`), and decoded only six named entities, never numeric ones.
+Fix: comments go first, then style/script/head/title, then tags; `MIME.decodeEntities` reads numeric and common named
+entities; invisible spacers collapse. Body index version 3 re-reads message text once.
+Rule: Strip HTML comments before tags, and decode numeric entities wherever HTML becomes text.
