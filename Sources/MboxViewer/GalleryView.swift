@@ -1,6 +1,7 @@
 import AppKit
 import MboxCore
 import PDFKit
+import Quartz
 import SwiftUI
 
 /// Attachments page (S-100): every photo and document of the mailbox in a grid, newest first, each file once. The search
@@ -10,6 +11,9 @@ struct GalleryView: View {
     @Environment(\.openSettings) private var openSettings
     @AppStorage(AppModel.galleryKey) private var galleryOn = false
     @FocusState private var focused: Bool
+    @State private var columns = 1
+    @State private var cursor: GalleryItem.ID?   // where the arrow keys move from
+    @State private var monitor: Any?
     static let cell: CGFloat = 132
 
     var body: some View {
@@ -82,22 +86,30 @@ struct GalleryView: View {
                                    description: Text(model.searchText.isEmpty ? "No email in this mailbox has photos or documents attached."
                                                                               : "No email that matches the search has one."))
         } else {
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.cell, maximum: Self.cell * 1.4), spacing: Space.md)], spacing: Space.md) {
-                    ForEach(model.galleryShown) { item in
-                        GalleryCell(item: item, selected: model.gallerySelection.contains(item.id))
-                            .onTapGesture(count: 2) { model.previewGalleryItem(item) }
-                            .onTapGesture { select(item) }
-                            .contextMenu {
-                                Button("Quick Look") { model.previewGalleryItem(item) }
-                                Button(model.gallerySelection.contains(item.id) && model.gallerySelection.count > 1
-                                       ? "Save \(model.gallerySelection.count) Files…" : "Save to Folder…") {
-                                    model.saveGalleryItems(model.gallerySelection.contains(item.id) ? model.gallerySelection : [item.id])
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.cell, maximum: Self.cell * 1.4), spacing: Space.md)], spacing: Space.md) {
+                        ForEach(model.galleryShown) { item in
+                            GalleryCell(item: item, selected: model.gallerySelection.contains(item.id))
+                                // one tap gesture: a separate count-2 gesture made every click wait for the double-click time (S-115)
+                                .onTapGesture {
+                                    if NSApp.currentEvent?.clickCount == 2 { model.previewGalleryItem(item) } else { select(item) }
                                 }
-                            }
+                                .contextMenu {
+                                    Button("Quick Look") { model.previewGalleryItem(item) }
+                                    Button(model.gallerySelection.contains(item.id) && model.gallerySelection.count > 1
+                                           ? "Save \(model.gallerySelection.count) Files…" : "Save to Folder…") {
+                                        model.saveGalleryItems(model.gallerySelection.contains(item.id) ? model.gallerySelection : [item.id])
+                                    }
+                                }
+                        }
                     }
+                    .padding(Space.md)
                 }
-                .padding(Space.md)
+                .onGeometryChange(for: Int.self) { geo in   // how many cells a row holds, for ↑ and ↓
+                    max(1, Int((geo.size.width - 2 * Space.md + Space.md) / (Self.cell + Space.md)))
+                } action: { columns = $0 }
+                .onChange(of: cursor) { _, id in if let id { proxy.scrollTo(id) } }
             }
             .focusable()
             .focused($focused)
@@ -107,14 +119,56 @@ struct GalleryView: View {
                 model.previewGalleryItem(item)
                 return .handled
             }
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
+                switch press.key {
+                case .leftArrow: move(by: -1)
+                case .rightArrow: move(by: 1)
+                case .upArrow: move(by: -columns)
+                default: move(by: columns)
+                }
+                return .handled
+            }
             .onKeyPress(characters: ["a"], phases: .down) { press in   // ⌘A selects every file shown
                 guard press.modifiers == .command else { return .ignored }
                 model.gallerySelection = Set(model.galleryShown.map(\.id))
                 return .handled
             }
             .overlay(alignment: .bottom) { StatusBar() }   // saving progress and Cancel
-            .onAppear { focused = true }
+            .onAppear {
+                focused = true
+                // Quick Look's panel takes the keys while open; arrows there move through the files, as in Finder (S-115)
+                monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [self] event in
+                    guard event.window is QLPreviewPanel else { return event }
+                    let code = event.keyCode
+                    let handled = MainActor.assumeIsolated { () -> Bool in
+                        switch code {
+                        case 123: move(by: -1, preview: true)
+                        case 124: move(by: 1, preview: true)
+                        case 126: move(by: -columns, preview: true)
+                        case 125: move(by: columns, preview: true)
+                        default: return false
+                        }
+                        return true
+                    }
+                    return handled ? nil : event
+                }
+            }
+            .onDisappear { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil }
         }
+    }
+
+    /// Moves the selection by `step` cells from the last one clicked or moved to; the reader, and Quick Look when
+    /// `preview`, follow it.
+    private func move(by step: Int, preview: Bool = false) {
+        let shown = model.galleryShown
+        guard !shown.isEmpty else { return }
+        let from = (cursor ?? model.gallerySelection.first).flatMap { id in shown.firstIndex { $0.id == id } }
+        let to = from.map { min(max($0 + step, 0), shown.count - 1) } ?? 0
+        guard to != from else { return }
+        let item = shown[to]
+        model.gallerySelection = [item.id]
+        cursor = item.id
+        if preview { model.previewGalleryItem(item) }
     }
 
     private func select(_ item: GalleryItem) {
@@ -124,6 +178,7 @@ struct GalleryView: View {
         } else {
             model.gallerySelection = [item.id]
         }
+        cursor = item.id
     }
 }
 

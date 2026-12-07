@@ -1422,7 +1422,8 @@ Acceptance:
 - [manual] A click selects the cell on mouse-down, with no visible delay (≤ 16 ms to the selection ring); measure the
   click-to-ring time before and after.
 - [manual] Holding an arrow key moves through 600+ files with no stall over 100 ms.
-Status: todo
+Status: done (arrows in the grid and, through a key monitor, in Quick Look's panel; probe `MBOXVIEWER_PERF=gallery`
+  checks 20 presses. The click waited for the double-click time; numbers in PERF.md)
 
 ### S-116 See who signed an email at a glance, and the details on click
 As the user, a small badge next to the sender says Verified or Not verified; clicking it shows the checks and the route.

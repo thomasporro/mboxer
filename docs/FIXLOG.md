@@ -242,3 +242,9 @@ Cause: `selectedLabel`/`selectedYear` reset `showPeople`, which only leaves Peop
 `page = .attachments`) was never left.
 Fix: both set `page = .mail`.
 Rule: when a Bool page flag becomes an enum, replace every `flag = false` with the enum's default case.
+
+## Gallery click felt slow (S-115)
+Symptom: clicking a file in Attachments took about half a second to select it.
+Cause: `.onTapGesture(count: 2)` before `.onTapGesture` makes SwiftUI wait the double-click interval before firing the single tap.
+Fix: one tap gesture; `NSApp.currentEvent?.clickCount == 2` opens Quick Look.
+Rule: never stack a count-2 tap gesture over a single tap on something people click to select; read `clickCount` instead.
