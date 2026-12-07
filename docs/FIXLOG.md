@@ -163,3 +163,9 @@ patched this but scripts/snap.sh did not. With the real SDK, a bare executable g
 Fix: snap.sh patches the SDK with vtool, runs the binary from a small app bundle (`local.mboxviewer.snapshot`, fresh defaults)
 and passes the fixture as `MBOXVIEWER_FIXTURE`; snapshot mode keeps real glass whenever `screencapture` works.
 Rule: Every binary we look at (app or snapshot) records the real SDK version; check `vtool -show-build` when the look is off.
+
+## Zooming out slid the email under the conversation header
+Symptom: after ⌘- the first card's sender line and To/Cc sat under the floating subject header.
+Cause: the header height (points) was written into the page as CSS pixels, and page zoom then shrank that padding.
+Fix: the inset is divided by the page zoom; ⌘+ / ⌘- now change the app-wide text size (S-080).
+Rule: Convert point sizes to CSS pixels through the page zoom before writing them into a zoomed web view.

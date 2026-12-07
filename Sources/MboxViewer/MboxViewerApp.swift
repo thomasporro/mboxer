@@ -306,6 +306,9 @@ struct AppCommands: Commands {
             Button("Print…") { ReaderWeb.print() }.keyboardShortcut("p").disabled(model.selection.count != 1)
         }
         CommandGroup(after: .textEditing) {
+            Button("Search") { model.searchFocusRequest += 1 }
+                .keyboardShortcut("f")
+                .disabled(model.file == nil)
             Button("Find in Message…") { model.showFind = true }
                 .keyboardShortcut("f", modifiers: [.command, .option])
                 .disabled(model.selection.count != 1)
