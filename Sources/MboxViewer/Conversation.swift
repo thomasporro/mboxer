@@ -315,6 +315,7 @@ struct ConversationView: View {
             .glassPanel()
             .padding(.horizontal, Space.md)
             .padding(.top, Space.md)
+            .clearsScroller()
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
         }
     }

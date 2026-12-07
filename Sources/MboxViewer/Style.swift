@@ -287,3 +287,25 @@ enum MessageMenu {
         return out
     }
 }
+
+/// Keeps floating chrome clear of a scroll view's scroller when macOS shows scroll bars always (a mouse, or
+/// "Show scroll bars: Always"); overlay scrollers take no width.
+struct ScrollerInset: ViewModifier {
+    @State private var width = ScrollerInset.current
+
+    static var current: CGFloat {
+        NSScroller.preferredScrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.trailing, width)
+            .onReceive(NotificationCenter.default.publisher(for: NSScroller.preferredScrollerStyleDidChangeNotification)) { _ in
+                width = Self.current
+            }
+    }
+}
+
+extension View {
+    func clearsScroller() -> some View { modifier(ScrollerInset()) }
+}

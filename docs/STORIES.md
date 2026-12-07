@@ -983,7 +983,7 @@ Screens: conversation
 Acceptance:
 - [snap] With legacy (always shown) scrollers, the header and cards end before the scroller; with overlay scrollers they
   keep today's width.
-Status: todo
+Status: done (header insets by the legacy scroller width and follows the system setting; checked with AppleShowScrollBars=Always)
 
 ### S-079 Rows line up and read in the right order
 As the user, sender, subject and preview start at the same left edge, with or without the unread dot, selected or not,
