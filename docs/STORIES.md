@@ -1183,6 +1183,19 @@ Acceptance:
   file size), peak and idle memory (`phys_footprint`), and the worst main-thread stall, then quits. Timings only, never content.
 - [self] `MBOXVIEWER_PERF=scroll` scrolls the list top to bottom and the People table, and prints worst and p95 stall.
 - [manual] First run on the 3.9 GB mailbox recorded as the baseline row in `docs/PERF.md` (date, commit, macOS, Mac).
+Status: done (`scripts/perf.sh <mailbox>`: release build, indexes in `MBOXVIEWER_INDEX_DIR` scratch folder, Spotlight off;
+  baseline in docs/PERF.md found three budget misses, now S-111)
+
+### S-111 Opening, scrolling and People meet the 100 ms budget
+As the user, the window never hitches when a mailbox finishes opening, when I scroll the list fast, or when I open People.
+Depends: S-097
+Acceptance:
+- [manual] Stall while opening and indexing ≤ 100 ms (baseline 208–229 ms): find what runs on the main thread in
+  `finishOpen` and move it off.
+- [manual] Open People ≤ 100 ms (baseline 295–346 ms).
+- [manual] Scroll list a page per frame: p95 ≤ 16 ms or the cause named in PERF.md (baseline p95 55 ms).
+- [manual] Cached open to list shown: measured parts named in PERF.md, and ≤ 0.25 s (baseline 0.46 s).
+- [manual] `scripts/perf.sh` row added; no other measure worse.
 Status: todo
 
 ### S-098 Open a Google Takeout .zip, .tgz or .mbox.gz without unpacking it

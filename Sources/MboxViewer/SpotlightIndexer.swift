@@ -11,7 +11,7 @@ enum SpotlightIndexer {
     nonisolated static var enabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
 
     static func index(opened: URL, mailbox: String, file: MboxFile, _ messages: [MessageMeta]) {
-        guard enabled, Snapshot.dir == nil else { return }
+        guard enabled, Snapshot.dir == nil, PerfProbe.mode == nil else { return }
         let path = opened.path
         let stamp = (try? FileManager.default.attributesOfItem(atPath: file.url.path)).map {
             "\(($0[.size] as? NSNumber)?.intValue ?? 0)-\(($0[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
