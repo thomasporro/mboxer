@@ -228,3 +228,10 @@ Rule: a cache file several processes may write gets a unique temp name and an at
   `transform:none`; print/PDF force width, max-width, margin, padding. Tags stay: dropping `<body>` would lose the body
   class that 1,069 emails' CSS needs.
 Rule: an email's `<html>`/`<body>` attributes land on the page root; pin every page layout property there with `!important`.
+
+## Attachments header cut off in a half-screen window (S-113)
+Symptom: at half-screen width the Attachments title read "ttachments" and the kind picker was clipped on the leading edge.
+Cause: the header row held a `.fixedSize()` segmented picker, a Spacer and Save All; its minimum width passed the pane's, so
+SwiftUI centred the too-wide row and it spilled past both edges.
+Fix: Save moved beside the title; the picker sits on its own row in `ViewThatFits` (segmented, else a menu).
+Rule: a row with `.fixedSize()` children in a resizable pane needs a `ViewThatFits` fallback; check it at the window's minimum width.

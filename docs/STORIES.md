@@ -1403,7 +1403,8 @@ Acceptance:
 - [snap] At the window's minimum width the title, file count and kind picker are fully visible; the grid uses fewer
   columns instead of overflowing to the leading edge.
 - [manual] Resizing from full to half width: no stall over 100 ms.
-Status: todo
+Status: done (Save beside the title, kind picker on its own row, a menu when segments do not fit; cause was a fixed-size
+  header row wider than the pane, centred, so both edges spilled. Snapshot `gallery-narrow`. Resize stall not measured.)
 
 ### S-114 Leave Attachments from the sidebar in one click
 As the user, I select a file in Attachments, click All Messages, and the message list shows.
