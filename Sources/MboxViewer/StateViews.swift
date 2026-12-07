@@ -13,9 +13,8 @@ struct NoResults: View {
                 .accessibilityHidden(true)
             Text("No Results").scaledFont(.title3, weight: .bold).foregroundStyle(.secondary)
             Text("No messages match “\(model.searchText)”.").foregroundStyle(.secondary)
-            if let p = model.bodyIndexProgress {
-                Text("Message text is still being indexed (\(Int(p * 100))%). Matches in message text will appear when it finishes.")
-                    .scaledFont(.callout).foregroundStyle(.secondary)
+            if let c = model.searchCoverage {   // so "no results" means the mail isn't there (S-107)
+                Text(c + ".").scaledFont(.callout).foregroundStyle(.secondary)
             }
             HStack {
                 Button("Clear Search") { model.searchText = "" }
