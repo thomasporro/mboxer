@@ -1141,6 +1141,23 @@ Acceptance:
 - [self] Emails whose CSS targets their own body class keep their styling (1,069 in the user's mailbox).
 Status: done (the page's html/body pin max-width, display, position, float, transform; print/PDF too)
 
+### S-095 Settings like System Settings
+As the user, Settings opens as a sidebar of pages (General, Reading, Privacy, About) with a search field; searching lists
+the matching settings under their pages, and choosing one opens its page with that row ringed.
+Screens: settings
+Acceptance:
+- [snapshot] Each page, light and dark: sidebar tiles hold their symbol inside the tile; the page fills the detail.
+- [snapshot] Search "pict" (`MBOXVIEWER_SETTINGS_SEARCH`): results under "Privacy"; the chosen row is ringed.
+- [snapshot] Search with no match: "No Results" in the sidebar.
+- [snapshot] About: app icon, name, version and build, the formats MboxViewer reads.
+UX:
+- Flow: ⌘, -> sidebar page, or type in Search -> results by page -> click or Return -> page opens, row ringed for 2 s
+- Surface: Settings window with a sidebar page per topic (System Settings layout)
+- States: no match shows "No Results for “…”"; long result names truncate with the full name as a tooltip
+- Words: "Search", page names General, Reading, Privacy, About; results use each row's own label
+- Access: arrows move in the sidebar, Return opens the first result, Escape clears the search
+Status: done (sidebar 240 pt, window 880 × 560; rows tagged with `.settingHighlight`)
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).

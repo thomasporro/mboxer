@@ -15,46 +15,83 @@ final class SettingsRequest {
     }
 }
 
-/// One page of the Settings sidebar. `keywords` are the row names the sidebar search matches, as in System Settings.
+/// One page of the Settings sidebar and the settings on it. Each setting's `id` is the key its row passes to
+/// `.settingHighlight`, so a search result can open the page and ring that row.
 private struct SettingsPage: Identifiable {
     let id: String
     let title: String
     let symbol: String
     let color: Color
-    let keywords: [String]
+    let settings: [Setting]
+
+    struct Setting: Identifiable {
+        let id: String
+        let title: String
+        var also: [String] = []   // other words people search for
+
+        func matches(_ query: String) -> Bool { ([title] + also).contains { $0.localizedCaseInsensitiveContains(query) } }
+    }
 
     static let all = [
-        SettingsPage(id: "general", title: "General", symbol: "gearshape", color: .gray,
-                     keywords: ["Appearance", "Light", "Dark", "Text size", "Message list", "Conversations", "Threads", "Rows", "Preview", "Reader"]),
-        SettingsPage(id: "reading", title: "Reading", symbol: "envelope.open", color: .blue,
-                     keywords: ["Plain text", "Formatted", "Dark background", "Emails"]),
-        SettingsPage(id: "privacy", title: "Privacy", symbol: "hand.raised.fill", color: .indigo,
-                     keywords: ["Remote images", "Sender pictures", "Gravatar", "Spotlight", "Index", "Storage", "Cache"]),
-        SettingsPage(id: "about", title: "About", symbol: "info", color: .gray,
-                     keywords: ["Version", "Build", "Info", "Formats"]),
+        SettingsPage(id: "general", title: "General", symbol: "gearshape.fill", color: .gray, settings: [
+            Setting(id: "appearance", title: "Appearance", also: ["Light", "Dark", "System", "Theme"]),
+            Setting(id: "textSize", title: "Text size", also: ["Font", "Bigger", "Smaller", "Zoom"]),
+            Setting(id: "groupThreads", title: "Show messages or conversations", also: ["Threads", "Group"]),
+            Setting(id: "twoLineRows", title: "Message list rows", also: ["Compact", "Preview"]),
+            Setting(id: "readerOnRight", title: "Reader position", also: ["Below", "Right", "Layout", "Split"]),
+        ]),
+        SettingsPage(id: "reading", title: "Reading", symbol: "envelope.open.fill", color: .blue, settings: [
+            Setting(id: "preferPlainText", title: "Show emails as", also: ["Plain text", "Formatted", "HTML"]),
+            Setting(id: "darkSimpleEmails", title: "Dark background for simple emails", also: ["Dark Mode"]),
+        ]),
+        SettingsPage(id: "privacy", title: "Privacy", symbol: "hand.raised.fill", color: .indigo, settings: [
+            Setting(id: "remoteImages", title: "Load remote images", also: ["Tracking", "Pictures"]),
+            Setting(id: "loadAvatars", title: "Load sender pictures", also: ["Gravatar", "BIMI", "Avatars", "Logos"]),
+            Setting(id: "spotlight", title: "Show emails in Spotlight", also: ["Search", "Index"]),
+            Setting(id: "indexes", title: "Mailbox indexes", also: ["Storage", "Disk", "Show in Finder"]),
+            Setting(id: "pictureCache", title: "Sender pictures", also: ["Cache", "Clear", "Storage"]),
+        ]),
+        SettingsPage(id: "about", title: "About", symbol: "info", color: .gray, settings: [
+            Setting(id: "version", title: "Version", also: ["Build", "Info", "MboxViewer"]),
+            Setting(id: "formats", title: "Reads", also: ["Formats", "mbox", "Gmail", "Takeout", "Apple Mail", "Thunderbird"]),
+        ]),
     ]
 
-    func matches(_ query: String) -> Bool {
-        query.isEmpty || ([title] + keywords).contains { $0.localizedCaseInsensitiveContains(query) }
+    /// The settings a search shows: all of them when it names the page, else those that match.
+    func results(_ query: String) -> [Setting] {
+        title.localizedCaseInsensitiveContains(query) ? settings : settings.filter { $0.matches(query) }
     }
 }
 
-/// Settings laid out like System Settings: a searchable sidebar of pages, each page a grouped form.
+/// Settings laid out like System Settings: a sidebar of pages, each a grouped form. Searching lists the matching
+/// settings under their pages; choosing one opens its page and rings its row.
 struct SettingsView: View {
     @State private var request = SettingsRequest.shared
-    @State private var query = ""
+    @State private var query = ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS_SEARCH"] ?? ""
+    @FocusState private var sidebarFocused: Bool
 
     var body: some View {
-        let pages = SettingsPage.all.filter { $0.matches(query) }
         let page = SettingsPage.all.first { $0.id == request.tab } ?? SettingsPage.all[0]
+        let found = SettingsPage.all.map { ($0, $0.results(query)) }.filter { !$0.1.isEmpty }
         NavigationSplitView {
-            List(pages, selection: Binding(get: { request.tab }, set: { if let id = $0 { request.show(id) } })) { p in
-                SettingLabel(p.title, p.symbol, p.color).tag(p.id)
+            List(selection: Binding(get: { query.isEmpty ? request.tab : request.highlight }, set: { open($0) })) {
+                if query.isEmpty {
+                    ForEach(SettingsPage.all) { SettingLabel($0.title, $0.symbol, $0.color).tag($0.id) }
+                } else {
+                    ForEach(found, id: \.0.id) { p, settings in
+                        Section(p.title) {
+                            ForEach(settings) { Text($0.title).help($0.title).tag($0.id) }
+                        }
+                    }
+                }
             }
-            .overlay { if pages.isEmpty { ContentUnavailableView.search(text: query) } }
+            .focused($sidebarFocused)
+            .onAppear { sidebarFocused = true }   // the sidebar holds focus, not the search field (no ring at open)
+            .overlay { if !query.isEmpty && found.isEmpty { ContentUnavailableView.search(text: query) } }
             .searchable(text: $query, placement: .sidebar)
-            .onSubmit(of: .search) { if let first = pages.first { request.show(first.id) } }
-            .navigationSplitViewColumnWidth(200)
+            .onSubmit(of: .search) { open(found.first?.1.first?.id) }
+            .frame(minWidth: 240)   // grid: ok the Settings window ignores navigationSplitViewColumnWidth
+            .navigationSplitViewColumnWidth(240)
             .toolbar(removing: .sidebarToggle)
         } detail: {
             Group {
@@ -67,8 +104,18 @@ struct SettingsView: View {
             }
             .navigationTitle(page.title)
         }
-        .frame(width: 760, height: 540)   // grid: ok fixed like System Settings; the detail scrolls
+        .frame(width: 880, height: 560)   // grid: ok fixed like System Settings; the detail scrolls
         .environment(request)
+    }
+
+    /// A page id opens that page; a setting id opens its page and rings the setting.
+    func open(_ id: String?) {
+        guard let id else { return }
+        if let page = SettingsPage.all.first(where: { $0.settings.contains { $0.id == id } }) {
+            request.show(page.id, highlight: id)
+        } else {
+            request.show(id)
+        }
     }
 }
 
@@ -91,6 +138,7 @@ private struct GeneralSettings: View {
                 }
                 .padding(.vertical, Space.xs)
                 .onChange(of: appearance) { _, v in AppAppearance.apply(v) }
+                .settingHighlight("appearance")
                 LabeledContent {
                     HStack(spacing: Space.sm) {
                         Image(systemName: "textformat.size.smaller").foregroundStyle(.secondary).accessibilityHidden(true)
@@ -103,6 +151,7 @@ private struct GeneralSettings: View {
                 } label: {
                     SettingLabel("Text size", "textformat.size", .blue)
                 }
+                .settingHighlight("textSize")
             } header: {
                 Text("Appearance")
             } footer: {
@@ -113,14 +162,17 @@ private struct GeneralSettings: View {
                     Text("Messages").tag(false)
                     Text("Conversations").tag(true)
                 } label: { SettingLabel("Show", "bubble.left.and.bubble.right", .green) }
+                .settingHighlight("groupThreads")
                 Picker(selection: $twoLineRows) {
                     Text("Compact").tag(false)
                     Text("With Preview").tag(true)
                 } label: { SettingLabel("Rows", "list.bullet.rectangle", .orange) }
+                .settingHighlight("twoLineRows")
                 Picker(selection: $readerOnRight) {
                     Label("Below the List", systemImage: "rectangle.split.1x2").tag(false)
                     Label("Right of the List", systemImage: "rectangle.split.2x1").tag(true)
                 } label: { SettingLabel("Reader", "rectangle.split.2x1", .indigo) }
+                .settingHighlight("readerOnRight")
             } header: {
                 Text("Message List")
             } footer: {
@@ -145,7 +197,9 @@ private struct ReadingSettings: View {
                     Text("Formatted").tag(false)
                     Text("Plain Text When Available").tag(true)
                 } label: { SettingLabel("Show emails as", "doc.richtext", .blue) }
+                .settingHighlight("preferPlainText")
                 Toggle(isOn: $darkSimpleEmails) { SettingLabel("Dark background for simple emails", "moon.fill", .indigo) }
+                    .settingHighlight("darkSimpleEmails")
             } footer: {
                 Text("Plain text skips the sender's layout, colours and images. In Dark Mode, emails that are mostly text are shown light-on-dark; designed newsletters keep their own colours.")
                     .settingsFooter()
@@ -169,6 +223,7 @@ private struct PrivacySettings: View {
                 Toggle(isOn: $alwaysLoadRemoteImages) { SettingLabel("Load remote images", "photo.badge.arrow.down", .blue) }
                     .settingHighlight("remoteImages")
                 Toggle(isOn: $loadAvatars) { SettingLabel("Load sender pictures", "person.crop.circle", .teal) }
+                    .settingHighlight("loadAvatars")
             } header: {
                 Text("Internet")
             } footer: {
@@ -178,6 +233,7 @@ private struct PrivacySettings: View {
             Section {
                 Toggle(isOn: $showInSpotlight) { SettingLabel("Show emails in Spotlight", "magnifyingglass", .gray) }
                     .onChange(of: showInSpotlight) { _, on in if !on { SpotlightIndexer.removeAll() } }
+                    .settingHighlight("spotlight")
             } footer: {
                 Text(showInSpotlight
                      ? "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added."
@@ -190,6 +246,7 @@ private struct PrivacySettings: View {
                 } label: {
                     SettingLabel("Mailbox indexes", "internaldrive", .gray, detail: size(indexSize) + " · rebuilt when needed")
                 }
+                .settingHighlight("indexes")
                 LabeledContent {
                     Button("Clear") {
                         AvatarStore.shared.clearCache()
@@ -199,6 +256,7 @@ private struct PrivacySettings: View {
                 } label: {
                     SettingLabel("Sender pictures", "photo.stack", .gray, detail: size(pictureSize))
                 }
+                .settingHighlight("pictureCache")
             }
         }
         .formStyle(.grouped)
@@ -242,9 +300,11 @@ private struct AboutSettings: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Space.md)
+                .settingHighlight("version")
             }
             Section {
                 LabeledContent("Reads", value: "mbox, Gmail Takeout, Apple Mail, Thunderbird")
+                    .settingHighlight("formats")
             } footer: {
                 Text("MboxViewer only reads your mailboxes; it never changes or moves them.").settingsFooter()
             }
@@ -270,8 +330,11 @@ private struct SettingLabel: View {
             Text(title)
             if let detail { Text(detail) }
         } icon: {
+            // Resizable at a fixed size: a sidebar List scales symbol fonts up until they fill the tile.
             Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))   // grid: ok System Settings tile glyph
+                .resizable()
+                .scaledToFit()
+                .frame(width: 12, height: 12)   // grid: ok System Settings tile glyph
                 .foregroundStyle(.white)
                 .frame(width: 20, height: 20)   // grid: ok System Settings tile
                 .background(color.gradient, in: RoundedRectangle(cornerRadius: 5, style: .continuous))

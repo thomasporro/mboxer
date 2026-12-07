@@ -50,3 +50,4 @@
 | Attachment text | Words inside PDF, Word, RTF, text and HTML attachments; searchable once prepared | attachment content, contents |
 | People | The sidebar page listing every person in the mailbox with message counts | Contacts, Correspondents, Address Book |
 | Show Messages | Search all mail for one person's messages, from or to them | Filter, View Mail |
+| Settings search | The field at the top of the Settings sidebar; it lists matching settings by page | Filter, Find |
