@@ -994,7 +994,7 @@ Acceptance:
   sender, subject and preview share one leading edge in read, unread and selected rows.
 - [snap] Hierarchy: sender semibold primary; subject regular primary; preview secondary, two lines; date and icons
   secondary on the sender line; label chips last. Checked in both appearances and with the grid probe.
-Status: todo
+Status: done (dot in the gutter, white on a selected row; hierarchy checked against Mail: sender semibold, subject regular, preview secondary, chips last)
 
 ### S-080 Choose the app's text size
 As the user, I pick a text size in Settings or press ⌘+ / ⌘- / ⌘0, and the sidebar, list, reader headers and message

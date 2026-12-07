@@ -59,9 +59,13 @@ struct MessageRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: Space.md) {
             Avatar(name: m.sender, key: m.from)
+                // In the row's leading gutter, as in Mail: sender, subject and preview keep one leading edge.
+                .overlay(alignment: .topLeading) {
+                    ZStack { Text(" ").hidden(); UnreadDot(on: m.isUnread) }
+                        .offset(x: -(Space.sm + Space.xs))
+                }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
-                    UnreadDot(on: m.isUnread)
                     Text(m.sender).fontWeight(m.isUnread ? .bold : .semibold).lineLimit(1).help(m.from)
                     ThreadBadge(n: threadCount)
                     Spacer()
@@ -84,8 +88,9 @@ struct MessageRow: View {
 /// Blue dot before an unread message (its text is also bold, so color is not the only cue).
 struct UnreadDot: View {
     let on: Bool
+    @Environment(\.backgroundProminence) private var prominence   // white on a selected (accent) row
     var body: some View {
-        Circle().fill(Color.accentColor).frame(width: Space.sm, height: Space.sm)
+        Circle().fill(prominence == .increased ? AnyShapeStyle(.white) : AnyShapeStyle(Color.accentColor)).frame(width: Space.sm, height: Space.sm)
             .opacity(on ? 1 : 0)   // keeps names aligned whether or not the dot shows
             .help(on ? "Unread" : "")
     }
