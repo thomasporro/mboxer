@@ -8,7 +8,7 @@ public final class BodyIndex: @unchecked Sendable {
     /// Message text (`.body`), or the text inside attachments (`.attachments`, S-074), each in its own file.
     public enum Kind: String, Sendable { case body, attachments = "atts" }
     static let magic: UInt64 = 0x4D42_5642_4F44_5931  // "MBVBODY1"
-    static let version: UInt64 = 3   // 2: bodies read with charset supersets (S-069); 3: HTML comments and entities (S-082)
+    static let version: UInt64 = 4   // 2: charset supersets (S-069); 3: HTML comments and entities (S-082); 4: entities before a joiner (S-092)
     static let maxPerMessage = 1 << 20
 
     let data: Data
@@ -44,7 +44,8 @@ public final class BodyIndex: @unchecked Sendable {
                              isCancelled: @escaping @Sendable () -> Bool = { false }) throws -> BodyIndex? {
         let stamp = try IndexStore.fileStamp(f.url)
         let final = try url(for: f, kind)
-        let tmp = final.appendingPathExtension("tmp")
+        // Unique per build: the app, the `mbox` CLI and tests may build the same index at once (each its own file).
+        let tmp = final.appendingPathExtension(UUID().uuidString + ".tmp")
         try FileManager.default.createDirectory(at: IndexStore.directory, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: tmp.path, contents: nil)
         let h = try FileHandle(forWritingTo: tmp)
@@ -80,8 +81,7 @@ public final class BodyIndex: @unchecked Sendable {
         put(UInt64(metas.count)); put(UInt64(stamp.size)); put(stamp.mtime.bitPattern); put(version); put(magic)
         try h.write(contentsOf: trailer)
         try h.close()
-        try? FileManager.default.removeItem(at: final)
-        try FileManager.default.moveItem(at: tmp, to: final)
+        guard rename(tmp.path, final.path) == 0 else { throw CocoaError(.fileWriteUnknown) }   // atomic: readers see old or new
         ok = true
         return load(for: f, expectedCount: metas.count, kind: kind)
     }
