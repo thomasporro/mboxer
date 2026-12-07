@@ -107,3 +107,17 @@ a photo and attachment gallery, OCR, one person per human not per address, on-de
 - [U] Can a .zip be read in place, or must it be decompressed to a cache once?
 - [U] Answer quality and refusal rate of Foundation Models on real mail.
 - Tags and notes beside a read-only archive: does the user want them?
+
+## Gmail categories in the test mailbox (S-110, 2026-12-07)
+Counted with `mbox count` on the 3.9 GB Takeout (21,181 emails); label names and counts only.
+| Category label | Emails |
+| --- | --- |
+| Categoria: Aggiornamenti (updates) | 11,877 |
+| Categoria: Personali (primary) | 6,449 |
+| Categoria: Forum | 1,967 |
+| Categoria: Promozioni | 228 |
+| Categoria: Acquisti | 21 |
+| Categoria: Social | 16 |
+| Categoria: Viaggi | 8 |
+Inbox mail without a category: 12 of 20,524 (99.9 % have one). All mail without one: 644 (sent mail, spam, trash).
+Decision: Gmail's own categories are enough; no classifier. The sidebar already lists them under Categories (`category:`).

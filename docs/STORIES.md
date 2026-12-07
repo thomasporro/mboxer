@@ -1375,7 +1375,8 @@ Acceptance:
 - [manual] `mbox` count of messages per category vs Inbox mail without one, recorded in the research file.
 - [manual] If ≥ 90 % of Inbox mail has a category: a follow-up story adds a Categories group to the sidebar using the
   existing `category:` operator. Otherwise a classifier goes to Later with the numbers.
-Status: todo
+Status: done. 99.9 % of Inbox mail has a category (docs/research/after-m14.md); the sidebar already has the Categories
+group, so no follow-up story and no classifier.
 
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
