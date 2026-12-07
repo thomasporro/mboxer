@@ -48,6 +48,7 @@ final class AppModel {
     private(set) var progress = 0.0
     private(set) var indexingFound = 0      // messages found so far while indexing
     private(set) var indexingName = ""      // mailbox being opened
+    private(set) var unpacking = false      // a Takeout archive is being unpacked before indexing (S-098)
     /// Short note under the list title ("Exported 12 messages"); set by the model only, clears itself after 6 s.
     var info = "" {
         didSet {
@@ -167,7 +168,8 @@ final class AppModel {
 
     /// Opens the first mailbox of what the user picked; with several (a folder of them, or several files) the sidebar
     /// lists them all (S-057).
-    func open(_ urls: [URL]) {
+    func open(_ urls: [URL], name: String? = nil) {
+        if let archive = urls.first(where: Archive.isArchive) { return unpack(archive) }
         let found = urls.flatMap(MailboxSource.mailboxes(in:))
         guard let first = found.first, let picked = urls.first else {
             close()
@@ -176,7 +178,7 @@ final class AppModel {
             return
         }
         folder = found.count > 1
-            ? MailboxFolder(name: urls.count == 1 ? picked.lastPathComponent : picked.deletingLastPathComponent().lastPathComponent, mailboxes: found)
+            ? MailboxFolder(name: name ?? (urls.count == 1 ? picked.lastPathComponent : picked.deletingLastPathComponent().lastPathComponent), mailboxes: found)
             : nil
         load(first)
         guard folder != nil else { return }
@@ -184,6 +186,41 @@ final class AppModel {
             let counts = Dictionary(uniqueKeysWithValues: found.compactMap { u in IndexStore.cachedCount(of: u).map { (u, $0) } })
             await self?.addFolderCounts(counts, for: found)
         }
+    }
+
+    /// A Takeout .zip/.tgz or an .mbox.gz: unpacked once into the cache, then opened like a folder (S-098).
+    private func unpack(_ archive: URL) {
+        let name = Archive.displayName(archive)
+        if let done = Archive.unpacked(archive) { return open([done], name: name) }
+        close()
+        indexing = true
+        unpacking = true
+        indexingName = archive.lastPathComponent
+        let flag = CancelFlag()
+        openFlag = flag
+        let t0 = Date()
+        Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                var shown = -1
+                let folder = try Archive.unpack(archive, progress: { p in
+                    let pct = Int(p * 100)
+                    guard pct != shown else { return }   // one update per percent, not per block
+                    shown = pct
+                    Task { @MainActor in if let self, self.openFlag === flag { self.progress = p } }
+                }, isCancelled: { flag.cancelled })
+                if PerfProbe.mode != nil { PerfProbe.log(String(format: "unpacked in %.1f s, memory peak %.0f MB", Date().timeIntervalSince(t0), PerfProbe.memory().peak)) }
+                await self?.finishUnpack(folder, name: name, flag)
+            } catch is CancellationError {
+            } catch {
+                await self?.fail(error.localizedDescription, flag)
+            }
+        }
+    }
+
+    private func finishUnpack(_ folder: URL, name: String, _ flag: CancelFlag) {
+        guard openFlag === flag, !flag.cancelled else { return }
+        unpacking = false
+        open([folder], name: name)
     }
 
     /// Shows another mailbox of the open folder, keeping the folder in the sidebar.
@@ -213,13 +250,14 @@ final class AppModel {
         bodySearchTask?.cancel()
         file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); showPeople = false; selectedPerson = nil; labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; selectedYear = nil; yearCounts = []; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; attachmentIndex = nil; attachmentIndexProgress = nil; bodySearching = false
-        indexing = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
+        indexing = false; unpacking = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
 
     /// Snapshot mode only: the indexing screen part way through.
-    func previewIndexing() {
+    func previewIndexing(unpacking: Bool = false) {
         close()
         indexing = true; indexingName = "All mail Including Spam and Trash"; progress = 0.42; indexingFound = 8_912
+        if unpacking { self.unpacking = true; indexingName = "takeout-20261207T101010Z-001.zip" }
     }
 
     private func load(_ url: URL) {

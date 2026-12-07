@@ -52,6 +52,12 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
             <key>LSHandlerRank</key><string>Default</string>
             <key>LSItemContentTypes</key><array><string>local.mboxviewer.mbox</string><string>com.apple.mail.mbox</string></array>
         </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>Google Takeout Archive</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key><array><string>public.zip-archive</string><string>org.gnu.gnu-zip-archive</string><string>org.gnu.gnu-zip-tar-archive</string></array>
+        </dict>
     </array>
     <key>CFBundleURLTypes</key>
     <array>

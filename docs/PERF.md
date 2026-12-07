@@ -50,3 +50,12 @@ Where the open stall goes (`sample` of the main thread, cached open): almost all
 (`_XCopyAttributeValue`, menu `_simulateOpening`) also run on the main thread during the same frames.
 Next to try: fixed sidebar row heights (no automatic heights), keeping the People pane mounted after first use,
 and drawing the per-year chart without Swift Charts.
+
+## S-098 Takeout archives 2026-12-07
+The 3.9 GB mailbox zipped as a Takeout (`zip -fz`, 2.29 GB, deflate).
+| Measure | Result | Target |
+| --- | --- | --- |
+| Unpack (once) | 16.7 s with a 1 MB copy per block; 14.3 s reading mapped slices (273 MB/s out) | ≥ 300 MB/s: close, not met |
+| Memory while unpacking | peak 59–62 MB | under +100 MB: met |
+| Then indexing | 12.3 s (cold disk cache), same as a plain .mbox | |
+| Second open of the .zip | 0.34 s to the list (cached) | cached open: met |

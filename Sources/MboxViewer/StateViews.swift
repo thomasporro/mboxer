@@ -35,15 +35,16 @@ struct IndexingView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text("Indexing “\(model.indexingName)”").scaledFont(.title3, weight: .semibold)
+            Text(model.unpacking ? "Unpacking “\(model.indexingName)”" : "Indexing “\(model.indexingName)”").scaledFont(.title3, weight: .semibold)
                 .lineLimit(1).truncationMode(.middle)
             ProgressView(value: model.progress)
                 .animation(Motion.progress, value: model.progress)
                 .accessibilityValue("\(Int(model.progress * 100)) percent")
-            Text("\(model.indexingFound.formatted()) messages found").monospacedDigit().foregroundStyle(.secondary)
+            Text(model.unpacking ? "\(Int(model.progress * 100))% unpacked" : "\(model.indexingFound.formatted()) messages found").monospacedDigit().foregroundStyle(.secondary)
                 .contentTransition(.numericText(value: Double(model.indexingFound)))
                 .animation(Motion.numberRoll, value: model.indexingFound)
-            Text("Only needed the first time. Next time this mailbox opens instantly.")
+            Text(model.unpacking ? "MboxViewer keeps an unpacked copy, so this is only needed once. The archive isn't changed."
+                                 : "Only needed the first time. Next time this mailbox opens instantly.")
                 .scaledFont(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button("Cancel") { model.close() }.keyboardShortcut(.cancelAction)
         }

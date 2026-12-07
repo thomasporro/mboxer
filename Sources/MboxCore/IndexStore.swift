@@ -123,6 +123,7 @@ public enum IndexStore {
     public static func delete(of opened: [URL], in dir: URL = directory) {
         let gone = bases(of: opened, in: dir)
         gone.forEach { remove($0, in: dir) }
+        opened.forEach { Archive.deleteUnpacked(holding: $0, in: dir) }   // a Takeout unpacked from a .zip (S-098)
         let m = readManifest(dir)
         let kept = m.filter { !gone.contains($0.value) }
         if kept.count != m.count { try? JSONEncoder().encode(kept).write(to: manifestURL(dir), options: .atomic) }
@@ -133,19 +134,20 @@ public enum IndexStore {
     @discardableResult
     public static func prune(maxAge: TimeInterval = 90 * 86_400, now: Date = Date(), in dir: URL = directory) -> Int {
         let fm = FileManager.default
-        guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return 0 }
+        let unpacked = Archive.prune(maxAge: maxAge, now: now, in: dir)
+        guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return unpacked }
         var newest: [String: Date] = [:]
-        for f in files where f.lastPathComponent != "paths.json" {
+        for f in files where f.lastPathComponent != "paths.json" && f.lastPathComponent != "Unpacked" {
             let base = String(f.lastPathComponent.prefix { $0 != "." })
             let d = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
             newest[base] = max(newest[base] ?? .distantPast, d)
         }
         let old = Set(newest.filter { now.timeIntervalSince($0.value) > maxAge }.keys)
-        guard !old.isEmpty else { return 0 }
+        guard !old.isEmpty else { return unpacked }
         old.forEach { remove($0, in: dir) }
         let m = readManifest(dir).filter { !old.contains($0.value) }
         try? JSONEncoder().encode(m).write(to: manifestURL(dir), options: .atomic)
-        return old.count
+        return old.count + unpacked
     }
 
     /// Indexes before M4 were JSON named by a hash of the path.

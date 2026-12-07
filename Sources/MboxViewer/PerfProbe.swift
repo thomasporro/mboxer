@@ -142,7 +142,7 @@ enum PerfProbe {
     }
 
     /// Footprint as Activity Monitor shows it, now and at its peak, in MB.
-    static func memory() -> (now: Double, peak: Double) {
+    nonisolated static func memory() -> (now: Double, peak: Double) {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
         let kr = withUnsafeMutablePointer(to: &info) {
@@ -152,7 +152,7 @@ enum PerfProbe {
         return (Double(info.phys_footprint) / 1e6, Double(info.ledger_phys_footprint_peak) / 1e6)
     }
 
-    static func log(_ s: String) { FileHandle.standardError.write(Data(("TYPETEST " + s + "\n").utf8)) }
+    nonisolated static func log(_ s: String) { FileHandle.standardError.write(Data(("TYPETEST " + s + "\n").utf8)) }
 }
 
 /// Pings the main thread every 5 ms from a background thread and records how late each ping runs.

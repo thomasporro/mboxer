@@ -23,7 +23,7 @@ enum Snapshot {
     }
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
     static let openWelcome = Notification.Name("MboxViewerSnapshotOpenWelcome")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
 
@@ -40,9 +40,9 @@ enum Snapshot {
         for (mode, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             NSApp.appearance = NSAppearance(named: look)
             for page in allPages where wanted.contains(page) {
-                if page == "empty" { model.close() } else if page == "indexing" { model.previewIndexing() }
+                if page == "empty" { model.close() } else if page == "indexing" || page == "unpacking" { model.previewIndexing(unpacking: page == "unpacking") }
                 else if model.file == nil, let fixture { model.open(fixture) }
-                while model.indexing && page != "indexing" { try? await Task.sleep(for: .milliseconds(100)) }
+                while model.indexing && page != "indexing" && page != "unpacking" { try? await Task.sleep(for: .milliseconds(100)) }
                 model.groupThreads = page == "conversation"
                 model.savedSearches = (page == "search" || page == "save-search")
                     ? [SavedSearch(name: "Invoices", query: "fattura has:attachment")]
@@ -95,7 +95,7 @@ enum Snapshot {
                 welcome?.close()
                 model.showSearchOptions = false
                 model.savedSearchSheet = nil
-                if page == "indexing" { model.close() }
+                if page == "indexing" || page == "unpacking" { model.close() }
                 if let second { Workspace.shared.close(second) }
             }
         }
