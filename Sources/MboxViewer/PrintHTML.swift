@@ -98,6 +98,7 @@ enum PrintHTML {
     <style>
     :root{color-scheme:light}
     html,body{margin:0;padding:0;background:#fff;color:#1d1d1f;font:12px/1.45 -apple-system,"Helvetica Neue",sans-serif}
+    html,body{margin:0!important;padding:0!important;width:auto!important;max-width:none!important}   /* an email's own <body style> merges here */
     .p-doc{padding:0 0 12px;border-bottom:2px solid #1d1d1f;margin-bottom:20px}
     .p-doc h1{font:700 20px/1.25 -apple-system,sans-serif;margin:0 0 4px}
     .p-doc p{margin:0;color:#5e5e63;font-size:11px}

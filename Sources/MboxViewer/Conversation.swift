@@ -120,7 +120,10 @@ enum ConversationHTML {
         @media (prefers-color-scheme:dark){:root{--card:\(darkCard);--edge:rgba(255,255,255,.16);--text:#f5f5f7;--dim:#b4b4b9;
         --chip:rgba(255,255,255,.12);--chip-edge:rgba(255,255,255,.22);--hover:rgba(255,255,255,.07);--focus:#4da3ff}}
         @media (prefers-contrast:more){:root{--edge:#888;--dim:var(--text);--chip-edge:#888}}
-        html,body{margin:0!important;padding:0!important;background:transparent!important;width:auto!important;min-width:0!important}
+        /* An email's <body>/<html> attributes merge onto the page's own (their class still serves the email's CSS);
+           its inline layout must not resize or move the page (a body max-width:700px shrank the reader). */
+        html,body{margin:0!important;padding:0!important;background:transparent!important;width:auto!important;min-width:0!important;
+        max-width:none!important;display:block!important;position:static!important;float:none!important;transform:none!important}
         /* No ::-webkit-scrollbar styles: the page keeps macOS overlay scrollers, which take no width (no strip on the right).
            With scroll bars always shown, the gutter stays reserved on short threads too, so cards line up with the header. */
         html{scrollbar-gutter:stable}
