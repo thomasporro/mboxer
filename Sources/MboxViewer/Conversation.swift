@@ -14,6 +14,7 @@ enum ConversationHTML {
     struct Options {
         var preferPlain = false   // show the plain-text version when an email has both
         var opaque = false        // Reduce Transparency
+        var remoteLoaded = false  // remote images allowed: no "Remote images blocked" note (S-084)
     }
     // Dark bodies and sender pictures are applied by HTMLView with a script, so changing them never reloads the page.
 
@@ -56,6 +57,7 @@ enum ConversationHTML {
         <span class="mbv-snip">\(esc(snippet(it.msg)))</span>
         </summary>
         \(rcpts.isEmpty ? "" : "<div class=\"mbv-rcpts\">\(rcpts)</div>")
+        \(remoteNote(it.msg, options))
         \(eventHTML(it.msg.event))
         <div class="mbv-body\(simple ? " mbv-simple" : "")">\(body)</div>
         \(forwards)
@@ -63,6 +65,18 @@ enum ConversationHTML {
         </details>
         """
     }
+
+    /// "Remote images blocked · Load Once" on an email whose pictures come from the internet (S-084). The first link opens
+    /// Settings › Privacy with Load remote images highlighted.
+    static func remoteNote(_ msg: ParsedMessage, _ options: Options) -> String {
+        guard msg.hasRemoteImages, !options.remoteLoaded, !(options.preferPlain && msg.plainText != nil) else { return "" }
+        return """
+        <div class="mbv-remote" role="note"><a href="mboxviewer-privacy:" title="Choose whether emails load remote images">\(shieldIcon)Remote images blocked</a>\
+        <a class="mbv-remote-load" href="mboxviewer-loadremote:" title="Fetches the images from the internet for this email; the sender can see that you opened it">Load Once</a></div>
+        """
+    }
+
+    static let shieldIcon = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 1.5l5 2v4c0 3.2-2.2 5.8-5 7-2.8-1.2-5-3.8-5-7v-4z\"/><path d=\"M5.5 8l1.8 1.8L10.8 6\"/></svg>"
 
     /// A document with a down arrow: the same idea as the toolbar's Export symbol (arrow.down.doc).
     static let exportIcon = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4 1.5h5.5L13 5v9.5H4z\"/><path d=\"M9.5 1.5V5H13\"/><path d=\"M8.5 7.5v5M6.5 10.5l2 2 2-2\"/></svg>"
@@ -134,6 +148,13 @@ enum ConversationHTML {
         .mbv-exp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}   /* grid: ok icon stroke width */
         .mbv-snip{grid-column:2/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
         .mbv-card[open] .mbv-snip{display:none}
+        .mbv-remote{margin:0 16px 8px 48px;font-size:12px;line-height:22px}
+        .mbv-remote a{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;vertical-align:middle;color:var(--dim)!important;
+        text-decoration:none!important;border-radius:999px;padding:0 8px;margin-right:4px;background:var(--chip);border:1px solid var(--chip-edge)}
+        .mbv-remote a:hover{color:var(--text)!important}
+        .mbv-remote a.mbv-remote-load{color:var(--focus)!important;background:none;border-color:transparent}
+        .mbv-remote a:focus-visible{outline:3px solid var(--focus)!important}
+        .mbv-remote svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}   /* grid: ok icon stroke width */
         .mbv-body{margin:0 8px 8px;padding:12px 16px;background:#fff;color:#222;border-radius:16px;overflow-x:auto}
         .mbv-body pre{white-space:pre-wrap;font:inherit;margin:0}
         details.mbv-q>summary{list-style:none}
@@ -198,24 +219,20 @@ struct ConversationView: View {
     @ObservedObject private var avatarStore = AvatarStore.shared
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openSettings) private var openSettings
     @State private var headerHeight: CGFloat = 0
     @State private var page = ""            // built off the main thread once per PageKey
-    @State private var hasRemoteImages = false
     @State private var hoverLink: String?   // where the link under the pointer goes (S-027)
     @State private var pageKey: PageKey?    // what `page` was built for
     @State private var shownKey: PageKey?   // what WebKit has finished drawing
     @State private var slow = false         // loading for over 150 ms: show the skeleton
     @State private var attachmentHits: [String: String] = [:]   // chips whose attachment text matches the search (S-074)
 
-    struct PageKey: Hashable { let ids: [Int]; let preferPlain: Bool; let opaque: Bool }
+    struct PageKey: Hashable { let ids: [Int]; let preferPlain: Bool; let opaque: Bool; let remote: Bool }
 
     var newestID: Int { items.last?.id ?? -1 }
     var single: Bool { items.count == 1 }
     var remoteImages: Bool { alwaysLoadRemoteImages || model.remoteImagesID == newestID }
-    var hasBothFormats: Bool { items.contains { $0.msg.displayHTML != nil && $0.msg.plainText != nil } }
-    nonisolated static func remoteImages(in items: [ConversationItem]) -> Bool {
-        items.contains { $0.msg.hasRemoteImages }
-    }
     /// "card/index" -> the first search term found in that attachment's text.
     nonisolated static func attachmentHits(_ items: [ConversationItem], _ terms: [String]) -> [String: String] {
         var out: [String: String] = [:]
@@ -231,8 +248,7 @@ struct ConversationView: View {
     var ownLabels: [String] { single ? items[0].meta.labels.filter(GmailLabels.isUser) : [] }
 
     var body: some View {
-        let banner = hasRemoteImages && !remoteImages && !(preferPlain && hasBothFormats)
-        let key = PageKey(ids: items.map(\.id), preferPlain: preferPlain, opaque: reduceTransparency)
+        let key = PageKey(ids: items.map(\.id), preferPlain: preferPlain, opaque: reduceTransparency, remote: remoteImages)
         ZStack(alignment: .top) {
             // The page starts below the floating header; its measured height is applied without reloading.
             HTMLView(html: page, remoteImages: remoteImages, onLink: { url in openLink(url) },
@@ -257,12 +273,12 @@ struct ConversationView: View {
                 }
                 .animation(Motion.quick, value: hoverLink == nil)
                 .task(id: key) {
-                    let items = items, options = ConversationHTML.Options(preferPlain: key.preferPlain, opaque: key.opaque)
+                    let items = items, options = ConversationHTML.Options(preferPlain: key.preferPlain, opaque: key.opaque, remoteLoaded: key.remote)
                     let built = await Task.detached(priority: .userInitiated) {
-                        (ConversationHTML.build(items, topInset: 120, options: options), Self.remoteImages(in: items))
+                        ConversationHTML.build(items, topInset: 120, options: options)
                     }.value
                     if Task.isCancelled { return }
-                    (page, hasRemoteImages) = built
+                    page = built
                     if pageKey == key, shownKey != nil { shownKey = key }   // same page again: WebKit won't reload it
                     pageKey = key
                 }
@@ -300,15 +316,6 @@ struct ConversationView: View {
                         .lineLimit(1).help(participants)
                         .gridProbe("meta", area: "reader header")
                 }
-                if banner {
-                    HStack {
-                        Text("Remote images are blocked.").foregroundStyle(.secondary).fixedSize()
-                        Button("Load Remote Images") { model.remoteImagesID = newestID }
-                            .help("Fetches the images from the internet; the sender can see that you opened the message")
-                    }
-                    .scaledFont(.callout)
-                    .controlSize(.small)
-                }
             }
             .padding(.horizontal, Space.lg)
             .padding(.vertical, Space.md)
@@ -344,6 +351,12 @@ struct ConversationView: View {
     /// mboxviewer-open:<card>/<attachment> previews, mboxviewer-save:… saves.
     func openLink(_ url: URL) {
         let parts = url.absoluteString.split(separator: ":").last?.split(separator: "/").compactMap { Int($0) } ?? []
+        if url.scheme == "mboxviewer-privacy" {
+            SettingsRequest.shared.show("privacy", highlight: "remoteImages")
+            openSettings()
+            return
+        }
+        if url.scheme == "mboxviewer-loadremote" { model.remoteImagesID = newestID; return }
         if url.scheme == "mboxviewer-export", let k = parts.first, items.indices.contains(k) {
             let id = items[k].id
             ActionMenu.popUp([("Export as PDF…", { model.exportMessage(id, pdf: true) }),
