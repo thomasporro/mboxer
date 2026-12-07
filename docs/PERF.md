@@ -112,3 +112,9 @@ The stall is AppKit work, not the fix: about 40 ms laying out the window and 25 
 | `person:mario` | 317 ms (62 rows), threads 256 ms | 154 ms at the 12th key, others ≤ 58 ms | 211–219 ms |
 | `@mario` (before) | 284 ms, threads 238 ms | 155 ms at the 6th key | 310–328 ms |
 Expanding the name to addresses scans 1,393 people per query: under 1 ms.
+
+## S-105 and S-106 Sender checks and route 2026-12-07
+Parsed from the headers of the emails shown in the reader only; no index or list change.
+| Measure | Result | Target |
+| --- | --- | --- |
+| Verdict and route per email | 0.23 ms (debug, unit test) | no visible cost: met |
