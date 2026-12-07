@@ -1364,7 +1364,9 @@ Acceptance:
 - [manual] 10 real questions compared with a hand search: right emails found, time to answer, refusal rate. Each tool call
   meets S-005's 300 ms.
 - [unit] Same availability gate and no-network rule as S-108.
-Status: todo
+Status: done. Message › Ask About Your Mail… (⌃⌘A); snapshot page `ask`. The filter runs as its own step, not as a
+model Tool: one round trip less, and the search shown is exactly the one run. When it finds nothing it drops dates, then
+"has attachment", then words. Whether the answers are right needs the user's own questions ([manual]).
 
 ### S-110 Find out whether Gmail's categories are enough
 As the developer, I count how much of the 3.9 GB mailbox carries Gmail category labels (`Categoria: …`), to decide between

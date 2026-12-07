@@ -195,10 +195,14 @@ struct AppCommands: Commands {
             Button("Show Original") { model.showOriginal() }
                 .keyboardShortcut("u", modifiers: [.command, .option])
                 .disabled(model.selection.count != 1)
-            if let s = Summarise.state {   // hidden where Apple Intelligence can't run (S-108)
-                Button(s.title) { model.summarise(model.shownItems) }
+            if let title = Summarise.title("Summarise") {   // hidden where Apple Intelligence can't run (S-108)
+                let off = Summarise.state?.enabled != true
+                Button(title) { model.summarise(model.shownItems) }
                     .keyboardShortcut("s", modifiers: [.command, .control])
-                    .disabled(!s.enabled || model.selection.count != 1)
+                    .disabled(off || model.selection.count != 1)
+                Button(Summarise.title("Ask About Your Mail…") ?? "") { model.showAsk = true }   // S-109
+                    .keyboardShortcut("a", modifiers: [.command, .control])
+                    .disabled(off || model.file == nil)
             }
             Button("Load Remote Images") { model.remoteImagesID = model.newestShownID }
                 .keyboardShortcut("i", modifiers: [.command, .shift])

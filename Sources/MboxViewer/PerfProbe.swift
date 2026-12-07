@@ -129,6 +129,7 @@ enum PerfProbe {
         log(String(format: "memory now %.0f MB, peak %.0f MB", m.now, m.peak))
         if mode == "gallery" { await gallery(model, watch) }
         if mode == "summary" { await summaries(model, watch) }
+        if mode == "ask" { await asks(model, watch) }
         if mode == "scroll" {
             // Same window size every run, or stalls aren't comparable (a tiling window manager may still override it).
             if let w = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) {
@@ -269,6 +270,37 @@ enum PerfProbe {
             model.selection = [picks[0][0]]
             try? await Task.sleep(for: .seconds(1))
             log("summary: changing the selection \(model.summary == nil ? "closed it" : "DID NOT close it")")
+        }
+    }
+
+    /// `MBOXVIEWER_PERF=ask` (S-109): 10 generic questions. Logs times, the search each became (built from the question,
+    /// not the mail) and how many emails it found; never the answer or the emails.
+    static func asks(_ model: AppModel, _ watch: StallWatch) async {
+        guard Summarise.state?.enabled == true else { return log("ask: Apple Intelligence unavailable") }
+        let questions = [
+            "When did I receive the last invoice?", "Quando è arrivata l'ultima bolletta della luce?",
+            "Who sent me train tickets this year?", "Emails with PDF attachments from the bank",
+            "When did Amazon ship my last order?", "What did the doctor write about the appointment?",
+            "Which emails talk about the apartment rent?", "Did anyone send me photos last summer?",
+            "When is my next flight?", "Chi mi ha mandato il contratto di lavoro?",
+        ]
+        for (n, q) in questions.enumerated() {
+            watch.reset()
+            let t = Date()
+            var planned: TimeInterval?, first: TimeInterval?
+            model.askQuestion(q)
+            while Date().timeIntervalSince(t) < 90, model.ask.busy {
+                if planned == nil, !model.ask.query.isEmpty || !model.ask.sources.isEmpty { planned = Date().timeIntervalSince(t) }
+                if first == nil, !model.ask.answer.isEmpty { first = Date().timeIntervalSince(t) }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            let st = watch.summary(), a = model.ask
+            let s = Date()
+            let again = await model.search(forAsk: a.query)
+            let searchMs = Date().timeIntervalSince(s) * 1000
+            let outcome = a.error.map { $0.contains("can't") ? "REFUSED" : "ERROR" } ?? (a.busy ? "TIMEOUT" : "answered")
+            log(String(format: "ask %d: search \"%@\" found %d (search alone %.0f ms); filter %.2f s, first words %.2f s, end %.2f s (%@); stall max %.0f ms",
+                       n + 1, a.query, again.count, searchMs, planned ?? -1, first ?? -1, Date().timeIntervalSince(t), outcome, st.max * 1000))
         }
     }
 

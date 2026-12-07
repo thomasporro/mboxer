@@ -539,6 +539,44 @@ final class AppModel {
         gallerySelection.formIntersection(galleryShown.map(\.id))
     }
 
+    // MARK: ask (S-109)
+
+    struct AskSource: Identifiable, Equatable {
+        let id: Int
+        let from, subject: String
+        let date: Date?
+        let snippet: String
+    }
+    struct Ask: Equatable {
+        var question = ""
+        var query = ""          // the search the question became, runnable as is
+        var sources: [AskSource] = []
+        var answer = ""
+        var error: String?
+        var busy = false
+    }
+    var showAsk = false
+    var ask = Ask()
+    @ObservationIgnored var askTask: Task<Void, Never>?
+
+    /// The search field's search, off the main thread, for Ask: the `limit` newest matches with their opening words.
+    func search(forAsk q: String, limit: Int = 20) async -> [AskSource] {
+        guard let file, !q.isEmpty else { return [] }
+        let query = SearchQuery(q, people: people)
+        let index = bodyIndex, atts = attachmentIndex, images = imageIndex, messages = messages, fields = fields
+        return await Task.detached(priority: .userInitiated) {
+            var hits: [String: Set<Int>] = [:]
+            for t in query.textTerms { hits[t] = BodyIndex.matches(t, body: index, attachments: atts, images: images) }
+            let rows = MessageFilter.rows(messages, query: query, label: "", hits: hits, fields: fields, oneRowPerThread: false)
+            return rows.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }.prefix(limit).map { m in
+                let text = ParsedMessage(data: file.rawMessage(m), forDisplay: false).searchText
+                let own = Quote.textStart(text).map { String(text[..<$0]) } ?? text
+                return AskSource(id: m.id, from: m.sender, subject: m.subject, date: m.date,
+                                 snippet: String(own.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(300)))
+            }
+        }.value
+    }
+
     // MARK: summary (S-108)
 
     struct Summary: Equatable {
