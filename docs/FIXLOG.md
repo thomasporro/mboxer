@@ -193,3 +193,9 @@ Rule: An email is drawn on our paper with our colours; never let its own Dark Mo
 - Fix: `PeopleList` is an `NSTableView` with plain text cells; `People.sorted(by:ascending:)` compares folded keys.
   Measure with `MBOXVIEWER_PEOPLE_TEST=1` (stalls only). The probe saves column prefs in the app's domain:
   delete the `NSTableView * PeopleTable` keys after running it on the real app.
+
+## ARCHITECTURE.md committed empty (found in the M14 check-in)
+- Symptom: `ARCHITECTURE.md` was 0 bytes in HEAD since the M13 check-in (25c46b6).
+- Cause: the file was rewritten from a tool result that came back condensed or empty, and the commit didn't show it.
+- Fix: restored from 25c46b6~1, then updated for M11–M14.
+Rule: before committing a doc rewrite, check `git diff --stat`: a doc losing all its lines is a bug, not an edit.
