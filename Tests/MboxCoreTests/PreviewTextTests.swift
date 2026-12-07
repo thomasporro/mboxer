@@ -15,6 +15,12 @@ import Testing
     #expect(text == "Ciao ragazzi ma siete in ferie? Edoardo Zanon & co ’s ’")
 }
 
+// Teams writes "&#160;" + U+200C again and again; the joiner makes ";" part of a bigger Character.
+@Test func entityFollowedByAJoinerDecodes() {
+    let html = "<p>Scusa son stato tirato dentro ad altro&#160;\u{200C}&#160;\u{200C}&nbsp;\u{200C}ok</p>"
+    #expect(MIME.stripTags(html).split(whereSeparator: \.isWhitespace).joined(separator: " ") == "Scusa son stato tirato dentro ad altro ok")
+}
+
 @Test func unknownEntitiesAndLoneAmpersandsStay() {
     #expect(MIME.decodeEntities("A & B &bogus; &#65;&#x42;") == "A & B &bogus; AB")
     #expect(MIME.decodeEntities("no entities") == "no entities")
