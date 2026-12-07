@@ -155,3 +155,11 @@ Fix: `MIME.supersets` maps labels to their superset as browsers do; the last fal
 scanner reads continued values once through `MIME.parseParams`; `name=` counts only in a part without a filename. Index
 MBVIDX05, body index version 2. Fixture `Tests/Fixtures/charsets.mbox`.
 Rule: Read a charset label as its WHATWG superset; never decode a parameter segment on its own.
+
+## Snapshots showed the old flat look instead of Liquid Glass
+Symptom: snapshot PNGs had a full-height flat sidebar and no glass, unlike the app the user runs on macOS 27.
+Cause: `swift build` records the deployment target (14.0) as the SDK version, so macOS draws the pre-Liquid Glass look; build.sh
+patched this but scripts/snap.sh did not. With the real SDK, a bare executable given a path argument got no window at all.
+Fix: snap.sh patches the SDK with vtool, runs the binary from a small app bundle (`local.mboxviewer.snapshot`, fresh defaults)
+and passes the fixture as `MBOXVIEWER_FIXTURE`; snapshot mode keeps real glass whenever `screencapture` works.
+Rule: Every binary we look at (app or snapshot) records the real SDK version; check `vtool -show-build` when the look is off.
