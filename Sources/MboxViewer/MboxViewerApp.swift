@@ -64,6 +64,10 @@ struct MboxViewerApp: App {
         }
         .defaultSize(width: 1300, height: 900)
         .commands { AppCommands(workspace: delegate.workspace) }
+        Window(WelcomeView.title, id: WelcomeView.id) { WelcomeView().environment(Workspace.shared) }
+            .windowStyle(.hiddenTitleBar)
+            .windowResizability(.contentSize)
+            .commandsRemoved()
         WindowGroup("Original", id: "original", for: OriginalRef.self) { $ref in OriginalView(ref: ref) }
             .defaultSize(width: 820, height: 720)
         Settings { SettingsView() }
@@ -97,6 +101,7 @@ private struct WorkspaceRoot: View {
 
 struct AppCommands: Commands {
     let workspace: Workspace
+    @Environment(\.openWindow) private var openWindow
     var model: AppModel { workspace.current }
     @AppStorage("groupThreads") private var groupThreads = false
     @AppStorage("twoLineRows") private var twoLineRows = false
@@ -168,6 +173,10 @@ struct AppCommands: Commands {
                 Toggle(m.displayName, isOn: Binding(get: { m === workspace.current }, set: { _ in workspace.select(i) }))
                     .keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
             }
+            Divider()
+        }
+        CommandGroup(before: .windowList) {
+            Button(WelcomeView.title) { openWindow(id: WelcomeView.id) }.keyboardShortcut("1", modifiers: [.command, .shift])
             Divider()
         }
         CommandMenu("Message") {
