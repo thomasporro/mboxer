@@ -21,6 +21,7 @@ final class QuickFind {
     @ObservationIgnored private var task: Task<Void, Never>?
 
     func show(ask: Bool = false, scope: [Int]? = nil) {
+        if scope != nil { text = ""; asking = false }   // a question about this conversation starts empty
         preferAsk = ask
         self.scope = scope
         highlight = 0
@@ -30,6 +31,7 @@ final class QuickFind {
     func close() {
         task?.cancel()
         shown = false
+        if scope != nil { text = ""; asking = false }   // the next ⌘K searches the mailbox, not this conversation
         scope = nil
     }
 

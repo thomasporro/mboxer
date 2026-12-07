@@ -1468,7 +1468,10 @@ Acceptance:
   emails, with a close button; not a grey bar above the page.
 - [self] Ask opens ⌘K limited to this conversation's emails ("Ask about this conversation").
 - [manual] First words of the summary within 2 s for a 10-email thread (S-108).
-Status: todo
+Status: done (Summarise and Ask… capsules in the floating header, disabled with the reason when Apple Intelligence is
+  off; the summary sits inside the header card under the title, so the page moves down with it. Ask… opens Quick Find
+  scoped to the conversation: no search, the model reads those emails (newest 20). Summary timing unchanged (S-108).
+  Scoped Ask not run in a probe.)
 
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.

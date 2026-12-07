@@ -83,33 +83,31 @@ enum Summariser {
     }
 }
 
-/// Above the reader: the summary as it streams in, or why there is none.
+/// In the conversation's header, under its title (S-118): the summary as it streams in, or why there is none.
 struct SummaryPanel: View {
     @Environment(AppModel.self) var model
     let summary: AppModel.Summary
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-            Image(systemName: "sparkles").foregroundStyle(.tint).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Text("Summary").scaledFont(.headline)
-                if let e = summary.error {
-                    Text(e).foregroundStyle(.secondary)
-                } else if summary.text.isEmpty {
-                    HStack(spacing: Space.sm) { ProgressView().controlSize(.small); Text("Summarising on this Mac…").foregroundStyle(.secondary) }
-                } else {
-                    Text(summary.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                }
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(spacing: Space.xs) {
+                Label("Summary", systemImage: "text.append").scaledFont(.subheadline, weight: .semibold).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                Button { model.closeSummary() } label: { Image(systemName: "xmark").imageScale(.small) }
+                    .buttonStyle(.borderless)
+                    .help("Close the summary")
+                    .accessibilityLabel("Close Summary")
             }
-            Spacer(minLength: 0)
-            Button { model.closeSummary() } label: { Image(systemName: "xmark") }
-                .buttonStyle(.borderless)
-                .help("Close the summary")
-                .accessibilityLabel("Close Summary")
+            if let e = summary.error {
+                Text(e).foregroundStyle(.secondary)
+            } else if summary.text.isEmpty {
+                HStack(spacing: Space.sm) { ProgressView().controlSize(.small); Text("Summarising on this Mac…").foregroundStyle(.secondary) }
+            } else {
+                Text(summary.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(8)
+            }
         }
-        .padding(Space.md)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Space.md, style: .continuous))
-        .padding([.horizontal, .top], Space.md)
+        .scaledFont(.callout)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Summary")
     }

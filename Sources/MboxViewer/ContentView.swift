@@ -410,7 +410,6 @@ struct Reader: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) { if model.showFind { FindBar().padding(Space.md).transition(Motion.rise) } }
             .animation(Motion.ui, value: model.showFind)
-            .safeAreaInset(edge: .top, spacing: 0) { if let s = model.summary { SummaryPanel(summary: s) } }
             .onChange(of: current?.map(\.id)) { _, ids in
                 if ids != nil { shown = current }
                 if let s = model.summary, ids?.first != s.key { model.closeSummary() }   // another conversation

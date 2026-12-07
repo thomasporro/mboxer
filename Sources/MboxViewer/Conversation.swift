@@ -146,7 +146,7 @@ enum ConversationHTML {
         box-shadow:inset 0 1px 1px rgba(255,255,255,.4),0 2px 6px rgba(0,0,0,.2)}
         .mbv-who{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap;color:var(--text)!important;container-type:inline-size}
         @container (max-width:200px){.mbv-bt{display:none}}   /* narrow: the badge keeps its icon */   /* name and address shrink; badges never (S-116) */
-        .mbv-who b{color:var(--text)!important;flex:0 1 auto;min-width:min(5em,40%);overflow:hidden;text-overflow:ellipsis}
+        .mbv-who b{color:var(--text)!important;flex:0 0 auto;max-width:60%;overflow:hidden;text-overflow:ellipsis}
         .mbv-who .mbv-addr{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-left:4px}
         .mbv-who .mbv-badge,.mbv-who .mbv-sig{flex:0 0 auto}
         .mbv-addr,.mbv-date,.mbv-snip{color:var(--dim)!important}
@@ -326,6 +326,11 @@ struct ConversationView: View {
                         .lineLimit(1).help(participants)
                         .gridProbe("meta", area: "reader header")
                 }
+                if Summarise.state != nil { aiRow }   // only where Apple Intelligence can run (S-118)
+                if let summary = model.summary, summary.key == items.first?.id {
+                    Divider()
+                    SummaryPanel(summary: summary)
+                }
             }
             .padding(.horizontal, Space.lg)
             .padding(.vertical, Space.md)
@@ -337,6 +342,23 @@ struct ConversationView: View {
             .clearsScroller()
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
         }
+    }
+
+    /// Summarise and Ask about this conversation (S-118), always on the header.
+    private var aiRow: some View {
+        let on = Summarise.state?.enabled == true
+        return HStack(spacing: Space.sm) {
+            Button { model.summarise(items) } label: { Label("Summarise", systemImage: "text.append") }
+                .help(on ? "Summarise on this Mac (⌃⌘S)" : Summarise.title("Summarise") ?? "")
+            Button { withAnimation(Motion.ui) { model.quickFind.show(ask: true, scope: items.map(\.id)) } } label: {
+                Label("Ask…", systemImage: "sparkles")
+            }
+            .help("Ask Apple Intelligence a question about \(single ? "this email" : "these \(items.count) emails")")
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
+        .disabled(!on)
     }
 
     /// From choosing an email until WebKit has drawn it: parsing, building the page, layout.
