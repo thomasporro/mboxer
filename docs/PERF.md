@@ -118,3 +118,14 @@ Parsed from the headers of the emails shown in the reader only; no index or list
 | Measure | Result | Target |
 | --- | --- | --- |
 | Verdict and route per email | 0.23 ms (debug, unit test) | no visible cost: met |
+
+## S-108 Summarise on this Mac 2026-12-07
+`MBOXVIEWER_PERF=summary`: 10 conversations of the 3.9 GB mailbox, spread over sizes; numbers only are logged.
+| Conversation | First words | End | Memory (idle after open 157 MB) | Stall max |
+| --- | --- | --- | --- | --- |
+| 3 emails, 72k chars (trimmed) | 1.70 s | 2.11 s | 207 → 231 MB | 107 ms (first reader load) |
+| 3–5 emails, 2–18k chars (7 threads) | 0.99–1.57 s | 1.42–3.29 s | 227 → 259 MB | ≤ 13 ms |
+| 8 emails, 42k chars | 1.96 s | 3.96 s | 259 → 260 MB | 12 ms |
+| 40 emails, 112k chars (in parts, then merged) | **20.99 s** | 23.46 s | 259 → 261 MB | 13 ms |
+Target 2 s to first words: met for 9 of 10. All finished, no refusals; changing the selection closes a running summary.
+Next to try for long threads: show the newest part's summary first while older parts run.

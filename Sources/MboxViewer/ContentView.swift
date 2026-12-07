@@ -397,11 +397,7 @@ struct Reader: View {
     @State private var shown: [ConversationItem]?   // last loaded page: kept while the next one parses, so the web view is reused
 
     /// The email or conversation to show, nil while it is still being parsed.
-    var current: [ConversationItem]? {
-        if !model.threadMessages.isEmpty { return model.conversation }
-        guard let id = model.readingID, let m = model.meta(id), let msg = model.reading else { return nil }
-        return [ConversationItem(meta: m, msg: msg)]
-    }
+    var current: [ConversationItem]? { model.shownItems.isEmpty ? nil : model.shownItems }
 
     var body: some View {
         if model.selection.count == 1 {
@@ -413,7 +409,11 @@ struct Reader: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) { if model.showFind { FindBar().padding(Space.md).transition(Motion.rise) } }
             .animation(Motion.ui, value: model.showFind)
-            .onChange(of: current?.map(\.id)) { _, ids in if ids != nil { shown = current } }
+            .safeAreaInset(edge: .top, spacing: 0) { if let s = model.summary { SummaryPanel(summary: s) } }
+            .onChange(of: current?.map(\.id)) { _, ids in
+                if ids != nil { shown = current }
+                if let s = model.summary, ids?.first != s.key { model.closeSummary() }   // another conversation
+            }
             .onAppear { shown = current }
         } else {
             let n = model.selection.count

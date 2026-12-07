@@ -195,6 +195,11 @@ struct AppCommands: Commands {
             Button("Show Original") { model.showOriginal() }
                 .keyboardShortcut("u", modifiers: [.command, .option])
                 .disabled(model.selection.count != 1)
+            if let s = Summarise.state {   // hidden where Apple Intelligence can't run (S-108)
+                Button(s.title) { model.summarise(model.shownItems) }
+                    .keyboardShortcut("s", modifiers: [.command, .control])
+                    .disabled(!s.enabled || model.selection.count != 1)
+            }
             Button("Load Remote Images") { model.remoteImagesID = model.newestShownID }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(!model.canLoadRemoteImages(always: alwaysLoadRemoteImages))

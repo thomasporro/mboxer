@@ -128,6 +128,7 @@ enum PerfProbe {
         let m = memory()
         log(String(format: "memory now %.0f MB, peak %.0f MB", m.now, m.peak))
         if mode == "gallery" { await gallery(model, watch) }
+        if mode == "summary" { await summaries(model, watch) }
         if mode == "scroll" {
             // Same window size every run, or stalls aren't comparable (a tiling window manager may still override it).
             if let w = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) {
@@ -225,6 +226,50 @@ enum PerfProbe {
         s = watch.summary()
         log(String(format: "saved %d photos in %.1f s: stall max %.0f ms, memory %.0f -> max %.0f MB",
                    saved, Date().timeIntervalSince(t), s.max * 1000, before, most))
+    }
+
+    /// `MBOXVIEWER_PERF=summary` (S-108): summarises 10 conversations of 3 to 40 emails, spread over their sizes, and logs
+    /// only numbers (never text: the mailbox is private). Then checks that changing the selection stops a summary.
+    static func summaries(_ model: AppModel, _ watch: StallWatch) async {
+        guard Summarise.state?.enabled == true else { return log("summary: Apple Intelligence unavailable") }
+        model.groupThreads = true
+        let threads = model.threadIDs.values.filter { (3 ... 40).contains($0.count) }.sorted { ($0.count, $0[0]) < ($1.count, $1[0]) }
+        guard threads.count >= 10 else { return log("summary: fewer than 10 conversations") }
+        let picks = (0 ..< 10).map { threads[$0 * (threads.count - 1) / 9] }
+        for (n, ids) in picks.enumerated() {
+            model.selection = [ids[0]]
+            for _ in 0 ..< 100 where model.shownItems.count < ids.count { try? await Task.sleep(for: .milliseconds(50)) }
+            let items = model.shownItems
+            guard let key = items.first?.id else { log("summary \(n + 1): conversation didn't load"); continue }
+            let chars = items.reduce(0) { $0 + $1.msg.searchText.count }
+            let before = memory().now
+            var most = before, first: TimeInterval?
+            watch.reset()
+            let t = Date()
+            model.summarise(items)
+            while Date().timeIntervalSince(t) < 120, model.summary?.key == key, model.summary?.error == nil, !model.summaryFinished(key) {
+                if first == nil, model.summary?.text.isEmpty == false { first = Date().timeIntervalSince(t) }
+                most = max(most, memory().now)
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            let st = watch.summary()
+            let outcome = model.summaryFinished(key) ? "done" : model.summary?.error == Summarise.refused ? "REFUSED" : model.summary?.error != nil ? "ERROR" : "TIMEOUT"
+            log(String(format: "summary %d: %d emails, %d chars; first words %.2f s, end %.2f s (%@); memory %.0f -> max %.0f MB; stall max %.0f ms",
+                       n + 1, items.count, chars, first ?? -1, Date().timeIntervalSince(t), outcome, before, most, st.max * 1000))
+        }
+        // Changing the selection stops a summary that is still being written.
+        model.selection = [picks[9][0]]
+        for _ in 0 ..< 100 where model.shownItems.count < picks[9].count { try? await Task.sleep(for: .milliseconds(50)) }
+        model.closeSummary()   // not cached: picks[9] was summarised above, so use a fresh conversation
+        if let other = threads.first(where: { !picks.contains($0) }) {
+            model.selection = [other[0]]
+            for _ in 0 ..< 100 where model.shownItems.count < other.count { try? await Task.sleep(for: .milliseconds(50)) }
+            model.summarise(model.shownItems)
+            try? await Task.sleep(for: .milliseconds(300))
+            model.selection = [picks[0][0]]
+            try? await Task.sleep(for: .seconds(1))
+            log("summary: changing the selection \(model.summary == nil ? "closed it" : "DID NOT close it")")
+        }
     }
 
     /// Footprint as Activity Monitor shows it, now and at its peak, in MB.
