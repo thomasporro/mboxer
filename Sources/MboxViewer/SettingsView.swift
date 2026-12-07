@@ -68,7 +68,6 @@ private struct SettingsPage: Identifiable {
 struct SettingsView: View {
     @State private var request = SettingsRequest.shared
     @State private var query = ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS_SEARCH"] ?? ""
-    @FocusState private var sidebarFocused: Bool
 
     var body: some View {
         let page = SettingsPage.all.first { $0.id == request.tab } ?? SettingsPage.all[0]
@@ -85,8 +84,6 @@ struct SettingsView: View {
                     }
                 }
             }
-            .focused($sidebarFocused)
-            .onAppear { sidebarFocused = true }   // the sidebar holds focus, not the search field (no ring at open)
             .overlay { if !query.isEmpty && found.isEmpty { ContentUnavailableView.search(text: query) } }
             .searchable(text: $query, placement: .sidebar)
             .onSubmit(of: .search) { open(found.first?.1.first?.id) }
@@ -105,6 +102,7 @@ struct SettingsView: View {
             .navigationTitle(page.title)
         }
         .frame(width: 880, height: 560)   // grid: ok fixed like System Settings; the detail scrolls
+        .background(NoInitialFocus())   // AppKit would focus the search field: a ring and a cursor at open
         .environment(request)
     }
 
@@ -392,16 +390,16 @@ private struct SettingHighlight: ViewModifier {
     @State private var pulse = false
 
     func body(content: Content) -> some View {
-        // Out to the grouped Form row's own edges (its content sits 10 pt in), so the whole row is ringed.
-        let row = EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10)   // grid: ok measured Form row inset
+        // Out to just inside the grouped Form row's edges (its content sits 10 pt in): the whole row is ringed, and
+        // the ring stays clear of the section card, which clips anything past the row.
         content
-            .padding(row)
+            .padding(Space.sm)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(Color.accentColor.opacity(request.highlight == key ? 0.15 : 0)))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(Color.accentColor, lineWidth: 2)   // grid: ok focus ring
                 .opacity(request.highlight == key ? (pulse ? 1 : 0.35) : 0))
-            .padding(EdgeInsets(top: -row.top, leading: -row.leading, bottom: -row.bottom, trailing: -row.trailing))
+            .padding(-Space.sm)
             .animation(Motion.ui, value: request.highlight)
             .task(id: request.highlight) {
                 guard request.highlight == key else { return }
@@ -424,5 +422,37 @@ private extension View {
 private extension Text {
     func settingsFooter() -> some View {
         font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Clears the first responder AppKit picks when the window shows, and again each time it reopens (Settings keeps
+/// its views when closed), so the window opens with nothing focused.
+private struct NoInitialFocus: NSViewRepresentable {
+    func makeNSView(context: Context) -> Probe { Probe() }
+    func updateNSView(_ probe: Probe, context: Context) {}
+
+    final class Probe: NSView {
+        private var reopened = false
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window else { return }
+            NotificationCenter.default.removeObserver(self)
+            clear(window)
+            NotificationCenter.default.addObserver(self, selector: #selector(willClose),
+                                                   name: NSWindow.willCloseNotification, object: window)
+            NotificationCenter.default.addObserver(self, selector: #selector(didBecomeKey),
+                                                   name: NSWindow.didBecomeKeyNotification, object: window)
+        }
+
+        @objc private func willClose(_ note: Notification) { reopened = true }
+
+        @objc private func didBecomeKey(_ note: Notification) {
+            guard reopened, let window else { return }
+            reopened = false
+            clear(window)
+        }
+
+        private func clear(_ window: NSWindow) { DispatchQueue.main.async { window.makeFirstResponder(nil) } }
     }
 }
