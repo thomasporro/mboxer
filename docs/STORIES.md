@@ -1047,7 +1047,7 @@ Acceptance:
   "Load Once" action; messages without remote images show nothing.
 - [snap] Clicking the badge's settings link opens Settings › Privacy with the toggle highlighted (a pulse of the accent
   ring for 2 s); a `settings-privacy-highlight` snapshot page shows it.
-Status: todo
+Status: done (off by default as before; per-email note 'Remote images blocked' + Load Once; the note opens Settings › Privacy with the row ringed; snapshots MBOXVIEWER_READER='weekly digest' reader, MBOXVIEWER_SETTINGS=privacy MBOXVIEWER_SETTINGS_HIGHLIGHT=remoteImages settings)
 
 ### S-085 Settings look like a macOS 27 Settings window
 As the user, Settings uses the current toolbar tabs, grouped forms and glass, like System Settings and Mail.
