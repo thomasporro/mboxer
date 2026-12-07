@@ -108,7 +108,7 @@ struct FilterChips: View {
             HStack(spacing: Space.sm) {
                 senderChip
                 timeChip
-                toggle("Has attachment", "paperclip", "has:attachment")
+                toggle("Has attachment", "paperclip.circle", "has:attachment")
                 // Only states this mailbox records: a plain mbox has no read state, stars or Important (S-044).
                 if model.recorded.unread { toggle("Unread", "envelope.badge", "is:unread") }
                 if model.recorded.starred { toggle("Starred", "star", "is:starred") }
@@ -163,10 +163,10 @@ struct FilterChips: View {
     func toggle(_ title: String, _ icon: String, _ token: String) -> some View {
         let on = SearchQuery.contains(token, in: model.searchText)
         return Button { model.searchText = SearchQuery.toggling(token, in: model.searchText) } label: {
-            Label(title, systemImage: on ? "checkmark" : icon)
-                .contentTransition(.symbolEffect(.replace))
+            // On fills the same symbol: no symbol swap to animate, so the chip changes in the click's own frame.
+            Label(title, systemImage: icon)
+                .symbolVariant(on ? .fill : .none)
         }
-        .animation(Motion.quick, value: on)
         .chip(active: on)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
