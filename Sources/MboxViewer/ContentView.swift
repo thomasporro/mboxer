@@ -84,8 +84,11 @@ struct ContentView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: Space.sm) {
-                HStack(spacing: Space.sm) {
-                    Text(listTitle).font(.headline).lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(listTitle).font(.headline).lineLimit(1)
+                        ListCount()
+                    }
                     Spacer()
                     if model.canSaveSearch {
                         Button("Save Search…") { model.savedSearchSheet = .save }
@@ -104,7 +107,7 @@ struct ContentView: View {
             .background(.background)
         }
         .onKeyPress(.space) { model.quickLook(); return .handled }   // Space previews, as in Finder and Mail
-        .safeAreaInset(edge: .bottom) { StatusBar() }   // rows scroll under the floating glass bar
+        .overlay(alignment: .bottom) { StatusBar() }   // only while work runs; the list reaches the card's bottom
         .gridArea("list", inset: 0)
         .paneCard()
     }

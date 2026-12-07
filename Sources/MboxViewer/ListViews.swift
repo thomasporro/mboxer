@@ -147,25 +147,15 @@ struct SortMenu: View {
     }
 }
 
-struct StatusBar: View {
+/// Under the list title: how many rows the list shows, unreadable messages, and a short note after loading or exporting.
+struct ListCount: View {
     @Environment(AppModel.self) var model
 
     var body: some View {
-        // Narrow list: show only the count instead of truncating every item.
-        ViewThatFits(in: .horizontal) {
-            full
-            Text(model.groupThreads ? "\(model.filtered.count) conversations" : "\(model.filtered.count) of \(model.messages.count)")
-                .font(.caption).lineLimit(1)
-                .padding(.horizontal, Space.md).padding(.vertical, Space.xs)
-                .glassCapsule()
-                .padding(8)
-        }
-    }
-
-    var full: some View {
-        HStack(spacing: 12) {
-            Text(model.groupThreads ? "\(model.filtered.count) conversations" : "\(model.filtered.count) of \(model.messages.count) messages")
+        HStack(spacing: Space.sm) {
+            Text(countText)
                 .contentTransition(.numericText())
+                .fixedSize()   // the note truncates first
             if model.failedCount > 0 {
                 Button { model.selectedLabel = ""; model.searchText = "is:unreadable" } label: {
                     Label("\(model.failedCount) unreadable", systemImage: "exclamationmark.triangle.fill")
@@ -174,38 +164,60 @@ struct StatusBar: View {
                 .foregroundStyle(.orange)
                 .help("Show the \(model.failedCount) messages whose headers couldn't be read")
             }
-            if let p = model.bodyIndexProgress {
-                ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
-                Text("Preparing body search \(Int(p * 100))%").contentTransition(.numericText())
-            }
-            if let p = model.attachmentIndexProgress {
-                ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
-                Text("Preparing search in attachments \(Int(p * 100))%").contentTransition(.numericText())
-            }
-            if model.bodySearching && model.bodyIndexProgress == nil {
-                ProgressView().controlSize(.small)
-                Text("Searching bodies…")
-            }
-            if let e = model.exportProgress {
-                ProgressView(value: Double(e.done), total: Double(max(e.total, 1))).frame(width: 80).animation(Motion.progress, value: e.done)
-                Text("Exporting \(e.done) of \(e.total)").contentTransition(.numericText())
-                Button("Cancel") { model.cancelExport() }.controlSize(.small)
-            }
-            Text(model.info).foregroundStyle(.secondary).contentTransition(.opacity)
+            if !model.info.isEmpty { Text(model.info).transition(.opacity) }
         }
-        .transition(.opacity)
-        .animation(Motion.numberRoll, value: model.filtered.count)
-        .animation(Motion.ui, value: model.bodyIndexProgress == nil)
-        .animation(Motion.ui, value: model.attachmentIndexProgress == nil)
-        .animation(Motion.ui, value: model.bodySearching)
-        .animation(Motion.ui, value: model.exportProgress == nil)
-        .animation(Motion.ui, value: model.info)
-        .font(.caption)
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
         .lineLimit(1)
-        .fixedSize(horizontal: true, vertical: false)
-        .padding(.horizontal, Space.md)
-        .padding(.vertical, Space.xs)
-        .glassCapsule()
-        .padding(8)
+        .animation(Motion.numberRoll, value: model.filtered.count)
+        .animation(Motion.ui, value: model.info)
+    }
+
+    var countText: String {
+        let n = model.filtered.count.formatted()
+        if model.groupThreads { return "\(n) conversation\(model.filtered.count == 1 ? "" : "s")" }
+        return model.filtered.count == model.messages.count ? "\(n) messages" : "\(n) of \(model.messages.count.formatted()) messages"
+    }
+}
+
+/// Floating glass pill over the bottom of the list, only while work runs (search preparation, export).
+struct StatusBar: View {
+    @Environment(AppModel.self) var model
+
+    var busy: Bool {
+        model.bodyIndexProgress != nil || model.attachmentIndexProgress != nil || model.bodySearching || model.exportProgress != nil
+    }
+
+    var body: some View {
+        Group { if busy { pill } }.animation(Motion.ui, value: busy)
+    }
+
+    var pill: some View {
+            HStack(spacing: Space.md) {
+                if let p = model.bodyIndexProgress {
+                    ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
+                    Text("Preparing body search \(Int(p * 100))%").contentTransition(.numericText())
+                }
+                if let p = model.attachmentIndexProgress {
+                    ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
+                    Text("Preparing search in attachments \(Int(p * 100))%").contentTransition(.numericText())
+                }
+                if model.bodySearching && model.bodyIndexProgress == nil {
+                    ProgressView().controlSize(.small)
+                    Text("Searching bodies…")
+                }
+                if let e = model.exportProgress {
+                    ProgressView(value: Double(e.done), total: Double(max(e.total, 1))).frame(width: 80).animation(Motion.progress, value: e.done)
+                    Text("Exporting \(e.done) of \(e.total)").contentTransition(.numericText())
+                    Button("Cancel") { model.cancelExport() }.controlSize(.small)
+                }
+            }
+            .font(.caption)
+            .lineLimit(1)
+            .padding(.horizontal, Space.md)
+            .padding(.vertical, Space.xs)
+            .glassCapsule()
+            .padding(Space.sm)
+            .transition(Motion.pop)
     }
 }
