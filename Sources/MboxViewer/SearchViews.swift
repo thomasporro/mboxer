@@ -108,7 +108,7 @@ struct FilterChips: View {
             HStack(spacing: Space.sm) {
                 senderChip
                 timeChip
-                toggle("Has attachment", "paperclip.circle", "has:attachment")
+                toggle("Has attachment", "paperclip", "has:attachment")   // no filled form: the tint alone shows on
                 // Only states this mailbox records: a plain mbox has no read state, stars or Important (S-044).
                 if model.recorded.unread { toggle("Unread", "envelope.badge", "is:unread") }
                 if model.recorded.starred { toggle("Starred", "star", "is:starred") }
