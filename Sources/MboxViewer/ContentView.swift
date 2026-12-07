@@ -286,7 +286,7 @@ struct Sidebar: View {
         // did nothing. It is a ForEach row with a sentinel id instead.
         let deleted = model.labelCounts.first { $0.name == MailFlags.deleted }?.count ?? 0   // not in All Messages
         let mailboxes = [LabelCount(name: Self.all, count: model.messages.count - deleted),
-                         LabelCount(name: Self.people, count: model.people.all.count),
+                         LabelCount(name: Self.people, count: model.people.persons.count),
                 LabelCount(name: Self.attachments, count: model.galleryItems?.count ?? 0)] + system
         let sc = model.searchCounts
         List(selection: Binding<String?>(
@@ -303,7 +303,7 @@ struct Sidebar: View {
                     model.page = .attachments
                 } else if tag == Self.people {
                     model.showPeople = true
-                    if model.selectedPerson == nil { model.selectedPerson = model.people.all.first?.id }
+                    if model.selectedPerson == nil { model.selectedPerson = model.people.persons.first?.id }
                 } else if tag.hasPrefix(Self.yearPrefix) {
                     model.selectedYear = Int(tag.dropFirst(Self.yearPrefix.count))
                 } else if tag.hasPrefix(Self.openPrefix) {

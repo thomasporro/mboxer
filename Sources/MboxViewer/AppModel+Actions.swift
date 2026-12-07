@@ -50,11 +50,12 @@ extension AppModel {
         originalRequest = OriginalRef(path: file.url.path, meta: newest ?? m)
     }
 
-    /// Show Messages on the People page: all mail from or to that address.
-    func showMessages(of address: String) {
+    /// Show Messages on the People page: all mail from or to that address, or to any address of a grouped person.
+    func showMessages(of person: Person) {
         selectedYear = nil
         selectedLabel = ""
-        searchText = "from:\(address) OR to:\(address)"
+        searchText = (person.addresses.isEmpty ? [person] : person.addresses)
+            .map { "from:\($0.address) OR to:\($0.address)" }.joined(separator: " OR ")
         showPeople = false
     }
 

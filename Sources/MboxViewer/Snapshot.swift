@@ -62,7 +62,8 @@ enum Snapshot {
                 } else if model.page == .attachments { model.page = .mail }
                 if page == "people" {
                     for _ in 0 ..< 50 where model.people.all.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
-                    model.selectedPerson = model.people.all.first?.id
+                    // an address of a grouped person, so the row shows opened (S-102)
+                    model.selectedPerson = (model.people.persons.first { !$0.addresses.isEmpty }?.addresses.last ?? model.people.persons.first)?.id
                 }
                 let ids = model.filtered.map(\.id)
                 switch page {

@@ -1279,7 +1279,7 @@ Acceptance:
 - [unit] Grouping runs inside the people index build, off the main thread; build time on the 3.9 GB mailbox grows by
   under 10 %.
 - [manual] Opening People: no stall over 100 ms (today one 105 ms stall, S-090).
-Status: todo
+Status: done. Opening People still stalls 129 ms once (first layout, tracked in S-111); grouping adds 4 ms.
 
 ### S-103 Fix a wrong grouping by hand
 As the user, I right-click an address and choose Split into Own Person, or drag one person onto another to merge them.

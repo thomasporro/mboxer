@@ -337,7 +337,17 @@ final class AppModel {
         self.fields = fields
         let all = idx.messages
         Task { [weak self] in   // ~0.3 s on 21k messages: after the list shows, so opening doesn't wait for it
-            let people = await Task.detached(priority: .utility) { People(all) }.value
+            let people = await Task.detached(priority: .utility) { () -> People in
+                let t = Date(), people = People(all)
+                if PerfProbe.mode != nil || ProcessInfo.processInfo.environment["MBOXVIEWER_PEOPLE_TEST"] != nil {
+                    let g = Date()
+                    _ = People.grouped(people.all)
+                    PerfProbe.log(String(format: "people index %.0f ms, of which grouping %.0f ms (%d addresses, %d people)",
+                                         Date().timeIntervalSince(t) * 1000 - Date().timeIntervalSince(g) * 1000,
+                                         Date().timeIntervalSince(g) * 1000, people.all.count, people.persons.count))
+                }
+                return people
+            }.value
             if let self, self.file === f { self.people = people }
         }
         messages = order == sortOrder ? sorted : idx.messages.sorted(using: sortOrder)   // re-sort only if changed meanwhile

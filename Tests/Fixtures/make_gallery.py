@@ -42,6 +42,6 @@ msgs = [
     msg(6, lucia, "Mountains", [("mountain.png", "image/png", png(500, 300, (90, 90, 160), (230, 230, 250))),
                                 ("lake.png", "image/png", png(360, 360, (20, 80, 120), (120, 200, 220)))]),
     msg(7, anna, "Invoice", [("Invoice 1042.pdf", "application/pdf", pdf("Invoice 1042")), ("archive.zip", "application/zip", b"PK\x05\x06" + bytes(18))]),
-    msg(8, marco, "City", [("city.png", "image/png", png(420, 280, (60, 60, 70), (250, 180, 60)))]),
+    msg(8, '"Bianchi, Marco" <marco.bianchi@gmail.com>', "City", [("city.png", "image/png", png(420, 280, (60, 60, 70), (250, 180, 60)))]),
 ]
 open(sys.argv[1], "w").write("\n".join(msgs))
