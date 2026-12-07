@@ -167,6 +167,7 @@ enum PerfProbe {
         try? await Task.sleep(for: .milliseconds(500))
         watch.reset()
         var t = Date()
+        UserDefaults.standard.set(true, forKey: AppModel.galleryKey)   // off by default (S-112)
         model.page = .attachments
         while model.galleryItems == nil { try? await Task.sleep(for: .milliseconds(10)) }
         var s = watch.summary()

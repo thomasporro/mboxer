@@ -47,6 +47,7 @@ private struct SettingsPage: Identifiable {
         SettingsPage(id: "privacy", title: "Privacy", symbol: "hand.raised.fill", color: .indigo, settings: [
             Setting(id: "remoteImages", title: "Load remote images", also: ["Tracking", "Pictures"]),
             Setting(id: "loadAvatars", title: "Load sender pictures", also: ["Gravatar", "BIMI", "Avatars", "Logos"]),
+            Setting(id: "gallery", title: "Show attachments gallery", also: ["Attachments", "Photos", "Documents", "Files"]),
             Setting(id: "imageText", title: "Find words in photos and scans", also: ["OCR", "Recognize", "Text", "Images", "Scanned", "PDF"]),
             Setting(id: "spotlight", title: "Show emails in Spotlight", also: ["Search", "Index"]),
             Setting(id: "indexes", title: "Mailbox indexes", also: ["Storage", "Disk", "Show in Finder"]),
@@ -214,6 +215,7 @@ private struct PrivacySettings: View {
     @AppStorage("loadAvatars") private var loadAvatars = false
     @AppStorage(SpotlightIndexer.enabledKey) private var showInSpotlight = true
     @AppStorage(AppModel.imageTextKey) private var imageText = true
+    @AppStorage(AppModel.galleryKey) private var gallery = false
     @State private var indexSize: Int64 = 0
     @State private var pictureSize: Int64 = 0
 
@@ -231,7 +233,11 @@ private struct PrivacySettings: View {
                     .settingsFooter()
             }
             Section {
+                Toggle(isOn: $gallery) { SettingLabel("Show attachments gallery", "photo.on.rectangle.angled", .blue) }
+                    .onChange(of: gallery) { _, on in Workspace.shared.models.forEach { $0.galleryChanged(on) } }
+                    .settingHighlight("gallery")
                 Toggle(isOn: $imageText) { SettingLabel("Find words in photos and scans", "text.viewfinder", .orange) }
+                    .disabled(!gallery)
                     .onChange(of: imageText) { _, on in
                         guard !on else { return }
                         Workspace.shared.models.forEach { $0.stopImageText() }
@@ -239,8 +245,12 @@ private struct PrivacySettings: View {
                         refresh()
                     }
                     .settingHighlight("imageText")
+            } header: {
+                Text("Attachments")
             } footer: {
-                Text(imageText
+                Text(!gallery
+                     ? "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Words in photos and scans need it."
+                     : imageText
                      ? "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans."
                      : "Turning this on reads photos and scans the next time you open a mailbox.")
                     .settingsFooter()
