@@ -22,7 +22,8 @@ enum Snapshot {
         return FileManager.default.fileExists(atPath: path)
     }
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes"]
+    static let openWelcome = Notification.Name("MboxViewerSnapshotOpenWelcome")
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
 
@@ -70,6 +71,7 @@ enum Snapshot {
                 default: model.selection = []
                 }
                 if page == "settings" { NotificationCenter.default.post(name: openSettings, object: nil) }
+                if page == "welcome" { NotificationCenter.default.post(name: openWelcome, object: nil) }
                 model.showSearchOptions = page == "search-options"
                 model.savedSearchSheet = page == "save-search" ? .save : nil
                 if page == "original" { try? await Task.sleep(for: .milliseconds(300)); model.showOriginal() }
@@ -81,13 +83,16 @@ enum Snapshot {
                 }
                 try? await Task.sleep(for: .milliseconds(1500))   // let lists, web views and glass settle
                 let main = mainWindow
-                let settings = NSApp.windows.first { $0.isVisible && $0 !== main && $0.frame.width > 200 }
+                let settings = NSApp.windows.first { $0.isVisible && $0 !== main && $0.frame.width > 200 && $0.title != WelcomeView.title }
                 let popover = NSApp.windows.first { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }
                 let original = NSApp.windows.first { $0.isVisible && $0.title.hasPrefix("Original") }
-                let window = page == "settings" ? settings : page == "search-options" ? popover : page == "original" ? original : main
+                let welcome = NSApp.windows.first { $0.isVisible && $0.title == WelcomeView.title }
+                let window = page == "settings" ? settings : page == "search-options" ? popover : page == "original" ? original
+                    : page == "welcome" ? welcome : main
                 if let window { capture(window, "\(dir)/\(page)-\(mode).png") } else { log("SNAPSHOT \(page)-\(mode): no window; \(NSApp.windows.map { "\(type(of: $0)) \($0.title) vis=\($0.isVisible) main=\($0.canBecomeMain)" })") }
                 settings?.close()
                 original?.close()
+                welcome?.close()
                 model.showSearchOptions = false
                 model.savedSearchSheet = nil
                 if page == "indexing" { model.close() }
@@ -100,7 +105,8 @@ enum Snapshot {
     }
 
     static var mainWindow: NSWindow? {
-        NSApp.windows.first { $0.isVisible && $0.canBecomeMain && $0.title != "General" && !$0.title.contains("Settings") }
+        NSApp.windows.first { $0.isVisible && $0.canBecomeMain && $0.title != "General" && !$0.title.contains("Settings")
+            && $0.title != WelcomeView.title }
     }
 
     static func capture(_ w: NSWindow, _ path: String) {

@@ -1067,7 +1067,7 @@ Acceptance:
   missing files dimmed.
 - [manual] Opening a mailbox closes the welcome window; Window › Welcome to MboxViewer (⇧⌘1) reopens it; "Show this
   window when MboxViewer opens" checkbox.
-Status: todo
+Status: done (WelcomeView.swift; snapshot welcome; checked live: launch with nothing open shows only the welcome window, opening a mailbox swaps to the main window, relaunch restores the mailbox)
 
 ### S-087 Several mailboxes open at once
 As the user, I open a second mailbox and the first stays open; a "Mailboxes" sidebar section lists every open mailbox and
