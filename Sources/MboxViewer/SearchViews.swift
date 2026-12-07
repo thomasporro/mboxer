@@ -221,15 +221,15 @@ struct MenuLabel: View {
     }
 }
 
-/// People under the Search field while typing `from:`, `to:`, `cc:`, `bcc:` or `@`; picking one fills in the word.
+/// People under the Search field while typing `from:`, `to:`, `cc:`, `bcc:`, `person:` or `@`; picking one fills in the word.
 struct PeopleSuggestions: View {
     @Environment(AppModel.self) var model
 
     var body: some View {
         if let c = PeopleCompletion(model.searchText) {
-            ForEach(model.people.suggest(c.typed, role: c.role, byName: c.byName)) { p in
+            ForEach(model.people.suggest(c.typed, role: c.role, byName: c.byName, grouped: c.grouped)) { p in
                 let n = c.role == .sender ? p.sent : c.role == .recipient ? p.received : p.sent + p.received
-                let detail = "\(n) \(n == 1 ? "message" : "messages")"
+                let detail = "\(n) \(n == 1 ? "message" : "messages")" + (p.addresses.isEmpty ? "" : " · \(p.addresses.count) addresses")
                 VStack(alignment: .leading, spacing: 0) {
                     Text(p.name.isEmpty ? p.address : p.name).lineLimit(1)
                     Text(p.name.isEmpty ? detail : "\(p.address) · \(detail)").scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1)

@@ -104,3 +104,11 @@ is malloc high water and SwiftUI keeping rendered layers of cells LazyVGrid has 
 | Split / merge / undo on screen | stall max 82–114 ms | 100 ms: **borderline** |
 The stall is AppKit work, not the fix: about 40 ms laying out the window and 25 ms rebuilding the visible rows after
 `reloadData`, the same as clicking a sort column (68–75 ms). Next to try, with S-111: reload only the changed rows.
+
+## S-104 `person:` 2026-12-07
+`MBOXVIEWER_TYPE_TEST`, one key every ~100 ms.
+| Query | Results after the last key | Worst per-key stall (excluding clearing) | Clearing the search |
+| --- | --- | --- | --- |
+| `person:mario` | 317 ms (62 rows), threads 256 ms | 154 ms at the 12th key, others ≤ 58 ms | 211–219 ms |
+| `@mario` (before) | 284 ms, threads 238 ms | 155 ms at the 6th key | 310–328 ms |
+Expanding the name to addresses scans 1,393 people per query: under 1 ms.

@@ -348,7 +348,10 @@ final class AppModel {
                 }
                 return people
             }.value
-            if let self, self.file === f { self.people = people }
+            if let self, self.file === f {
+                self.people = people
+                if self.searchText.localizedCaseInsensitiveContains("person:") { self.refilter() }   // typed before People was ready
+            }
         }
         messages = order == sortOrder ? sorted : idx.messages.sorted(using: sortOrder)   // re-sort only if changed meanwhile
         failedCount = idx.failedCount
@@ -407,7 +410,7 @@ final class AppModel {
     /// Filters off the main thread; the newest call wins. `debounce` waits for a pause in typing.
     private func refilter(debounce: Bool = false) {
         filterTask?.cancel()
-        let query = SearchQuery(searchText)
+        let query = SearchQuery(searchText, people: people)
         let label = selectedLabel, year = selectedYear, hits = textHits, fields = fields, messages = messages, group = groupThreads, gallery = page == .attachments
         filterTask = Task { [weak self] in
             if debounce {
@@ -537,7 +540,10 @@ final class AppModel {
     }
 
     /// After a hand fix in People (S-103): regroup the addresses already counted.
-    func regroupPeople(_ fixes: PeopleFixes) { people = people.regrouped(fixes) }
+    func regroupPeople(_ fixes: PeopleFixes) {
+        people = people.regrouped(fixes)
+        if searchText.localizedCaseInsensitiveContains("person:") { refilter() }
+    }
 
     /// The attachment as it is in its email (decoded off the main thread by the caller).
     nonisolated static func part(_ item: GalleryItem, in file: MboxFile, _ meta: MessageMeta) -> MimePart? {

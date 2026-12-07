@@ -150,6 +150,7 @@ public enum CLI {
     Query: words match sender, recipients, subject, attachment names and text; "exact phrase" -exclude OR
       from: to: cc: subject: label: in:inbox|sent|trash|spam is:unread|read|starred|important has:attachment
       filename:pdf larger:5M smaller: after:2024/01/31 before: older_than:1y newer_than:7d
+      person:"Mario Rossi" (from or to any of their addresses; from: stays one address)
     """
 
     static func help() -> String {

@@ -113,6 +113,23 @@ public struct People: Sendable {
         return roles.contains(String(local)) || ["noreply", "no-reply", "donotreply", "do-not-reply", "notif"].contains { local.contains($0) }
     }
 
+    /// The lowercased addresses of the people `typed` names (folded name contains it, or an exact address), for
+    /// `person:`. Nil when nobody matches, or more than `limit` people do (a half-typed name): then it searches names.
+    public func addresses(of typed: String, limit: Int = 20) -> [String]? {
+        let q = MboxSearch.normalize(typed), address = typed.lowercased()
+        guard !q.isEmpty else { return nil }
+        var out: [String] = [], found = 0
+        for p in persons {
+            let members = p.addresses.isEmpty ? [p] : p.addresses
+            guard members.contains(where: { $0.addressKey == address }) || MboxSearch.contains(p.nameKey, q)
+                    || members.contains(where: { MboxSearch.contains($0.nameKey, q) }) else { continue }
+            found += 1
+            if found > limit { return nil }
+            out += members.map(\.addressKey)
+        }
+        return out.isEmpty ? nil : out
+    }
+
     /// A row of `persons`, or one of their addresses.
     public func find(_ id: Person.ID) -> Person? {
         for p in persons {
@@ -145,13 +162,14 @@ public struct People: Sendable {
 
     /// People whose name (or address, unless `byName`) contains `typed`; a word starting with it ranks first,
     /// then the most messages in that role.
-    public func suggest(_ typed: String, role: Role, byName: Bool = false, limit: Int = 8) -> [Person] {
+    /// `grouped` suggests from `persons` (for `person:`), otherwise one address at a time.
+    public func suggest(_ typed: String, role: Role, byName: Bool = false, grouped: Bool = false, limit: Int = 8) -> [Person] {
         let q = MboxSearch.normalize(typed)
         func count(_ p: Person) -> Int { role == .sender ? p.sent : role == .recipient ? p.received : p.sent + p.received }
         func startsWord(_ p: Person) -> Bool {
             p.nameKey.hasPrefix(q) || p.nameKey.contains(" " + q) || (!byName && p.addressKey.hasPrefix(q))
         }
-        let hits = all.filter { p in
+        let hits = (grouped ? persons : all).filter { p in
             count(p) > 0 && (byName ? !p.nameKey.isEmpty : true)
                 && (q.isEmpty || MboxSearch.contains(p.nameKey, q) || (!byName && MboxSearch.contains(p.addressKey, q)))
         }
@@ -160,10 +178,11 @@ public struct People: Sendable {
     }
 }
 
-/// The word being typed at the end of a query when it asks for a person: `from:`, `to:`, `cc:`, `bcc:` or `@`.
+/// The word being typed at the end of a query when it asks for a person: `from:`, `to:`, `cc:`, `bcc:`, `person:` or `@`.
 public struct PeopleCompletion: Equatable, Sendable {
     public let role: People.Role
     public let byName: Bool
+    public var grouped = false   // `person:`: suggest people, not addresses (S-104)
     public let typed: String
     let head, prefix: String   // query before the word; "-from:", "@", …
 
@@ -175,6 +194,9 @@ public struct PeopleCompletion: Equatable, Sendable {
         if lower.hasPrefix("@") {
             (role, byName, prefix) = (.anyone, true, neg + "@")
             word = word.dropFirst()
+        } else if lower.hasPrefix("person:") {
+            (role, byName, prefix, grouped) = (.anyone, true, neg + "person:", true)
+            word = word.dropFirst("person:".count)
         } else if let op = ["from", "to", "cc", "bcc"].first(where: { lower.hasPrefix($0 + ":") }) {
             (role, byName, prefix) = (op == "from" ? .sender : .recipient, false, neg + op + ":")
             word = word.dropFirst(op.count + 1)

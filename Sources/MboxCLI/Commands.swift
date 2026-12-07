@@ -54,7 +54,7 @@ enum Commands {
                 example: "mbox stats from:amazon --by year", run: runStats),
         Command(name: "labels", summary: "List labels and mailboxes with message counts.",
                 params: [], example: "mbox labels", run: runLabels),
-        Command(name: "people", summary: "List people by messages sent and received; filter by name or address.",
+        Command(name: "people", summary: "List people (one row per person, with all their addresses) by messages sent and received; filter by name or address.",
                 params: [pos("filter", "part of a name or address", rest: true, required: false),
                          p("role", "from (sort by sent) or to (sort by received); default both"), limit(20), offset],
                 example: "mbox people anna", run: runPeople),
@@ -135,7 +135,7 @@ extension Commands {
 
     static func runCount(_ a: Args, _ ctx: Context) throws -> Output {
         let box = try ctx.box()
-        let q = SearchQuery(a.string("query") ?? "")
+        let q = box.query(a.string("query") ?? "")
         var all = box.messages.filter { !$0.isDeleted }.count
         var byLabel: [String: Int] = [:]
         if q.isEmpty {
@@ -196,10 +196,12 @@ extension Commands {
 
     static func runPeople(_ a: Args, _ ctx: Context) throws -> Output {
         let box = try ctx.box()
-        var all = People(box.messages).all
+        var all = box.people.persons   // one row per person; the address column lists all of a grouped person's
         if let f = a.string("filter") {
             let n = MboxSearch.normalize(f), l = f.lowercased()
-            all = all.filter { MboxSearch.normalize($0.name).contains(n) || $0.address.lowercased().contains(l) }
+            all = all.filter { p in
+                MboxSearch.normalize(p.name).contains(n) || ([p] + p.addresses).contains { $0.address.lowercased().contains(l) }
+            }
         }
         switch a.string("role") {
         case nil: break
@@ -208,7 +210,8 @@ extension Commands {
         case let r?: throw CLIError.usage("--role is from or to, not \"\(r)\"")
         }
         let page = Page(all, offset: try a.int("offset", default: 0), limit: try a.int("limit", default: 20))
-        return Fmt.table(["name", "address", "sent", "received"], page.items.map { [$0.name, $0.address, $0.sent, $0.received] },
+        return Fmt.table(["name", "address", "sent", "received"],
+                         page.items.map { p in [p.name, p.addresses.isEmpty ? p.address : p.addresses.map(\.address).joined(separator: ", "), p.sent, p.received] },
                          summary: page.summary("people"), meta: page.meta)
     }
 
