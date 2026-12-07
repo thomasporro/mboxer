@@ -23,7 +23,7 @@ enum Snapshot {
     }
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
     static let openWelcome = Notification.Name("MboxViewerSnapshotOpenWelcome")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery", "trust", "trust-warn", "summary", "ask"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "trust", "trust-warn", "summary", "ask"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
     nonisolated(unsafe) static var openDelivery = false   // "trust": the reader's Delivery section starts open
@@ -57,9 +57,11 @@ enum Snapshot {
                 model.findText = page == "find" ? "sabato" : ""
                 await model.filtersSettled()
                 model.showPeople = page == "people"
-                if page == "gallery" {
+                UserDefaults.standard.set(page.hasPrefix("gallery") && page != "gallery-off", forKey: AppModel.galleryKey)
+                if page.hasPrefix("gallery") {
                     model.page = .attachments
-                    for _ in 0 ..< 100 where model.galleryItems == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                    model.galleryChanged(AppModel.galleryOn)
+                    for _ in 0 ..< 100 where model.galleryItems == nil && AppModel.galleryOn { try? await Task.sleep(for: .milliseconds(100)) }
                     model.gallerySelection = model.galleryShown.first.map { [$0.id] } ?? []
                     try? await Task.sleep(for: .seconds(1))   // thumbnails
                 } else if model.page == .attachments { model.page = .mail }

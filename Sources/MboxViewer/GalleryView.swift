@@ -7,6 +7,8 @@ import SwiftUI
 /// field filters it (`from:anna`, `after:2020/1/1`), the picker by kind; the reader shows the selected item's email.
 struct GalleryView: View {
     @Environment(AppModel.self) var model
+    @Environment(\.openSettings) private var openSettings
+    @AppStorage(AppModel.galleryKey) private var galleryOn = false
     @FocusState private var focused: Bool
     static let cell: CGFloat = 132
 
@@ -17,10 +19,10 @@ struct GalleryView: View {
                 VStack(alignment: .leading, spacing: Space.sm) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Attachments").scaledFont(.headline).lineLimit(1)
-                        Text(model.galleryItems == nil ? " " : "\(model.galleryShown.count.formatted()) files")
+                        Text(model.galleryItems == nil || !galleryOn ? " " : "^[\(model.galleryShown.count) file](inflect: true)")
                             .scaledFont(.caption).foregroundStyle(.secondary).monospacedDigit()
                     }
-                    HStack(spacing: Space.sm) {
+                    if galleryOn { HStack(spacing: Space.sm) {
                     Picker("Kind", selection: $model.galleryKind) {
                         Text("All").tag(GalleryItem.Kind?.none)
                         Text("Photos").tag(GalleryItem.Kind?.some(.photo))
@@ -35,7 +37,7 @@ struct GalleryView: View {
                     .controlSize(.small)
                     .disabled(model.galleryShown.isEmpty || model.exportProgress != nil)
                     .help("Copy these files to a folder, each dated like its email")
-                    }
+                    } }
                 }
                 .padding(.horizontal, Space.md)
                 .padding(.vertical, Space.sm)
@@ -46,7 +48,19 @@ struct GalleryView: View {
     }
 
     @ViewBuilder var content: some View {
-        if let p = model.galleryProgress {
+        if !galleryOn {   // off by default: no list, thumbnails or text reading until asked (S-112)
+            ContentUnavailableView {
+                Label("Attachments Are Off", systemImage: "photo.on.rectangle.angled")
+            } description: {
+                Text("See every photo and document in this mailbox in one place. The list is made once and kept on this Mac.")
+            } actions: {
+                Button("Turn On in Settings…") {
+                    SettingsRequest.shared.show("privacy", highlight: "gallery")
+                    openSettings()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let p = model.galleryProgress {
             VStack(spacing: Space.md) {
                 ProgressView(value: p).frame(width: 200).animation(Motion.progress, value: p)
                 Text("Finding attachments \(Int(p * 100))%").scaledFont(.callout).foregroundStyle(.secondary).monospacedDigit()

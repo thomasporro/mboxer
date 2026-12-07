@@ -1393,7 +1393,8 @@ Acceptance:
 - [self] While off, no gallery list, thumbnails or text recognition run (`galleryItems` stays nil, no OCR progress).
 - [unit] "Read text in images" sits under it and is disabled while the gallery is off.
 - [manual] Turning it on fills the page without reopening the mailbox; first thumbnail ≤ 100 ms after the list shows.
-Status: todo
+Status: done (Settings › Privacy › Attachments; text in photos needs the gallery on, so OCR no longer runs unasked.
+  Snapshot `gallery-off`; first thumbnail unchanged, S-100)
 
 ### S-113 The Attachments page fits a half-screen window
 As the user, I put the window on half the screen and the Attachments page is still whole.

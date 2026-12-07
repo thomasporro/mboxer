@@ -65,7 +65,9 @@ final class AppModel {
     private(set) var bodyIndexProgress: Double?      // non-nil while the body index builds
     private(set) var attachmentIndexProgress: Double?   // then the attachment-text index (S-074)
     private(set) var imageTextProgress: Double?   // then text recognised in photos and scans (S-099)
-    nonisolated static let imageTextKey = "recognizeImageText"   // Settings › Privacy, on by default
+    nonisolated static let imageTextKey = "recognizeImageText"   // Settings › Privacy, on by default, only with the gallery
+    nonisolated static let galleryKey = "showAttachmentsGallery"   // Settings › Privacy, off by default (S-112)
+    nonisolated static var galleryOn: Bool { UserDefaults.standard.bool(forKey: galleryKey) }
     var exportProgress: (done: Int, total: Int)?   // set by the model only (AppModel+Actions)
     var errorMessage: String?
     var errorTitle = "Couldn't Open Mailbox"
@@ -86,7 +88,7 @@ final class AppModel {
     var page = Page.mail {
         didSet {
             guard page != oldValue else { return }
-            if page == .attachments { loadGallery() }
+            if page == .attachments, Self.galleryOn { loadGallery() }
             if (page == .attachments) != (oldValue == .attachments) { refilter() }   // the gallery wants every message, not one per thread
         }
     }
@@ -532,6 +534,11 @@ final class AppModel {
         }
     }
 
+    /// Settings turned the gallery on or off (S-112): on fills an open Attachments page; off stops reading images.
+    func galleryChanged(_ on: Bool) {
+        if on { if page == .attachments { loadGallery() } } else { stopImageText() }
+    }
+
     private func updateGalleryShown() {
         guard let items = galleryItems else { return galleryShown = [] }
         let ids = Set(filtered.map(\.id)), kind = galleryKind
@@ -680,7 +687,7 @@ final class AppModel {
             }
             await self?.finishAttachmentIndex(atts, flag)
             // Last, the slowest: words in photos and scanned PDFs (S-099), at most half the cores.
-            guard atts != nil, !flag.cancelled, UserDefaults.standard.object(forKey: Self.imageTextKey) as? Bool ?? true else {
+            guard atts != nil, !flag.cancelled, Self.galleryOn, UserDefaults.standard.object(forKey: Self.imageTextKey) as? Bool ?? true else {
                 await self?.finishImageText(nil, flag)
                 return
             }
