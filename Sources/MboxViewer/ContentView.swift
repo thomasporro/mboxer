@@ -100,6 +100,7 @@ struct ContentView: View {
                             .controlSize(.small)
                             .foregroundStyle(.tint)
                             .help("Save this search to the sidebar (⌘S)")
+                            .fixedSize()
                     }
                     SortMenu().scaledFont(.body).fixedSize()
                 }
@@ -155,6 +156,7 @@ struct ContentView: View {
             // System search field (⌘F, Esc) at the trailing end of the toolbar, as in Mail; the query syntax is Gmail's.
             .searchable(text: $model.searchText, prompt: "Search")
             .searchSuggestions { PeopleSuggestions() }
+            .modifier(SearchFocus(request: model.searchFocusRequest))
         }
     }
 }
@@ -402,3 +404,17 @@ struct Reader: View {
 // The sidebar List selects rows by their ForEach id, so rows outside the label list use their selection tag as id.
 private extension Int { var yearTag: String { Sidebar.yearPrefix + String(self) } }
 private extension URL { var boxTag: String { Sidebar.boxPrefix + path } }
+
+/// ⌘F puts the cursor in the toolbar search field, as Mail's mailbox search (S-081).
+private struct SearchFocus: ViewModifier {
+    let request: Int
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.searchFocused($focused).onChange(of: request) { focused = true }
+        } else {
+            content
+        }
+    }
+}

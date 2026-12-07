@@ -1014,7 +1014,7 @@ to ⌥⌘F.
 Acceptance:
 - [self] ⌘F focuses and selects the search field from the list, reader or sidebar; Esc returns focus to the list.
 - [manual] Edit › Find › Find in Message (⌥⌘F) opens the reader's find bar; the Original window keeps ⌘F for its own find.
-Status: todo
+Status: done (Edit › Search ⌘F focuses the toolbar field; Find in Message stays ⌥⌘F; checked by pressing ⌘F and typing in the running app)
 
 ### S-082 Previews show words, not code
 As the user, row previews never show HTML leftovers such as `-->`, `&#160;` or style text.
