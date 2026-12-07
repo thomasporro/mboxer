@@ -84,3 +84,37 @@ private func meta(_ i: Int, from: String, to: String = "me@example.com", year: I
     #expect(PeopleFixes.load(from: url) == fixes)
     #expect(People([meta(0, from: "Mario Rossi <mario@work.it>")], fixes: fixes).persons.count == 2)   // fixes for absent addresses are ignored
 }
+
+// S-104: person: searches every address of a person; from: stays literal.
+@Test func personOperatorExpandsToEveryAddress() {
+    let metas = [
+        meta(0, from: "Mario Rossi <mario@work.it>"),
+        meta(1, from: "Mario Rossi <mario@home.it>"),
+        meta(2, from: "Me <me@example.com>", to: "mario@home.it"),       // no name on this one
+        meta(3, from: "Anna Bianchi <anna@x.it>"),
+    ]
+    let people = People(metas), fields = SearchFields.all(metas)
+    func hits(_ q: String, _ p: People? = people) -> [Int] {
+        let query = SearchQuery(q, people: p)
+        return metas.indices.filter { query.matches(fields[$0], body: { _ in false }) }
+    }
+    #expect(hits("person:\"Mario Rossi\"") == [0, 1, 2])
+    #expect(hits("person:rossi") == [0, 1, 2])
+    #expect(hits("person:mario@home.it") == [0, 1, 2])                // an address finds its whole person
+    #expect(hits("from:mario@home.it") == [1])                        // literal
+    #expect(hits("-person:mario") == [3])
+    #expect(hits("person:anna OR person:mario") == [0, 1, 2, 3])
+    #expect(hits("person:rossi", nil) == [0, 1])                      // no people: searches names, like @rossi
+    #expect(hits("person:nobody") == [])
+    #expect(people.addresses(of: "i", limit: 1) == nil)               // too many people: searches names instead
+}
+
+@Test func personCompletionSuggestsPeople() throws {
+    let people = People([meta(0, from: "Mario Rossi <mario@work.it>"), meta(1, from: "Mario Rossi <mario@home.it>")])
+    let c = try #require(PeopleCompletion("fattura person:mar"))
+    #expect(c.grouped && c.byName)
+    let hits = people.suggest(c.typed, role: c.role, byName: c.byName, grouped: c.grouped)
+    #expect(hits.count == 1 && hits[0].addresses.count == 2)
+    #expect(c.completed(with: hits[0]) == "fattura person:\"Mario Rossi\" ")
+    #expect(PeopleCompletion("from:mar")?.grouped == false)
+}

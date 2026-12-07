@@ -2,7 +2,8 @@ import Foundation
 
 /// Gmail-style search. Words must all match (sender, recipients, subject, attachment names or body);
 /// "exact phrase", -exclude, OR, and the operators from: to: cc: bcc: subject: label: category: in: is:
-/// is:unreadable has:attachment filename: attachment: larger: smaller: size: after: before: older: newer: older_than: newer_than:.
+/// is:unreadable has:attachment filename: attachment: larger: smaller: size: after: before: older: newer: older_than: newer_than:
+/// person: (every address of a person, S-104).
 public struct SearchQuery: Sendable {
     public enum Field: Sendable { case text, attachmentText, from, to, subject, name, label, category, filename, attachment, unreadable, unread, larger, smaller, after, before }
 
@@ -37,7 +38,8 @@ public struct SearchQuery: Sendable {
     }
 
     static let operators: Set<String> = ["from", "to", "cc", "bcc", "deliveredto", "subject", "label", "category", "in", "is",
-        "has", "filename", "attachment", "larger", "smaller", "size", "after", "before", "older", "newer", "older_than", "newer_than"]
+        "has", "filename", "attachment", "larger", "smaller", "size", "after", "before", "older", "newer", "older_than", "newer_than",
+        "person"]
 
     /// System label keys by the name used in in:/is: (from `SystemLabel`).
     static let systemLabels: [String: [String]] = {
@@ -53,12 +55,22 @@ public struct SearchQuery: Sendable {
     /// How Takeout prefixes Gmail's categories ("Categoria: Promozioni"); the sidebar reads it too.
     public static let categoryPrefixes = ["Categoria: ", "Category: ", "Category "]
 
-    public init(_ s: String, now: Date = Date(), calendar: Calendar = .current) {
+    /// `people` expands `person:`; without it, or when the person isn't found, `person:x` searches names like `@x`.
+    public init(_ s: String, now: Date = Date(), calendar: Calendar = .current, people: People? = nil) {
         var joinNext = false
         for tok in Self.tokens(s) {
             if tok == "OR" || tok == "|" { joinNext = !groups.isEmpty; continue }
             if tok == "AND" { continue }
             let (neg, op, raw) = Self.split(tok)
+            if op == "person", !raw.isEmpty, let addresses = people?.addresses(of: raw) {
+                // from:a OR to:a OR from:b …; negated, none of them may match (one group each)
+                let terms = addresses.map(MboxSearch.normalize).flatMap {
+                    [Term(field: .from, value: $0, negated: neg), Term(field: .to, value: $0, negated: neg)]
+                }
+                if neg { groups += terms.map { [$0] } } else if joinNext { groups[groups.count - 1] += terms } else { groups.append(terms) }
+                joinNext = false
+                continue
+            }
             guard !raw.isEmpty, var term = Self.term(op, raw, now: now, calendar: calendar) else { continue }
             term.negated = term.negated != neg
             if joinNext { groups[groups.count - 1].append(term) } else { groups.append([term]) }
@@ -127,7 +139,7 @@ public struct SearchQuery: Sendable {
         switch op {
         case nil: return Term(field: .text, value: v)
         case "from": return Term(field: .from, value: v)
-        case "@": return Term(field: .name, value: v)
+        case "@", "person": return Term(field: .name, value: v)
         case "to", "cc", "bcc", "deliveredto": return Term(field: .to, value: v)
         case "subject": return Term(field: .subject, value: v)
         case "filename": return Term(field: .filename, value: v)
