@@ -205,3 +205,17 @@ Rule: before committing a doc rewrite, check `git diff --stat`: a doc losing all
 - Cause: the SwiftUI header always reserves the legacy scroller's width (S-078); the web page only took that width once it scrolled.
 - Fix: `html{scrollbar-gutter:stable}` in the reader page, so the page reserves the same width whether or not it scrolls.
 Rule: when native chrome sits over a web view, reserve scroller space the same way on both sides, scrolling or not.
+
+## Previews still showed `&#160;` on Teams emails (S-092)
+- Symptom: after S-082, Teams notifications still previewed as "altro &#160; &#160; &#160;…".
+- Cause: Teams writes `&#160;` + U+200C. A joiner after `;` makes `;\u{200C}` one Swift Character, so
+  `firstIndex(of: ";")` never matched and the entity stayed.
+- Fix: `MIME.decodeEntities` scans `unicodeScalars`. Body index version 4 so search sees the decoded text.
+Rule: parse markup by Unicode scalars or UTF-8, never by Character: joiners and combining marks merge with ASCII delimiters.
+
+## Body index builds collided (found with S-092)
+- Symptom: the first `swift test` after a body index version bump failed `searchUsesGmailQueriesAndBodyText`.
+- Cause: every build wrote `<base>.body.tmp`; two builds at once (CLI tests in parallel, or app and `mbox`) truncated
+  or moved each other's file.
+- Fix: a unique temp file per build, then `rename(2)` over the old index (atomic).
+Rule: a cache file several processes may write gets a unique temp name and an atomic rename.
