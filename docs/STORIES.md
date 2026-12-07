@@ -966,7 +966,7 @@ what the user sees.
 Acceptance:
 - [snap] A snapshot of `list` shows the glass toolbar and sidebar as in the user's screenshots, not a flat render.
 - [manual] `scripts/snap.sh` notes how the image is captured and on which macOS version.
-Status: todo
+Status: done (snap.sh prints "SNAPSHOT macOS 27.2, SDK 27.0"; see FIXLOG)
 
 ### S-077 The message list sits fully inside its card
 As the user, rows never show cut off at the card's top or edges, and the list has no empty band at the bottom.

@@ -8,7 +8,19 @@ enum Snapshot {
     static let dir = ProcessInfo.processInfo.environment["MBOXVIEWER_SNAPSHOT"]
     /// Without Screen Recording, snapshots fall back to drawing the view tree, which loses content inside Liquid Glass
     /// (icons vanish, text dims). Draw the pre-macOS 26 material look instead, so the PNGs show what is really there.
-    static let flatGlass = dir != nil && !CGPreflightScreenCaptureAccess()
+    /// The app itself may lack the permission while `screencapture`, run from a terminal that has it, still works.
+    static let flatGlass = dir != nil && !CGPreflightScreenCaptureAccess() && !canScreencapture
+
+    private static var canScreencapture: Bool {
+        let path = NSTemporaryDirectory() + "mboxviewer-capture-probe.png"
+        try? FileManager.default.removeItem(atPath: path)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        p.arguments = ["-x", "-R0,0,1,1", path]
+        try? p.run()
+        p.waitUntilExit()
+        return FileManager.default.fileExists(atPath: path)
+    }
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
     static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people"]
     /// The "loading" page shows the reader's skeleton instead of the email.
@@ -67,7 +79,7 @@ enum Snapshot {
                 let popover = NSApp.windows.first { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }
                 let original = NSApp.windows.first { $0.isVisible && $0.title.hasPrefix("Original") }
                 let window = page == "settings" ? settings : page == "search-options" ? popover : page == "original" ? original : main
-                if let window { capture(window, "\(dir)/\(page)-\(mode).png") } else { log("SNAPSHOT \(page)-\(mode): no window") }
+                if let window { capture(window, "\(dir)/\(page)-\(mode).png") } else { log("SNAPSHOT \(page)-\(mode): no window; \(NSApp.windows.map { "\(type(of: $0)) \($0.title) vis=\($0.isVisible) main=\($0.canBecomeMain)" })") }
                 settings?.close()
                 original?.close()
                 model.showSearchOptions = false

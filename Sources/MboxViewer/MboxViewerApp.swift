@@ -30,17 +30,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task.detached(priority: .background) { try? await Task.sleep(for: .seconds(10)); IndexStore.prune() }
         }
         guard model.file == nil, !model.indexing else { return }  // already opened via Finder
-        // `MboxViewer <file.mbox>` opens that file; otherwise reopen the last mailbox.
-        if let p = CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0) }) {
-            model.open(URL(fileURLWithPath: p))
+        // `MboxViewer <file.mbox>` (or MBOXVIEWER_FIXTURE, which snapshots use: on macOS 27 a path argument leaves a
+        // bundled app with no window) opens that file; otherwise reopen the last mailbox.
+        let launchPath = ProcessInfo.processInfo.environment["MBOXVIEWER_FIXTURE"]
+            ?? CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0) })
+        if let launchPath {
+            model.open(URL(fileURLWithPath: launchPath))
         } else {
             model.openLast()
         }
         if let dir = Snapshot.dir {
             // The launch path (any fixture: a .mbox file, an Apple Mail folder, a Thunderbird file without extension).
-            let fixture = CommandLine.arguments.dropFirst().first { !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0) }
-                .map { URL(fileURLWithPath: $0) }
-            Task { await Snapshot.run(model, dir: dir, fixture: fixture) }
+            Task { await Snapshot.run(model, dir: dir, fixture: launchPath.map { URL(fileURLWithPath: $0) }) }
         }
     }
 
