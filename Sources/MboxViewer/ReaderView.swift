@@ -30,11 +30,13 @@ struct HTMLView: NSViewRepresentable {
     /// Called once WebKit has laid out a loaded page (the reader hides its loading skeleton).
     var onLoaded: (() -> Void)? = nil
 
-    /// Runs in WebKit's isolated client world, so it works while the page's own JavaScript stays disabled.
+    /// Runs in WebKit's isolated client world, so it works while the page's own JavaScript stays disabled. Escape closes
+    /// an open sender-check panel (S-116).
     private static let hoverScript = """
     document.addEventListener('mouseover',function(e){var a=e.target.closest&&e.target.closest('a[href]');
     var h=a&&!/^mboxviewer-/.test(a.href)?a.href:'';window.webkit.messageHandlers.hoverLink.postMessage(h)},true);
     document.documentElement.addEventListener('mouseleave',function(){window.webkit.messageHandlers.hoverLink.postMessage('')});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'){document.querySelectorAll('.mbv-tt:checked').forEach(function(c){c.checked=false})}});
     """
 
     // WebKit content-rule regexes don't support "|", so one rule per scheme.

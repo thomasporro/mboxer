@@ -21,7 +21,7 @@ enum Fmt {
         f.setLocalizedDateFormatFromTemplate(t)
         return f
     }
-    private static let time = template("jmm")
+    static let time = template("jmm")
     private static let weekday = template("EEEE")
     private static let dayMonth = template("dMMM")
     private static let short: DateFormatter = {

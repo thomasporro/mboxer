@@ -45,19 +45,20 @@ enum ConversationHTML {
         let rcpts = ["To", "Cc", "Bcc"].map { recipients($0, it.msg.root.header($0)) }.joined()
         let atts = attachmentChips(it.msg, card: k, offset: 0)
         let forwards = forwardedHTML(it.msg, card: k, options: options)
+        let trust = trust(it.msg, card: k)
         let c = AvatarColor.rgb(hue: stableHue(addr))
         let bg = "rgb(\(Int(c.r * 255)),\(Int(c.g * 255)),\(Int(c.b * 255)))"
         return """
         <details class="mbv-card\(open ? " mbv-start" : "")"\(open ? " open" : "")>
         <summary class="mbv-head">
         <span class="mbv-av" data-addr="\(esc(addr.lowercased()))" aria-hidden="true" style="background:\(bg)">\(esc(initials))</span>
-        <span class="mbv-who"><b>\(esc(m.sender))</b> <span class="mbv-addr">\(esc(addr == m.sender ? "" : addr))</span>\(signedTag(it.msg))</span>
+        <span class="mbv-who"><b>\(esc(m.sender))</b>\(trust.badge) <span class="mbv-addr">\(esc(addr == m.sender ? "" : addr))</span>\(signedTag(it.msg))</span>
         <span class="mbv-date">\(esc(m.date.map { Fmt.medium.string(from: $0) } ?? ""))</span>
         \(exportButton ? "<a class=\"mbv-exp\" href=\"mboxviewer-export:\(k)\" title=\"Export this message as a PDF or email file\" aria-label=\"Export message from \(esc(m.sender))\">\(exportIcon)</a>" : "")
         <span class="mbv-snip">\(esc(snippet(it.msg)))</span>
         </summary>
         \(rcpts.isEmpty ? "" : "<div class=\"mbv-rcpts\">\(rcpts)</div>")
-        \(trustHTML(it.msg))
+        \(trust.panel)
         \(remoteNote(it.msg, options))
         \(eventHTML(it.msg.event))
         <div class="mbv-body\(simple ? " mbv-simple" : "")">\(body)</div>
@@ -143,8 +144,11 @@ enum ConversationHTML {
         .mbv-head::-webkit-details-marker{display:none}
         .mbv-av{width:32px;height:32px;border-radius:50%;object-fit:cover;display:block;color:#fff!important;font:600 12px/32px -apple-system,sans-serif;text-align:center;
         box-shadow:inset 0 1px 1px rgba(255,255,255,.4),0 2px 6px rgba(0,0,0,.2)}
-        .mbv-who{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--text)!important}
-        .mbv-who b{color:var(--text)!important}
+        .mbv-who{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap;color:var(--text)!important;container-type:inline-size}
+        @container (max-width:200px){.mbv-bt{display:none}}   /* narrow: the badge keeps its icon */   /* name and address shrink; badges never (S-116) */
+        .mbv-who b{color:var(--text)!important;flex:0 1 auto;min-width:min(5em,40%);overflow:hidden;text-overflow:ellipsis}
+        .mbv-who .mbv-addr{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-left:4px}
+        .mbv-who .mbv-badge,.mbv-who .mbv-sig{flex:0 0 auto}
         .mbv-addr,.mbv-date,.mbv-snip{color:var(--dim)!important}
         .mbv-date{white-space:nowrap;font-size:12px;overflow:hidden;text-overflow:ellipsis;min-width:0}   /* narrow pane or big text: the name keeps room */
         .mbv-head:has(.mbv-exp){grid-template-columns:32px minmax(min(40%,8em),1fr) minmax(0,auto) auto}   /* conversations: a column for Export */

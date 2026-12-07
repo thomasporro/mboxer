@@ -33,6 +33,17 @@ public enum Trust {
         return failed.isEmpty ? nil : .notVerified(failed: failed)
     }
 
+    /// SPF, DKIM and DMARC, in that order, each with the result the receiving server recorded ("pass", "fail", "none", …);
+    /// a method that ran twice counts as passed when either passed. Empty when no results were recorded (S-116).
+    public static func checks(_ headers: [Header]) -> [(name: String, result: String)] {
+        guard let all = results(headers) else { return [] }
+        return [("spf", "SPF"), ("dkim", "DKIM"), ("dmarc", "DMARC")].compactMap { m, name in
+            let runs = all.filter { $0.method == m }
+            guard let first = runs.first else { return nil }
+            return (name, runs.contains { $0.result == "pass" } ? "pass" : first.result)
+        }
+    }
+
     static func domain(_ c: Check) -> String? {
         if let d = c.props["header.d"] { return d.lowercased() }
         if let i = c.props["header.i"], let at = i.lastIndex(of: "@") { return String(i[i.index(after: at)...]).lowercased() }

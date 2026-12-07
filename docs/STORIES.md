@@ -1436,7 +1436,9 @@ Acceptance:
   on hover), the time and the delay; odd delays stand out.
 - [self] The panel closes with Escape or a second click; Snapshot opens it on the `trust` page.
 - [manual] Reader render time per email unchanged (S-105: 0.23 ms).
-Status: todo
+Status: done (a label for a hidden checkbox, so no page script; Escape closes it from ReaderView's isolated script.
+  Panel aligned with the To/Cc labels; long servers cut in the middle; under 200 px the badge keeps only its icon.
+  `Trust.checks` unit-tested; parse cost unchanged (`trustParsingIsCheap`). Escape not checked in a test.)
 
 ### S-117 Ask, search and act from one box with ⌘K
 As the user, I press ⌘K, type, and pick with the arrow keys what to do: open an email, search, filter, or ask.
