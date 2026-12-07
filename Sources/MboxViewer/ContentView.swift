@@ -85,7 +85,11 @@ struct ContentView: View {
     }
 
     @ViewBuilder var listPane: some View {
-        if model.showPeople { PeopleTable() } else { messageList }
+        switch model.page {
+        case .people: PeopleTable()
+        case .attachments: GalleryView()
+        case .mail: messageList
+        }
     }
 
     @ViewBuilder var readerPane: some View {
@@ -230,6 +234,7 @@ struct Sidebar: View {
     static let boxPrefix = "\u{1}box:"
     static let yearPrefix = "\u{1}year:"
     static let people = "\u{1}people"     // sidebar tag of the People page (S-075)
+    static let attachments = "\u{1}attachments"   // and of the attachments gallery (S-100)
     static let openPrefix = "\u{1}open:"  // an open mailbox's row (S-087): selecting it switches mailbox
     @Environment(Workspace.self) var workspace
     @AppStorage("sidebarYearsExpanded") private var yearsExpanded = false
@@ -281,18 +286,22 @@ struct Sidebar: View {
         // did nothing. It is a ForEach row with a sentinel id instead.
         let deleted = model.labelCounts.first { $0.name == MailFlags.deleted }?.count ?? 0   // not in All Messages
         let mailboxes = [LabelCount(name: Self.all, count: model.messages.count - deleted),
-                         LabelCount(name: Self.people, count: model.people.all.count)] + system
+                         LabelCount(name: Self.people, count: model.people.all.count),
+                LabelCount(name: Self.attachments, count: model.galleryItems?.count ?? 0)] + system
         let sc = model.searchCounts
         List(selection: Binding<String?>(
             get: {
                 if model.showPeople { return Self.people }
+                if model.page == .attachments { return Self.attachments }
                 if let saved = model.activeSavedSearch { return Self.savedPrefix + saved.id.uuidString }
                 if let y = model.selectedYear { return Self.yearPrefix + String(y) }
                 return model.selectedLabel.isEmpty ? Self.all : model.selectedLabel
             },
             set: { tag in
                 guard let tag else { return }
-                if tag == Self.people {
+                if tag == Self.attachments {
+                    model.page = .attachments
+                } else if tag == Self.people {
                     model.showPeople = true
                     if model.selectedPerson == nil { model.selectedPerson = model.people.all.first?.id }
                 } else if tag.hasPrefix(Self.yearPrefix) {
@@ -317,10 +326,10 @@ struct Sidebar: View {
             folderSection
             Section("Mailboxes") {
                 ForEach(mailboxes) { l in
-                    let all = l.name == Self.all, people = l.name == Self.people
-                    let c = people ? l.count : count(l)
-                    Label(all ? "All Messages" : people ? "People" : l.name,
-                          systemImage: all ? "tray.full" : people ? "person.2" : GmailLabels.icon(l.name))
+                    let all = l.name == Self.all, people = l.name == Self.people, files = l.name == Self.attachments
+                    let c = people || files ? l.count : count(l)
+                    Label(all ? "All Messages" : people ? "People" : files ? "Attachments" : l.name,
+                          systemImage: all ? "tray.full" : people ? "person.2" : files ? "photo.on.rectangle" : GmailLabels.icon(l.name))
                         .opacity(sc != nil && c == 0 ? 0.45 : 1)
                         .badge(c).tag(Optional(l.name))
                 }

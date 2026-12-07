@@ -1253,7 +1253,9 @@ Acceptance:
 - [manual] 3.9 GB mailbox: first thumbnails within 300 ms of opening the page; scroll the whole grid with no stall over
   100 ms and p95 under 16 ms (S-097 scroll probe); memory after the full scroll under +200 MB of the list's.
 - [self] Space shows Quick Look of the selected item; Return or double-click opens the email in the reader.
-Status: todo
+Status: done. Year, person and search filters come from the sidebar and search field (the grid shows the attachments of
+the listed emails). Office files show their file icon, not a QuickLook thumbnail. 3 decodes at once, cache 24 MB.
+Memory after the full grid +130–210 MB (noisy, levels off on a second pass); see docs/PERF.md.
 
 ### S-101 Save chosen photos and documents to a folder
 As the user, I select some (or all, ⌘A) gallery items and choose Save to Folder… to copy them out at once.
@@ -1263,7 +1265,7 @@ Acceptance:
 - [unit] Files are written from mapped slices off the main thread (S-029); names that clash get " 2", " 3"; each file's
   date is set to its email's date so Photos and Finder sort them right.
 - [manual] Save every photo of the 3.9 GB mailbox: progress with Cancel, no stall over 100 ms, memory flat while writing.
-Status: todo
+Status: done
 
 ### S-102 One person, many addresses
 As the user, People shows one row per person even when they wrote from several addresses, and the row opens to list each

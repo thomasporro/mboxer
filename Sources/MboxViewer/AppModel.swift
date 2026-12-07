@@ -79,9 +79,35 @@ final class AppModel {
     var selectedYear: Int? { didSet { if selectedYear != nil { showPeople = false }; if selectedYear != nil, !selectedLabel.isEmpty { selectedLabel = "" }; if selectedYear != oldValue { refilter() } } }
     /// Messages per year, newest first (sidebar Years section).
     private(set) var yearCounts: [(year: Int, count: Int)] = []
-    var searchText = "" { didSet { if !searchText.isEmpty { showPeople = false }; scheduleBodySearch(); refilter(debounce: true) } }
-    /// The People page replaces the message list (S-075); any label, year or search goes back to messages.
-    var showPeople = false
+    var searchText = "" { didSet { if !searchText.isEmpty, showPeople { showPeople = false }; scheduleBodySearch(); refilter(debounce: true) } }
+    /// What the list pane shows: messages, People (S-075) or the attachments gallery (S-100). A label or year goes back
+    /// to messages; a search goes back from People but filters the gallery (`from:`, `after:` pick a person or year).
+    enum Page { case mail, people, attachments }
+    var page = Page.mail {
+        didSet {
+            guard page != oldValue else { return }
+            if page == .attachments { loadGallery() }
+            if (page == .attachments) != (oldValue == .attachments) { refilter() }   // the gallery wants every message, not one per thread
+        }
+    }
+    var showPeople: Bool {
+        get { page == .people }
+        set { if newValue { page = .people } else if page == .people { page = .mail } }
+    }
+    /// Every attachment, newest first, each file once; nil until the gallery index is ready (S-100).
+    private(set) var galleryItems: [GalleryItem]?
+    private(set) var galleryProgress: Double?
+    /// The gallery's kind filter (nil: all) and what it shows: the attachments of the messages the search finds.
+    var galleryKind: GalleryItem.Kind? { didSet { updateGalleryShown() } }
+    private(set) var galleryShown: [GalleryItem] = []
+    var gallerySelection = Set<GalleryItem.ID>() {
+        didSet {
+            let messages = Set(galleryShown.filter { gallerySelection.contains($0.id) }.map(\.message))
+            if messages.count == 1, selection != messages { selection = messages }   // the reader shows its email
+        }
+    }
+    @ObservationIgnored lazy var thumbnails = Thumbnails()
+    @ObservationIgnored private var galleryTask: Task<Void, Never>?
     var selectedPerson: Person.ID?
     /// Set by Show Original; ContentView opens the window and clears it.
     var originalRequest: OriginalRef?
@@ -137,7 +163,7 @@ final class AppModel {
     private(set) var threadMessages: [MessageMeta] = []
     @ObservationIgnored private(set) var threadIDs: [String: [Int]] = [:]
 
-    @ObservationIgnored private var byID: [MessageMeta] = []
+    @ObservationIgnored private(set) var byID: [MessageMeta] = []
     /// The reader's newest load; an older load's result is dropped (S-068).
     @ObservationIgnored private var readerLoads = Latest()
     @ObservationIgnored private var fields: [SearchFields] = []
@@ -251,7 +277,7 @@ final class AppModel {
         filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
-        file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); showPeople = false; selectedPerson = nil; labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
+        file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); page = .mail; galleryTask?.cancel(); galleryItems = nil; galleryProgress = nil; galleryShown = []; gallerySelection = []; thumbnails = Thumbnails(); selectedPerson = nil; labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; selectedYear = nil; yearCounts = []; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; attachmentIndex = nil; attachmentIndexProgress = nil; imageIndex = nil; imageTextProgress = nil; bodySearching = false
         indexing = false; unpacking = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
@@ -372,7 +398,7 @@ final class AppModel {
     private func refilter(debounce: Bool = false) {
         filterTask?.cancel()
         let query = SearchQuery(searchText)
-        let label = selectedLabel, year = selectedYear, hits = textHits, fields = fields, messages = messages, group = groupThreads
+        let label = selectedLabel, year = selectedYear, hits = textHits, fields = fields, messages = messages, group = groupThreads, gallery = page == .attachments
         filterTask = Task { [weak self] in
             if debounce {
                 try? await Task.sleep(for: .milliseconds(100))
@@ -381,13 +407,14 @@ final class AppModel {
                 if let self, self.bodyIndex != nil, self.bodySearching { return }
             }
             let (rows, top, counts) = await Task.detached(priority: .userInitiated) {
-                let rows = MessageFilter.rows(messages, query: query, label: label, year: year, hits: hits, fields: fields, oneRowPerThread: group)
+                let rows = MessageFilter.rows(messages, query: query, label: label, year: year, hits: hits, fields: fields, oneRowPerThread: group && !gallery)
                 let counts = query.isEmpty ? nil : MessageFilter.labelCounts(messages, query: query, hits: hits, fields: fields)
                 return (rows, MessageFilter.topSenders(rows), counts)
             }.value
             guard let self, !Task.isCancelled else { return }
             if rows.map(\.id) != self.filtered.map(\.id) { self.rowsVersion += 1 }
             self.filtered = rows
+            if gallery { self.updateGalleryShown() }
             if top != self.topSenders { self.topSenders = top }
             if counts != self.searchCounts { self.searchCounts = counts }
             let shown = Set(rows.map(\.id))
@@ -467,6 +494,50 @@ final class AppModel {
     private func finishRead(_ parsed: ParsedMessage, _ ticket: Int) {
         guard readerLoads.isCurrent(ticket) else { return }  // selection moved on
         reading = parsed
+    }
+
+    // MARK: gallery (S-100)
+
+    /// Builds (once per mailbox, then saved) or loads the list of attachments, in the background.
+    private func loadGallery() {
+        guard galleryItems == nil, galleryTask == nil, let f = file else { return }
+        let metas = byID
+        galleryProgress = 0
+        galleryTask = Task { [weak self] in
+            let items = await Task.detached(priority: .userInitiated) { () -> [GalleryItem]? in
+                let all = Gallery.load(for: f, expectedCount: metas.count) ?? (try? Gallery.build(f, metas, progress: { p in
+                    Task { @MainActor in if let self, self.file === f, self.galleryProgress != nil { self.galleryProgress = p } }
+                }, isCancelled: { Task.isCancelled }))
+                let distant = Date.distantPast
+                return all.map { Gallery.unique($0.sorted { (metas[$0.message].date ?? distant) > (metas[$1.message].date ?? distant) }) }
+            }.value
+            guard let self, self.file === f, !Task.isCancelled else { return }
+            self.galleryTask = nil
+            self.galleryProgress = nil
+            self.galleryItems = items ?? []
+            self.updateGalleryShown()
+        }
+    }
+
+    private func updateGalleryShown() {
+        guard let items = galleryItems else { return galleryShown = [] }
+        let ids = Set(filtered.map(\.id)), kind = galleryKind
+        galleryShown = items.filter { ids.contains($0.message) && (kind == nil || $0.kind == kind) }
+        gallerySelection.formIntersection(galleryShown.map(\.id))
+    }
+
+    /// The attachment as it is in its email (decoded off the main thread by the caller).
+    nonisolated static func part(_ item: GalleryItem, in file: MboxFile, _ meta: MessageMeta) -> MimePart? {
+        let all = ParsedMessage(data: file.rawMessage(meta), forDisplay: false).allAttachments
+        return all.indices.contains(item.part) ? all[item.part] : nil
+    }
+
+    func previewGalleryItem(_ item: GalleryItem) {
+        guard let file, let m = meta(item.message) else { return }
+        Task {
+            guard let part = await Task.detached(priority: .userInitiated, operation: { Self.part(item, in: file, m) }).value else { return }
+            preview(part)
+        }
     }
 
     // MARK: body search

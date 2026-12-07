@@ -109,6 +109,7 @@ enum PerfProbe {
         }
         let m = memory()
         log(String(format: "memory now %.0f MB, peak %.0f MB", m.now, m.peak))
+        if mode == "gallery" { await gallery(model, watch) }
         if mode == "scroll" {
             // Same window size every run, or stalls aren't comparable (a tiling window manager may still override it).
             if let w = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) {
@@ -139,6 +140,73 @@ enum PerfProbe {
         }
         let s = watch.summary()
         log(String(format: "scroll list 5,000 pt/s for %.0f pt: stall max %.0f ms, p95 %.0f ms, >50 ms: %d, >16 ms: %d", y, s.max * 1000, s.p95 * 1000, s.over50, s.over16))
+    }
+
+    /// Opens the attachments gallery, waits for its index and first thumbnails, then flicks through it (S-100).
+    static func gallery(_ model: AppModel, _ watch: StallWatch) async {
+        try? await Task.sleep(for: .milliseconds(500))
+        watch.reset()
+        var t = Date()
+        model.page = .attachments
+        while model.galleryItems == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        var s = watch.summary()
+        log(String(format: "gallery list ready %.2f s (%d files), stall max %.0f ms", Date().timeIntervalSince(t), model.galleryShown.count, s.max * 1000))
+        t = Date()
+        while let first = model.galleryShown.first(where: { $0.kind == .photo }), model.thumbnails.cached(first) == nil,
+              Date().timeIntervalSince(t) < 5 { try? await Task.sleep(for: .milliseconds(5)) }
+        log(String(format: "first thumbnail %.0f ms", Date().timeIntervalSince(t) * 1000))
+        try? await Task.sleep(for: .seconds(2))   // first screen of thumbnails
+        log(String(format: "memory with first thumbnails %.0f MB", memory().now))
+        func scrollView() -> NSScrollView? {
+            func all(_ v: NSView) -> [NSScrollView] { ((v as? NSScrollView).map { [$0] } ?? []) + v.subviews.flatMap(all) }
+            return NSApp.windows.flatMap { $0.contentView.map(all) ?? [] }
+                .filter { !($0.documentView is NSTableView) && !($0.documentView is NSOutlineView) }
+                .max { ($0.documentView?.bounds.height ?? 0) < ($1.documentView?.bounds.height ?? 0) }
+        }
+        guard let sv = scrollView(), let doc = sv.documentView else { return log("no gallery scroll view") }
+        watch.reset()
+        t = Date()
+        var y = 0.0
+        while y < doc.bounds.height - sv.contentView.bounds.height {   // the whole grid at a fast flick
+            y += 40
+            sv.contentView.scroll(to: NSPoint(x: 0, y: y))
+            sv.reflectScrolledClipView(sv.contentView)
+            try? await Task.sleep(for: .milliseconds(8))
+        }
+        s = watch.summary()
+        log(String(format: "gallery flick %.0f pt in %.1f s: stall max %.0f ms, p95 %.0f ms, >50 ms: %d, >16 ms: %d",
+                   y, Date().timeIntervalSince(t), s.max * 1000, s.p95 * 1000, s.over50, s.over16))
+        try? await Task.sleep(for: .seconds(2))
+        log(String(format: "memory after the whole grid %.0f MB", memory().now))
+        while y > 0 {   // back to the top: memory should level off, not keep growing
+            y -= 40
+            sv.contentView.scroll(to: NSPoint(x: 0, y: y))
+            sv.reflectScrolledClipView(sv.contentView)
+            try? await Task.sleep(for: .milliseconds(8))
+        }
+        try? await Task.sleep(for: .seconds(2))
+        log(String(format: "memory after a second pass %.0f MB", memory().now))
+
+        // S-101: save every photo, as Save All… does, into a scratch folder.
+        guard let file = model.file else { return }
+        let photos = model.galleryShown.filter { $0.kind == .photo }, metas = model.byID
+        let dir = FileManager.default.temporaryDirectory.appending(path: "gallery-save-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let before = memory().now
+        watch.reset()
+        t = Date()
+        let sampler = Task { @MainActor in
+            var most = before
+            while !Task.isCancelled { most = max(most, memory().now); try? await Task.sleep(for: .milliseconds(100)) }
+            return most
+        }
+        let saved = await Task.detached(priority: .userInitiated) { (try? Gallery.save(photos, from: file, metas: metas, to: dir))?.count ?? 0 }.value
+        sampler.cancel()
+        let most = await sampler.value
+        s = watch.summary()
+        log(String(format: "saved %d photos in %.1f s: stall max %.0f ms, memory %.0f -> max %.0f MB",
+                   saved, Date().timeIntervalSince(t), s.max * 1000, before, most))
     }
 
     /// Footprint as Activity Monitor shows it, now and at its peak, in MB.

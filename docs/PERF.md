@@ -71,3 +71,19 @@ Vision `VNRecognizeTextRequest` (accurate), images ≥ 200 px downsampled to 2,0
 | Typing "fattura" while it runs | results 247–352 ms; per-key stalls as without it, except clearing the search: 280–458 ms vs 250–262 ms | 300 ms: as before |
 | Stopped halfway, reopened | continues from the last 32 messages (unit test) | |
 Already over budget before S-099 (S-111): the 7th key (~150–190 ms) and clearing the search (~255 ms) stall without image text too.
+
+## S-100 and S-101 Attachments gallery 2026-12-07
+1,833 files after removing repeats (619 photos). `MBOXVIEWER_PERF=gallery`, window 1280×800, two runs each.
+| Measure | Result | Target |
+| --- | --- | --- |
+| Gallery index, first build | 3.6 s, `.gallery` 0.3 MB | background |
+| Gallery index, cached | 0.10–0.14 s, stall max 38–74 ms | |
+| First thumbnail | 55–76 ms | 300 ms: met |
+| Flick the whole grid (146,280 pt) | stall max 8–14 ms, p95 1–2 ms, none over 16 ms | 100 ms / p95 16 ms: met |
+| Memory after the whole grid | +130–210 MB over the list (noise ±35 MB); a second pass levels off | +200 MB: met on most runs |
+| Save all 619 photos | 1.1 s, stall max 0 ms, memory +3–13 MB | flat: met |
+What moved memory (from +210–230 MB): caching `CGImage` instead of `NSImage` (NSImage kept a drawn copy per cell,
+about −50 MB) and a 24 MB cache instead of 64 MB. Without any thumbnails the grid costs +10 MB; parsing and decoding
+alone +35 MB. No gain from: an autorelease pool (kept, it is cheap), `malloc_zone_pressure_relief`, CGPDF instead of
+PDFKit, `kCGImageSourceShouldCache: false`, 3 instead of 6 decodes at once (kept 3), hiding off-screen cells. The rest
+is malloc high water and SwiftUI keeping rendered layers of cells LazyVGrid has created.

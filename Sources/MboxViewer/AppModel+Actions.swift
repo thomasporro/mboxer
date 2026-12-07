@@ -216,6 +216,36 @@ extension AppModel {
         }
     }
 
+    /// Copies the chosen gallery items (or all it shows) to a folder, with progress and Cancel in the status bar (S-101).
+    func saveGalleryItems(_ ids: Set<GalleryItem.ID>? = nil) {
+        let items = galleryShown.filter { ids?.contains($0.id) ?? true }
+        guard let file, !items.isEmpty, exportProgress == nil else { return }
+        let metas = byID
+        Task {
+            guard let dir = await chooseFolder(prompt: "Save") else { return }
+            let flag = CancelFlag()
+            exportFlag = flag
+            exportProgress = (0, items.count)
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<[URL], Error> in
+                Result {
+                    try Gallery.save(items, from: file, metas: metas, to: dir,
+                                     progress: { n in Task { @MainActor in self.setExportProgress(n, items.count) } },
+                                     isCancelled: { flag.cancelled })
+                }
+            }.value
+            exportProgress = nil
+            exportFlag = nil
+            switch result {
+            case .success(let urls):
+                if urls.count <= 200 { NSWorkspace.shared.activateFileViewerSelecting(urls) } else { NSWorkspace.shared.open(dir) }
+                info = "Saved \(urls.count.formatted()) file\(urls.count == 1 ? "" : "s")"
+            case .failure(let error):
+                errorTitle = "Couldn't Save the Files"
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
     func cancelExport() { exportFlag?.cancelled = true }
 
     private func setExportProgress(_ done: Int, _ total: Int) {
