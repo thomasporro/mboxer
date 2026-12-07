@@ -39,3 +39,22 @@ import Testing
     #expect(anna.last == metas[2].date)
     #expect(people.all.first?.address.lowercased() == "anna@example.com")   // most messages first
 }
+
+// S-090: sorting 20,000 people stays well under a frame budget.
+@Test func twentyThousandPeopleSortFast() throws {
+    let metas = (0 ..< 20_000).map { i in
+        MessageMeta(id: i, offset: 0, length: 0, date: Date(timeIntervalSince1970: Double(i * 7919 % 20_000) * 86_400),
+                    from: "Persona \(i * 7919 % 20_000) <p\(i)@example.com>", subject: "", labels: [], failed: false, sender: "")
+    }
+    let people = People(metas)
+    #expect(people.all.count == 20_000)
+    for column in People.Sort.allCases {
+        let t = Date()
+        let up = people.sorted(by: column, ascending: true)
+        let down = people.sorted(by: column, ascending: false)
+        #expect(Date().timeIntervalSince(t) < 0.1, "\(column) took \(Date().timeIntervalSince(t))")   // both directions: 50 ms each
+        #expect(up.map(\.id) == down.reversed().map(\.id))
+    }
+    let byName = people.sorted(by: .name, ascending: true)
+    #expect(byName.first?.name == "Persona 0" && byName[1].name == "Persona 1")
+}

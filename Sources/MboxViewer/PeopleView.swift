@@ -5,38 +5,175 @@ import SwiftUI
 /// People page (S-075): everyone in the mailbox, sortable, in the list pane.
 struct PeopleTable: View {
     @Environment(AppModel.self) var model
-    @State private var order = [KeyPathComparator(\Person.messages, order: .reverse)]
 
     var body: some View {
-        @Bindable var model = model
-        let rows = model.people.all.sorted(using: order)
-        Table(rows, selection: $model.selectedPerson, sortOrder: $order) {
-            TableColumn("Name", value: \.name) { p in Text(p.name.isEmpty ? p.address : p.name).help(p.name) }
-            TableColumn("Address", value: \.address) { p in Text(p.address).help(p.address) }
-            TableColumn("Messages", value: \.messages) { p in Text(p.messages, format: .number).monospacedDigit().frame(maxWidth: .infinity, alignment: .trailing) }
-                .width(min: 60, ideal: 80)
-            TableColumn("From Them", value: \.sent) { p in Text(p.sent, format: .number).monospacedDigit().frame(maxWidth: .infinity, alignment: .trailing) }
-                .width(min: 60, ideal: 80)
-            TableColumn("To Them", value: \.received) { p in Text(p.received, format: .number).monospacedDigit().frame(maxWidth: .infinity, alignment: .trailing) }
-                .width(min: 60, ideal: 80)
-            TableColumn("Last Message", value: \.lastSort) { p in Text(p.last.map { Fmt.medium.string(from: $0) } ?? "—") }
-        }
-        .contextMenu(forSelectionType: Person.ID.self) { ids in
-            if let id = ids.first, ids.count == 1 { Button("Show Messages") { model.showMessages(of: id) } }
-        } primaryAction: { ids in
-            if let id = ids.first { model.showMessages(of: id) }   // double-click or Return
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            HStack {
-                Text("People").scaledFont(.headline)
-                Spacer()
-                Text("\(model.people.all.count.formatted()) people").scaledFont(.caption).foregroundStyle(.secondary)
+        PeopleList()
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HStack {
+                    Text("People").scaledFont(.headline)
+                    Spacer()
+                    Text("\(model.people.all.count.formatted()) people").scaledFont(.caption).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, Space.md)
+                .padding(.vertical, Space.sm)
+                .background(.background)
             }
-            .padding(.horizontal, Space.md)
-            .padding(.vertical, Space.sm)
-            .background(.background)
+            .paneCard()
+    }
+}
+
+/// The people as an AppKit table with plain text cells (S-090): SwiftUI's `Table` stalled up to 350 ms while
+/// scrolling and re-sorted on every selection change. Rows are sorted once per column click, from `People.sorted`.
+private struct PeopleList: NSViewRepresentable {
+    @Environment(AppModel.self) var model
+    @AppStorage(TextSize.key) private var textStep = 0
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let table = NSTableView()
+        table.style = .inset
+        table.usesAlternatingRowBackgroundColors = true
+        table.allowsColumnReordering = true
+        table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+        for c in Coordinator.columns {
+            let col = NSTableColumn(identifier: .init(c.sort.rawValue))
+            col.title = c.title
+            col.minWidth = c.number ? 44 : 80    // grid: ok
+            col.width = c.number ? 84 : 140      // grid: ok (header and sort arrow fit)
+            col.sortDescriptorPrototype = NSSortDescriptor(key: c.sort.rawValue, ascending: !c.number && c.sort != .last)
+            table.addTableColumn(col)
         }
-        .paneCard()
+        table.autosaveName = "PeopleTable"
+        table.autosaveTableColumns = true
+        table.sortDescriptors = [NSSortDescriptor(key: People.Sort.messages.rawValue, ascending: false)]
+        table.dataSource = context.coordinator
+        table.delegate = context.coordinator
+        table.target = context.coordinator
+        table.doubleAction = #selector(Coordinator.showMessages)
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Show Messages", action: #selector(Coordinator.showMessages), keyEquivalent: "").target = context.coordinator
+        table.menu = menu
+        context.coordinator.table = table
+        let scroll = NSScrollView()
+        scroll.documentView = table
+        scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = true   // six columns don't fit a narrow list pane
+        scroll.autohidesScrollers = true
+        scroll.drawsBackground = false
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        context.coordinator.update(model, scale: TextSize.scale(textStep))
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+        struct Column { let sort: People.Sort, title: String; var number = false }
+        static let columns = [
+            Column(sort: .name, title: "Name"), Column(sort: .messages, title: "Messages", number: true),   // the count stays in view
+            Column(sort: .address, title: "Address"), Column(sort: .sent, title: "From Them", number: true),
+            Column(sort: .received, title: "To Them", number: true), Column(sort: .last, title: "Last Message"),
+        ]
+
+        weak var table: NSTableView?
+        weak var model: AppModel?
+        private var rows: [Person] = []
+        private var shown: [Person] = []   // the `People.all` the rows were sorted from
+        private var font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        private var syncing = false
+
+        func update(_ model: AppModel, scale: CGFloat) {
+            self.model = model
+            guard let table else { return }
+            syncing = true
+            defer { syncing = false }
+            let height = (24 * scale).rounded()   // grid: ok (row height of the message table)
+            if model.people.all != shown || table.rowHeight != height {
+                shown = model.people.all
+                font = .systemFont(ofSize: (TextSize.points(.body) * scale).rounded())
+                table.rowHeight = height
+                resort()
+            }
+            selectFromModel()
+        }
+
+        private func resort() {
+            let d = table?.sortDescriptors.first
+            let sort = d.flatMap { People.Sort(rawValue: $0.key ?? "") }
+            rows = sort.flatMap { model?.people.sorted(by: $0, ascending: d?.ascending ?? true) } ?? shown
+            table?.reloadData()
+            syncing = true
+            defer { syncing = false }
+            selectFromModel()
+        }
+
+        private func selectFromModel() {
+            guard let table else { return }
+            let id = model?.selectedPerson
+            let row = table.selectedRow
+            if (row >= 0 && row < rows.count ? rows[row].id : nil) == id { return }
+            if let i = rows.firstIndex(where: { $0.id == id }) {
+                table.selectRowIndexes([i], byExtendingSelection: false)
+                table.scrollRowToVisible(i)
+            } else {
+                table.deselectAll(nil)
+            }
+        }
+
+        func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
+
+        func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+            guard let id = tableColumn?.identifier, row < rows.count, let sort = People.Sort(rawValue: id.rawValue) else { return nil }
+            let cell = tableView.makeView(withIdentifier: id, owner: nil) as? NSTableCellView ?? Self.cell(id)
+            let p = rows[row], text: String
+            switch sort {
+            case .name: text = p.name.isEmpty ? p.address : p.name
+            case .address: text = p.address
+            case .messages: text = p.messages.formatted()
+            case .sent: text = p.sent.formatted()
+            case .received: text = p.received.formatted()
+            case .last: text = p.last.map { Fmt.medium.string(from: $0) } ?? "—"
+            }
+            let number = Self.columns.first { $0.sort == sort }?.number == true
+            cell.textField?.stringValue = text
+            cell.textField?.toolTip = sort == .name || sort == .address ? text : nil
+            cell.textField?.alignment = number ? .right : .natural
+            cell.textField?.font = number ? .monospacedDigitSystemFont(ofSize: font.pointSize, weight: .regular) : font
+            return cell
+        }
+
+        private static func cell(_ id: NSUserInterfaceItemIdentifier) -> NSTableCellView {
+            let cell = NSTableCellView()
+            cell.identifier = id
+            let field = NSTextField(labelWithString: "")
+            field.lineBreakMode = .byTruncatingTail
+            field.translatesAutoresizingMaskIntoConstraints = false
+            cell.addSubview(field)
+            cell.textField = field
+            NSLayoutConstraint.activate([
+                field.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: Space.xs),
+                field.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -Space.xs),
+                field.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+            ])
+            return cell
+        }
+
+        func tableViewSelectionDidChange(_ notification: Notification) {
+            guard !syncing, let model, let table else { return }
+            let id = table.selectedRow >= 0 && table.selectedRow < rows.count ? rows[table.selectedRow].id : nil
+            if model.selectedPerson != id { model.selectedPerson = id }
+        }
+
+        func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) { resort() }
+
+        /// Double-click, or Show Messages in the right-click menu, on the clicked row.
+        @objc func showMessages() {
+            guard let table, let model else { return }
+            let row = table.clickedRow >= 0 ? table.clickedRow : table.selectedRow
+            if row >= 0, row < rows.count { model.showMessages(of: rows[row].id) }
+        }
     }
 }
 
@@ -71,9 +208,4 @@ struct PersonDetail: View {
             ContentUnavailableView("No Person Selected", systemImage: "person.2")
         }
     }
-}
-
-extension Person {
-    /// Sort key for Last Message: undated people last.
-    var lastSort: Date { last ?? .distantPast }
 }

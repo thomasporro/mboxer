@@ -1106,7 +1106,7 @@ Acceptance:
 - [self] Building people rows runs off the main thread once per index; sorting 20,000 rows takes under 50 ms;
   selecting a row doesn't rebuild the table.
 - [manual] PerfProbe shows no hang over 100 ms while scrolling People.
-Status: todo
+Status: done (PeopleTable on NSTableView; probe on the 3.9 GB mailbox: scroll worst stall 350→23 ms, sort by name 103 s→60 ms, select 48→24 ms; opening People still one 105 ms stall)
 
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.

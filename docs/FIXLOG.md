@@ -185,3 +185,11 @@ dark, so their rules lightened the text while the paper stayed white.
 Fix: `DarkMode.lightOnly` (in `MIME.safeHTML`) switches off the sender's dark-mode media queries, `color-scheme` meta and
 properties, and Outlook's `[data-ogsc]` rules. Fixture `Tests/Fixtures/darkcss.mbox`.
 Rule: An email is drawn on our paper with our colours; never let its own Dark Mode CSS run.
+
+## People page lagged (S-090)
+- Symptom: scrolling People stuttered; clicking the Name header froze the app (103 s on 1,485 people).
+- Cause: SwiftUI `Table` re-sorted all rows with `KeyPathComparator` on every body pass (each selection change)
+  and built SwiftUI state per row while scrolling.
+- Fix: `PeopleList` is an `NSTableView` with plain text cells; `People.sorted(by:ascending:)` compares folded keys.
+  Measure with `MBOXVIEWER_PEOPLE_TEST=1` (stalls only). The probe saves column prefs in the app's domain:
+  delete the `NSTableView * PeopleTable` keys after running it on the real app.
