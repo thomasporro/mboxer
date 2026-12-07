@@ -108,13 +108,12 @@ struct FilterChips: View {
             HStack(spacing: Space.sm) {
                 senderChip
                 timeChip
-                toggle("Has attachment", "paperclip", "has:attachment")
+                toggle("Has attachment", "paperclip", "has:attachment")   // no filled form: the tint alone shows on
                 // Only states this mailbox records: a plain mbox has no read state, stars or Important (S-044).
                 if model.recorded.unread { toggle("Unread", "envelope.badge", "is:unread") }
                 if model.recorded.starred { toggle("Starred", "star", "is:starred") }
                 if model.recorded.important { toggle("Important", "flag", "is:important") }
                 Button { model.showSearchOptions = true } label: { Label("Search Options", systemImage: "slider.horizontal.3") }
-                    .buttonStyle(.plain)
                     .chip(active: false)
                     .help("Gmail's search options: from, to, subject, words, size, dates, label")
                     .popover(isPresented: $model.showSearchOptions, arrowEdge: .bottom) { SearchOptions() }
@@ -164,11 +163,10 @@ struct FilterChips: View {
     func toggle(_ title: String, _ icon: String, _ token: String) -> some View {
         let on = SearchQuery.contains(token, in: model.searchText)
         return Button { model.searchText = SearchQuery.toggling(token, in: model.searchText) } label: {
-            Label(title, systemImage: on ? "checkmark" : icon)
-                .contentTransition(.symbolEffect(.replace))
+            // On fills the same symbol: no symbol swap to animate, so the chip changes in the click's own frame.
+            Label(title, systemImage: icon)
+                .symbolVariant(on ? .fill : .none)
         }
-        .animation(Motion.quick, value: on)
-        .buttonStyle(.plain)
         .chip(active: on)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -184,14 +182,25 @@ private struct Chip: ViewModifier {
         content
             .scaledFont(.callout)
             .menuStyle(.button)   // drawn by SwiftUI, so its text follows the app's text size (AppKit pop-ups don't)
-            .buttonStyle(.plain)
+            .buttonStyle(ChipStyle(active: active))
             .menuIndicator(.hidden)
             .fixedSize()
+    }
+}
+
+/// The chip's padding and capsule are part of the button, so a click anywhere on the capsule counts; as padding
+/// around a plain button, clicks near the edge fell through. Text stays primary: accent text on the accent tint
+/// was hard to read, and the tint plus the checkmark already say "on".
+private struct ChipStyle: ButtonStyle {
+    let active: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
             .padding(.horizontal, Space.md)
             .padding(.vertical, Space.xs)
-            .foregroundStyle(active ? Color.accentColor : Color.primary)
+            .foregroundStyle(Color.primary)
             .contentShape(Capsule())
             .glassChip(active: active)
+            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 

@@ -100,8 +100,10 @@ struct HTMLView: NSViewRepresentable {
             c.applyAttachmentHits(view)
         }
         guard !html.isEmpty else { return }   // page still being built: keep showing the previous one
-        // The CSP from MIME.safeHTML allows only data: images; widen it to https images on request.
-        let html = remoteImages ? html.replacingOccurrences(of: "img-src data:", with: "img-src data: https:") : html
+        // The CSP from MIME.safeHTML allows only data: images; widen it to https images on request. Many senders
+        // still link http images (SendGrid logos): upgrade-insecure-requests fetches those over https instead.
+        let html = remoteImages
+            ? html.replacingOccurrences(of: "img-src data:", with: "upgrade-insecure-requests; img-src data: https:") : html
         guard context.coordinator.loaded != html else { return }
         context.coordinator.loaded = html
         let remote = remoteImages
