@@ -63,7 +63,7 @@ struct EmptyWindow: View {
             Text("Open a mailbox from Gmail, Apple Mail or Thunderbird, or drop one here. MboxViewer only reads it and never changes it.")
         } actions: {
             VStack(spacing: 16) {
-                Button("Open Mailbox…") { model.openPanel() }
+                Button("Open Mailbox…") { Workspace.shared.openPanel() }
                     .keyboardShortcut(.defaultAction)
                     .controlSize(.large)
                 let recents = model.recentMailboxes
@@ -71,7 +71,7 @@ struct EmptyWindow: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Recent Mailboxes").scaledFont(.headline).foregroundStyle(.secondary)
                         ForEach(recents, id: \.self) { url in
-                            Button { model.open(url) } label: {
+                            Button { Workspace.shared.open([url]) } label: {
                                 Label(url.deletingPathExtension().lastPathComponent, systemImage: "tray.full")
                                     .lineLimit(1).truncationMode(.middle)
                             }

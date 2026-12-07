@@ -22,7 +22,7 @@ enum Snapshot {
         return FileManager.default.fileExists(atPath: path)
     }
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
 
@@ -73,6 +73,12 @@ enum Snapshot {
                 model.showSearchOptions = page == "search-options"
                 model.savedSearchSheet = page == "save-search" ? .save : nil
                 if page == "original" { try? await Task.sleep(for: .milliseconds(300)); model.showOriginal() }
+                var second: AppModel?   // "mailboxes": a second open mailbox in the sidebar (S-087)
+                if page == "mailboxes", let fixture {
+                    second = Workspace.shared.open([fixture.deletingLastPathComponent().appendingPathComponent("plain.mbox")])
+                    while second?.indexing == true { try? await Task.sleep(for: .milliseconds(100)) }
+                    Workspace.shared.current = model
+                }
                 try? await Task.sleep(for: .milliseconds(1500))   // let lists, web views and glass settle
                 let main = mainWindow
                 let settings = NSApp.windows.first { $0.isVisible && $0 !== main && $0.frame.width > 200 }
@@ -85,6 +91,7 @@ enum Snapshot {
                 model.showSearchOptions = false
                 model.savedSearchSheet = nil
                 if page == "indexing" { model.close() }
+                if let second { Workspace.shared.close(second) }
             }
         }
         model.groupThreads = savedGroup

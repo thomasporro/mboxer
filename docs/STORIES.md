@@ -1079,7 +1079,7 @@ Acceptance:
 - [snap] The sidebar's top section "Open Mailboxes" lists each mailbox with its source icon and count; the current one
   is selected; the list below shows its labels.
 - [self] Switching between two indexed mailboxes shows the other list in under 100 ms; open mailboxes come back at launch.
-Status: todo
+Status: done (Workspace: one AppModel per mailbox; sidebar Open Mailboxes, ⌘1…⌘9 in View, reopened at launch; snapshot mailboxes; checked live: open two, ⌘1, quit, relaunch)
 
 ### S-088 Close a mailbox
 As the user, I close one open mailbox from its sidebar row (right-click › Close Mailbox, or File › Close Mailbox ⇧⌘W)
