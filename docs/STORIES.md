@@ -975,7 +975,7 @@ Acceptance:
 - [snap] The first row starts below the filter bar; rows clip to the card's rounded corners; no row content touches the edges.
 - [snap] The floating "2,185 conversations · Index loaded from cache" pill is gone; the count moves to the list header
   under the title ("2,185 conversations"), and loading notes show there briefly; the list reaches the card's bottom.
-Status: todo
+Status: done (count and notes under the list title; pill only while work runs; snapshot list)
 
 ### S-078 Conversation title clears the scrollbar
 As the user with "Show scroll bars: Always" (a mouse), the reader's floating conversation header never sits under the scrollbar.
