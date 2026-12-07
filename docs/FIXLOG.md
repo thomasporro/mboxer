@@ -235,3 +235,10 @@ Cause: the header row held a `.fixedSize()` segmented picker, a Spacer and Save 
 SwiftUI centred the too-wide row and it spilled past both edges.
 Fix: Save moved beside the title; the picker sits on its own row in `ViewThatFits` (segmented, else a menu).
 Rule: a row with `.fixedSize()` children in a resizable pane needs a `ViewThatFits` fallback; check it at the window's minimum width.
+
+## All Messages ignored after the Attachments page (S-114)
+Symptom: with a file selected in Attachments, clicking All Messages or a label in the sidebar kept the gallery.
+Cause: `selectedLabel`/`selectedYear` reset `showPeople`, which only leaves People; the Attachments page (added later as
+`page = .attachments`) was never left.
+Fix: both set `page = .mail`.
+Rule: when a Bool page flag becomes an enum, replace every `flag = false` with the enum's default case.

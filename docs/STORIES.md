@@ -1412,7 +1412,7 @@ Acceptance:
 - [self] Selecting a gallery item, then a mailbox, label or category in the sidebar, shows the list for it (today the
   click is ignored until another page is picked).
 - [self] Same for People → any sidebar row.
-Status: todo
+Status: done (a label or year now sets `page = .mail`; it only left People before)
 
 ### S-115 Move through files with the arrow keys, like Finder
 As the user, I click a file, press Space, and use the arrow keys to look at the next ones while the preview stays open.
