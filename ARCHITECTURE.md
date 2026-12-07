@@ -27,7 +27,12 @@ Three targets plus two command lines and a Quick Look extension, dependencies po
   `ReaderView` (WKWebView wrapper; dark bodies and pictures applied by script), `Avatars` (sender pictures), `Style`.
   Long lists are AppKit tables with cells from plain values: `MessageTable` (`NativeTable.swift`, hosted SwiftUI cells) and
   `PeopleList` (`PeopleView.swift`, NSOutlineView of persons and their addresses); SwiftUI `Table` stalled on 20k rows.
-  `GalleryView` shows image attachments; `Thumbnails` caches CGImages (NSCache, 24 MB cap, 3 renders at once).
+  `GalleryView` shows image attachments, off until Settings turns it on (`AppModel.galleryKey`; text in photos needs it);
+  `Thumbnails` caches CGImages (NSCache, 24 MB cap, 3 renders at once). Quick Look's panel takes the keys while open, so a
+  local key monitor in `GalleryView` moves the selection with the arrows.
+  `QuickFind` (⌘K) is the first feature sub-model: its own @Observable owned by AppModel, drawn as an overlay
+  (`QuickFindPanel`); it lists matches, Search and Ask, and asks about one conversation when scoped. The sender badge and
+  its panel are HTML (`ConversationParts.trust`): a label for a hidden checkbox, closed by Escape from ReaderView's script.
   On-device AI (`Summary.swift`, `Ask.swift`) uses FoundationModels, weak-linked in `Package.swift` so the app still
   runs before macOS 26; `Summarise.state` gates the menu items and says why when off.
 - **MboxCLI** (library, `mbox` is its 3-line executable; tests in Tests/MboxCLITests): the command line for agents (M8). One
