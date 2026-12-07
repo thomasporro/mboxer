@@ -121,7 +121,8 @@ extension Box {
     func hits(_ q: SearchQuery, note: (String) -> Void) -> [String: Set<Int>] {
         guard !q.textTerms.isEmpty, let bi = bodyIndex(note: note) else { return [:] }
         let atts = BodyIndex.load(for: file, expectedCount: messages.count, kind: .attachments)   // built by the app (S-074)
-        return Dictionary(uniqueKeysWithValues: q.textTerms.map { ($0, BodyIndex.matches($0, body: bi, attachments: atts)) })
+        let images = BodyIndex.load(for: file, expectedCount: messages.count, kind: .images)   // and S-099
+        return Dictionary(uniqueKeysWithValues: q.textTerms.map { ($0, BodyIndex.matches($0, body: bi, attachments: atts, images: images)) })
     }
 }
 

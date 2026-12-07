@@ -59,3 +59,15 @@ The 3.9 GB mailbox zipped as a Takeout (`zip -fz`, 2.29 GB, deflate).
 | Memory while unpacking | peak 59–62 MB | under +100 MB: met |
 | Then indexing | 12.3 s (cold disk cache), same as a plain .mbox | |
 | Second open of the .zip | 0.34 s to the list (cached) | cached open: met |
+
+## S-099 Text in photos and scans 2026-12-07
+Vision `VNRecognizeTextRequest` (accurate), images ≥ 200 px downsampled to 2,048 px, scanned PDFs up to 20 pages.
+| Measure | Result | Target |
+| --- | --- | --- |
+| Whole 3.9 GB mailbox, 6 workers | 196 s, `.ocr` 1.6 MB | background, resumable |
+| Whole mailbox, 3 workers (kept) | 203 s: same pace, Vision is bound by the Neural Engine, not the CPU | |
+| Memory while it runs | 377–791 MB, peak 965–1,115 MB (idle after open: 145–200 MB) | +300 MB: **over** (Vision models plus decoded attachments) |
+| Main-thread stall while it runs | one of 129 ms in 200 s | 100 ms: one miss |
+| Typing "fattura" while it runs | results 247–352 ms; per-key stalls as without it, except clearing the search: 280–458 ms vs 250–262 ms | 300 ms: as before |
+| Stopped halfway, reopened | continues from the last 32 messages (unit test) | |
+Already over budget before S-099 (S-111): the 7th key (~150–190 ms) and clearing the search (~255 ms) stall without image text too.

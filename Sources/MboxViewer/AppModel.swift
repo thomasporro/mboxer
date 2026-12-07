@@ -64,6 +64,8 @@ final class AppModel {
     private(set) var bodySearching = false
     private(set) var bodyIndexProgress: Double?      // non-nil while the body index builds
     private(set) var attachmentIndexProgress: Double?   // then the attachment-text index (S-074)
+    private(set) var imageTextProgress: Double?   // then text recognised in photos and scans (S-099)
+    nonisolated static let imageTextKey = "recognizeImageText"   // Settings › Privacy, on by default
     var exportProgress: (done: Int, total: Int)?   // set by the model only (AppModel+Actions)
     var errorMessage: String?
     var errorTitle = "Couldn't Open Mailbox"
@@ -142,6 +144,7 @@ final class AppModel {
     @ObservationIgnored private var textHits: [String: Set<Int>] = [:]   // body-index hits per search word, kept while typing
     @ObservationIgnored private var bodyIndex: BodyIndex?
     @ObservationIgnored private var attachmentIndex: BodyIndex?
+    @ObservationIgnored private var imageIndex: BodyIndex?
     @ObservationIgnored private(set) var textIndexesDone = false   // body and attachment text indexes finished (PerfProbe)
     @ObservationIgnored private var bodyIndexFlag: CancelFlag?
     @ObservationIgnored private var bodySearchTask: Task<Void, Never>?
@@ -249,7 +252,7 @@ final class AppModel {
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
         file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); showPeople = false; selectedPerson = nil; labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
-        selectedLabel = ""; selectedYear = nil; yearCounts = []; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; attachmentIndex = nil; attachmentIndexProgress = nil; bodySearching = false
+        selectedLabel = ""; selectedYear = nil; yearCounts = []; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; attachmentIndex = nil; attachmentIndexProgress = nil; imageIndex = nil; imageTextProgress = nil; bodySearching = false
         indexing = false; unpacking = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
 
@@ -492,7 +495,53 @@ final class AppModel {
                 }, isCancelled: { flag.cancelled })
             }
             await self?.finishAttachmentIndex(atts, flag)
+            // Last, the slowest: words in photos and scanned PDFs (S-099), at most half the cores.
+            guard atts != nil, !flag.cancelled, UserDefaults.standard.object(forKey: Self.imageTextKey) as? Bool ?? true else {
+                await self?.finishImageText(nil, flag)
+                return
+            }
+            var images = BodyIndex.load(for: f, expectedCount: metas.count, kind: .images)
+            if images == nil {
+                await self?.setImageTextProgress(0, flag)
+                var shown = -1
+                images = try? BodyIndex.build(f, metas, kind: .images, progress: { p in
+                    guard Int(p * 100) != shown else { return }
+                    shown = Int(p * 100)
+                    Task { @MainActor in self?.setImageTextProgress(p, flag) }
+                }, isCancelled: { flag.cancelled })
+            }
+            await self?.finishImageText(images, flag)
         }
+    }
+
+    private func setImageTextProgress(_ p: Double, _ flag: CancelFlag) {
+        guard !flag.cancelled else { return }
+        if PerfProbe.mode != nil, Int(p * 20) != Int((imageTextProgress ?? -1) * 20) {
+            PerfProbe.log(String(format: "image text %.0f%% at %.0f s, memory %.0f MB", p * 100, Date().timeIntervalSince(PerfProbe.openStarted), PerfProbe.memory().now))
+        }
+        imageTextProgress = p
+    }
+
+    private func finishImageText(_ idx: BodyIndex?, _ flag: CancelFlag) {
+        guard !flag.cancelled else { return }
+        textIndexesDone = true
+        imageTextProgress = nil
+        guard let idx else { return }
+        imageIndex = idx
+        textHits = [:]   // plain words now match image text too
+        scheduleBodySearch()
+        refilter()
+    }
+
+    /// Settings turned image text off: stop reading images and forget their text.
+    func stopImageText() {
+        guard imageTextProgress != nil || imageIndex != nil else { return }
+        bodyIndexFlag?.cancelled = true
+        imageTextProgress = nil
+        imageIndex = nil
+        textHits = [:]
+        scheduleBodySearch()
+        refilter()
     }
 
     private func setAttachmentProgress(_ p: Double, _ flag: CancelFlag) {
@@ -501,7 +550,7 @@ final class AppModel {
 
     private func finishAttachmentIndex(_ idx: BodyIndex?, _ flag: CancelFlag) {
         guard !flag.cancelled else { return }
-        textIndexesDone = true
+        if PerfProbe.mode != nil { PerfProbe.log(String(format: "attachment text index ready at %.2f s", Date().timeIntervalSince(PerfProbe.openStarted))) }
         attachmentIndex = idx
         attachmentIndexProgress = nil
         textHits = [:]   // plain words now match attachment text too
@@ -528,11 +577,11 @@ final class AppModel {
         guard !missing.isEmpty else { bodySearching = false; return }
         guard let index = bodyIndex else { bodySearching = bodyIndexProgress != nil; return }  // resumes when ready
         bodySearching = true
-        let atts = attachmentIndex
+        let atts = attachmentIndex, images = imageIndex
         bodySearchTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(100))   // same pause as the header filter; a lookup takes ~25 ms
             if Task.isCancelled { return }
-            let found = await Task.detached(priority: .userInitiated) { missing.map { ($0, BodyIndex.matches($0, body: index, attachments: atts)) } }.value
+            let found = await Task.detached(priority: .userInitiated) { missing.map { ($0, BodyIndex.matches($0, body: index, attachments: atts, images: images)) } }.value
             guard let self, !Task.isCancelled else { return }
             for (t, h) in found { self.textHits[t] = h }
             self.bodySearching = false

@@ -195,7 +195,7 @@ struct StatusBar: View {
     @Environment(AppModel.self) var model
 
     var busy: Bool {
-        model.bodyIndexProgress != nil || model.attachmentIndexProgress != nil || model.bodySearching || model.exportProgress != nil
+        model.bodyIndexProgress != nil || model.attachmentIndexProgress != nil || model.imageTextProgress != nil || model.bodySearching || model.exportProgress != nil
     }
 
     var body: some View {
@@ -211,6 +211,10 @@ struct StatusBar: View {
                 if let p = model.attachmentIndexProgress {
                     ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
                     Text("Preparing search in attachments \(Int(p * 100))%").contentTransition(.numericText())
+                }
+                if let p = model.imageTextProgress {
+                    ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
+                    Text("Reading text in images \(Int(p * 100))%").contentTransition(.numericText())
                 }
                 if model.bodySearching && model.bodyIndexProgress == nil {
                     ProgressView().controlSize(.small)
