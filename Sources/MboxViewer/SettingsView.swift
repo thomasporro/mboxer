@@ -15,18 +15,59 @@ final class SettingsRequest {
     }
 }
 
-/// Settings in the macOS 26 style of System Settings: grouped sections, a coloured symbol per row, switches and
-/// menus, and picture tiles for Appearance (S-085).
+/// One page of the Settings sidebar. `keywords` are the row names the sidebar search matches, as in System Settings.
+private struct SettingsPage: Identifiable {
+    let id: String
+    let title: String
+    let symbol: String
+    let color: Color
+    let keywords: [String]
+
+    static let all = [
+        SettingsPage(id: "general", title: "General", symbol: "gearshape", color: .gray,
+                     keywords: ["Appearance", "Light", "Dark", "Text size", "Message list", "Conversations", "Threads", "Rows", "Preview", "Reader"]),
+        SettingsPage(id: "reading", title: "Reading", symbol: "envelope.open", color: .blue,
+                     keywords: ["Plain text", "Formatted", "Dark background", "Emails"]),
+        SettingsPage(id: "privacy", title: "Privacy", symbol: "hand.raised.fill", color: .indigo,
+                     keywords: ["Remote images", "Sender pictures", "Gravatar", "Spotlight", "Index", "Storage", "Cache"]),
+        SettingsPage(id: "about", title: "About", symbol: "info", color: .gray,
+                     keywords: ["Version", "Build", "Info", "Formats"]),
+    ]
+
+    func matches(_ query: String) -> Bool {
+        query.isEmpty || ([title] + keywords).contains { $0.localizedCaseInsensitiveContains(query) }
+    }
+}
+
+/// Settings laid out like System Settings: a searchable sidebar of pages, each page a grouped form.
 struct SettingsView: View {
     @State private var request = SettingsRequest.shared
+    @State private var query = ""
 
     var body: some View {
-        TabView(selection: $request.tab) {
-            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag("general")
-            ReadingSettings().tabItem { Label("Reading", systemImage: "envelope.open") }.tag("reading")
-            PrivacySettings().tabItem { Label("Privacy", systemImage: "hand.raised") }.tag("privacy")
+        let pages = SettingsPage.all.filter { $0.matches(query) }
+        let page = SettingsPage.all.first { $0.id == request.tab } ?? SettingsPage.all[0]
+        NavigationSplitView {
+            List(pages, selection: Binding(get: { request.tab }, set: { if let id = $0 { request.show(id) } })) { p in
+                SettingLabel(p.title, p.symbol, p.color).tag(p.id)
+            }
+            .overlay { if pages.isEmpty { ContentUnavailableView.search(text: query) } }
+            .searchable(text: $query, placement: .sidebar)
+            .onSubmit(of: .search) { if let first = pages.first { request.show(first.id) } }
+            .navigationSplitViewColumnWidth(200)
+            .toolbar(removing: .sidebarToggle)
+        } detail: {
+            Group {
+                switch page.id {
+                case "reading": ReadingSettings()
+                case "privacy": PrivacySettings()
+                case "about": AboutSettings()
+                default: GeneralSettings()
+                }
+            }
+            .navigationTitle(page.title)
         }
-        .frame(width: 560)
+        .frame(width: 760, height: 540)   // grid: ok fixed like System Settings; the detail scrolls
         .environment(request)
     }
 }
@@ -90,7 +131,6 @@ private struct GeneralSettings: View {
         }
         .formStyle(.grouped)
         .toggleStyle(.switch)
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -113,7 +153,6 @@ private struct ReadingSettings: View {
         }
         .formStyle(.grouped)
         .toggleStyle(.switch)
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -164,7 +203,6 @@ private struct PrivacySettings: View {
         }
         .formStyle(.grouped)
         .toggleStyle(.switch)
-        .fixedSize(horizontal: false, vertical: true)
         .onAppear(perform: refresh)
     }
 
@@ -178,6 +216,41 @@ private struct PrivacySettings: View {
     static func folderSize(_ url: URL) -> Int64 {
         let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey])
         return (files?.allObjects as? [URL] ?? []).reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+}
+
+/// The app's icon, name and version, as in System Settings › General › About.
+private struct AboutSettings: View {
+    let info = Bundle.main.infoDictionary ?? [:]
+
+    /// "Version 1.1 (2)", or without the build when the bundle has none.
+    var version: String {
+        let short = info["CFBundleShortVersionString"] as? String ?? "–"
+        return (info["CFBundleVersion"] as? String).map { "Version \(short) (\($0))" } ?? "Version \(short)"
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(spacing: Space.sm) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .frame(width: 96, height: 96)   // grid: ok app icon
+                        .accessibilityHidden(true)
+                    Text("MboxViewer").font(.title2.bold())
+                    Text(version).font(.callout).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Space.md)
+            }
+            Section {
+                LabeledContent("Reads", value: "mbox, Gmail Takeout, Apple Mail, Thunderbird")
+            } footer: {
+                Text("MboxViewer only reads your mailboxes; it never changes or moves them.").settingsFooter()
+            }
+        }
+        .formStyle(.grouped)
+        .textSelection(.enabled)
     }
 }
 
