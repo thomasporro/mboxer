@@ -59,6 +59,42 @@ extension AppModel {
         showPeople = false
     }
 
+    // MARK: people fixes (S-103)
+
+    /// Split into Own Person: the address leaves the person it was grouped into.
+    func splitPerson(_ address: String, undo: UndoManager?) {
+        changeFixes("Split Person", undo) { $0.split(address) }
+    }
+
+    /// Dropping people on a person, or Merge on several selected rows: every address joins `target`.
+    func mergePeople(_ people: [Person], into target: Person, undo: UndoManager?) {
+        changeFixes("Merge People", undo) { fixes in
+            for p in people where p.id != target.id {
+                for a in p.addresses.isEmpty ? [p] : p.addresses { fixes.merge(a.address, into: target.address) }
+            }
+        }
+    }
+
+    private func changeFixes(_ name: String, _ undo: UndoManager?, _ change: (inout PeopleFixes) -> Void) {
+        let old = PeopleFixes.load()
+        var new = old
+        change(&new)
+        if new != old { setFixes(new, undoing: old, name: name, undo) }
+    }
+
+    private func setFixes(_ fixes: PeopleFixes, undoing old: PeopleFixes, name: String, _ undo: UndoManager?) {
+        do { try fixes.save() } catch {
+            errorTitle = "Couldn't Save the Change"
+            errorMessage = error.localizedDescription
+            return
+        }
+        Workspace.shared.models.forEach { $0.regroupPeople(fixes) }   // fixes apply to every open mailbox
+        undo?.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated { model.setFixes(old, undoing: fixes, name: name, undo) }
+        }
+        undo?.setActionName(name)
+    }
+
     // MARK: export
 
     /// Exports `rows` (the right-clicked rows), or the selection.

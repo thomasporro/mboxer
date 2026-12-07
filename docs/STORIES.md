@@ -1290,7 +1290,8 @@ Acceptance:
   survive a reindex and apply to every open mailbox.
 - [unit] A fix updates counts without rebuilding the people index (only the affected rows change).
 - [self] Undo (⌘Z) reverses the last split or merge.
-Status: todo
+Status: done. One `people.json` in the index folder (never pruned) holds every fix, for all mailboxes. Merge also works
+from the keyboard: select several rows, then Merge N People in the context menu.
 
 ### S-104 Search all of one person's mail with `person:`
 As the user, I type `person:"Mario Rossi"` (or pick a person in the people picker) and see mail from and to every one of

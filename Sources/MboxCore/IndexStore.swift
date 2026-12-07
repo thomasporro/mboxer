@@ -143,7 +143,7 @@ public enum IndexStore {
         let unpacked = Archive.prune(maxAge: maxAge, now: now, in: dir)
         guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return unpacked }
         var newest: [String: Date] = [:]
-        for f in files where f.lastPathComponent != "paths.json" && f.lastPathComponent != "Unpacked" {
+        for f in files where !["paths.json", "Unpacked", PeopleFixes.fileName].contains(f.lastPathComponent) {
             let base = String(f.lastPathComponent.prefix { $0 != "." })
             let d = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
             newest[base] = max(newest[base] ?? .distantPast, d)
