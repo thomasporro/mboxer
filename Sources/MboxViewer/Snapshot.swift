@@ -23,7 +23,7 @@ enum Snapshot {
     }
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
     static let openWelcome = Notification.Name("MboxViewerSnapshotOpenWelcome")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "trust", "trust-warn", "summary", "ask"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "trust", "trust-warn", "summary", "quick-find", "quick-find-ask"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
     nonisolated(unsafe) static var openDelivery = false   // "trust": the reader's Delivery section starts open
@@ -76,7 +76,19 @@ enum Snapshot {
                 switch page {
                 case "trust": model.selection = Set(model.filtered.first { $0.subject == "Preventivo cucina" }.map { [$0.id] } ?? [])
                 case "trust-warn": model.selection = Set(ids.prefix(1))
-                case "ask":   // a canned answer: snapshots never run the model
+                case "quick-find":   // ⌘K with matches; ↓ is posted to the window to check the arrows reach the panel (S-117)
+                    model.selection = []
+                    model.quickFind.show()
+                    try? await Task.sleep(for: .milliseconds(300))
+                    model.quickFind.text = "preventivo"
+                    for _ in 0 ..< 30 where model.quickFind.emails.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
+                    let down = String(UnicodeScalar(UInt16(NSDownArrowFunctionKey))!)
+                    if let w = mainWindow, let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                                    windowNumber: w.windowNumber, context: nil, characters: down,
+                                                                    charactersIgnoringModifiers: down, isARepeat: false, keyCode: 125) { NSApp.postEvent(e, atStart: false) }
+                    try? await Task.sleep(for: .milliseconds(300))
+                    log("SNAPSHOT quick-find: \(model.quickFind.emails.count) emails, ↓ moved the highlight: \(model.quickFind.highlight == 1)")
+                case "quick-find-ask":   // a canned answer: snapshots never run the model
                     model.selection = []
                     if let m = model.filtered.first(where: { $0.subject == "Fattura novembre" }) {
                         model.ask = AppModel.Ask(question: "When did Luca send the November invoice?", query: "person:luca fattura OR invoice",
@@ -84,7 +96,9 @@ enum Snapshot {
                                                                               snippet: "In allegato la fattura di novembre.")],
                                                  answer: "Luca Bianchi sent the November invoice on Thursday, as a PDF attachment [1].")
                     }
-                    model.showAsk = true
+                    model.quickFind.text = model.ask.question
+                    model.quickFind.show(ask: true)
+                    model.quickFind.asking = true
                 case "summary":   // a canned summary: snapshots never run the model
                     model.selection = Set(model.filtered.first { $0.subject == "Preventivo cucina" }.map { [$0.id] } ?? [])
                     for _ in 0 ..< 30 where model.shownItems.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
@@ -130,7 +144,7 @@ enum Snapshot {
                 welcome?.close()
                 model.showSearchOptions = false
                 model.savedSearchSheet = nil
-                model.showAsk = false
+                model.quickFind.close()
                 if page == "indexing" || page == "unpacking" { model.close() }
                 if let second { Workspace.shared.close(second) }
             }

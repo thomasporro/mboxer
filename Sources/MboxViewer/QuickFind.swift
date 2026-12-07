@@ -1,0 +1,248 @@
+import MboxCore
+import SwiftUI
+
+/// Quick Find (⌘K, S-117): one box over the window to open an email, search, or ask Apple Intelligence. ↑ and ↓ pick a
+/// row, Return runs it, Escape closes. Its state lives here, not on AppModel, so typing doesn't redraw the list and reader.
+@MainActor @Observable
+final class QuickFind {
+    enum Row: Hashable { case email(Int), search, ask, showAnswerEmails, source(Int) }
+
+    var shown = false
+    var text = ""
+    var highlight = 0
+    /// Showing Ask's answer for `text` instead of the matches.
+    var asking = false
+    /// Opened from Ask About Your Mail… (⌃⌘A): Ask comes first.
+    var preferAsk = false
+    /// Ask about these emails only (a conversation's Ask button, S-118); nil: the whole mailbox.
+    var scope: [Int]?
+    private(set) var emails: [AppModel.AskSource] = []
+    private(set) var searching = false
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    func show(ask: Bool = false, scope: [Int]? = nil) {
+        preferAsk = ask
+        self.scope = scope
+        highlight = 0
+        shown = true
+    }
+
+    func close() {
+        task?.cancel()
+        shown = false
+        scope = nil
+    }
+
+    /// The newest 8 emails matching the text, as the search field would find them, 120 ms after the last key.
+    func textChanged(_ model: AppModel) {
+        asking = false
+        highlight = 0
+        task?.cancel()
+        let q = text.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty, scope == nil else { emails = []; searching = false; return }
+        searching = true
+        task = Task { [weak self, weak model] in
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled, let model else { return }
+            let found = await model.search(forAsk: q, limit: 8)
+            guard !Task.isCancelled, let self, self.text.trimmingCharacters(in: .whitespaces) == q else { return }
+            self.emails = found
+            self.searching = false
+        }
+    }
+
+    func rows(ask: AppModel.Ask, aiOn: Bool) -> [Row] {
+        if asking { return ask.sources.map { .source($0.id) } + (ask.query.isEmpty || scope != nil ? [] : [.showAnswerEmails]) }
+        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        if scope != nil { return aiOn ? [.ask] : [] }
+        let actions: [Row] = aiOn ? (emails.isEmpty || preferAsk ? [.ask, .search] : [.search, .ask]) : [.search]
+        return preferAsk ? actions + emails.map { .email($0.id) } : emails.map { .email($0.id) } + actions
+    }
+}
+
+extension AppModel {
+    /// Opens one email in the reader. The list keeps its search unless the email isn't in it; then it shows All Messages.
+    func openEmail(_ id: Int) {
+        quickFind.close()
+        page = .mail
+        if !(selectedLabel.isEmpty && searchText.isEmpty && selectedYear == nil), !filtered.contains(where: { $0.id == id }) {
+            selectedLabel = ""
+            selectedYear = nil
+            searchText = ""
+            Task {
+                await filtersSettled()
+                selection = [id]
+            }
+        } else {
+            selection = [id]
+        }
+    }
+
+    func run(_ row: QuickFind.Row) {
+        let q = quickFind.text.trimmingCharacters(in: .whitespaces)
+        switch row {
+        case .email(let id), .source(let id): openEmail(id)
+        case .search:
+            quickFind.close()
+            page = .mail
+            searchText = q
+        case .ask:
+            quickFind.asking = true
+            quickFind.highlight = 0
+            askQuestion(q, about: quickFind.scope)
+        case .showAnswerEmails:
+            quickFind.close()
+            page = .mail
+            searchText = ask.query
+        }
+    }
+}
+
+struct QuickFindPanel: View {
+    @Environment(AppModel.self) var model
+    @FocusState private var focused: Bool
+    @State private var listHeight: CGFloat = 0
+
+    var body: some View {
+        @Bindable var c = model.quickFind
+        let aiOn = Summarise.state?.enabled == true
+        let rows = c.rows(ask: model.ask, aiOn: aiOn)
+        VStack(spacing: 0) {
+            HStack(spacing: Space.md) {
+                Image(systemName: c.scope != nil || c.asking ? "sparkles" : "magnifyingglass")
+                    .font(.title2).foregroundStyle(.secondary).frame(width: Space.xxl)
+                TextField("Quick Find", text: $c.text, prompt: Text(placeholder(aiOn)))
+                    .textFieldStyle(.plain)
+                    .font(.title2)
+                    .focused($focused)
+                    .onChange(of: c.text) { c.textChanged(model) }
+                    .onKeyPress(.downArrow) { c.highlight = min(c.highlight + 1, max(rows.count - 1, 0)); return .handled }
+                    .onKeyPress(.upArrow) { c.highlight = max(c.highlight - 1, 0); return .handled }
+                    .onSubmit { if rows.indices.contains(c.highlight) { model.run(rows[c.highlight]) } }
+                    .onExitCommand { c.close() }
+                if c.searching || (c.asking && model.ask.busy) { ProgressView().controlSize(.small) }
+            }
+            .padding(.horizontal, Space.lg)
+            .padding(.vertical, Space.md)
+            if c.asking || !rows.isEmpty {
+                Divider()
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Space.xs) {
+                            if c.asking { answer }
+                            ForEach(Array(rows.enumerated()), id: \.element) { i, row in
+                                Button { model.run(row) } label: { label(row, index: i, highlighted: i == c.highlight) }
+                                    .buttonStyle(.plain)
+                                    .id(i)
+                            }
+                        }
+                        .padding(Space.sm)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: min(listHeight, 420))   // as tall as the rows, then scrolls
+                    .onChange(of: c.highlight) { _, i in proxy.scrollTo(i) }
+                }
+            }
+            if aiOn && (c.asking || rows.contains(.ask)) {
+                Divider()
+                Text("Answers come from Apple Intelligence on this Mac and can be wrong.")
+                    .scaledFont(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Space.lg).padding(.vertical, Space.sm)
+            }
+        }
+        .frame(width: 640)
+        .modifier(PanelGlass())
+        .padding(.top, 96)   // grid: ok where Spotlight sits, below the toolbar
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background { Color.black.opacity(0.06).ignoresSafeArea().onTapGesture { c.close() } }
+        .onAppear { focused = true }
+    }
+
+    private func placeholder(_ aiOn: Bool) -> String {
+        if model.quickFind.scope != nil { return "Ask about this conversation" }
+        return aiOn ? "Find an email, or ask about your mail" : "Find an email"
+    }
+
+    @ViewBuilder private var answer: some View {
+        let ask = model.ask
+        VStack(alignment: .leading, spacing: Space.sm) {
+            if let e = ask.error {
+                Text(e).foregroundStyle(.secondary)
+            } else if ask.answer.isEmpty {
+                Text(ask.busy ? "Searching and reading on this Mac…" : " ").foregroundStyle(.secondary)
+            } else {
+                Text(ask.answer).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            }
+            if !ask.query.isEmpty, model.quickFind.scope == nil {
+                HStack(spacing: Space.xs) {
+                    Text("Searched for").foregroundStyle(.secondary)
+                    Text(ask.query).monospaced().foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
+                .scaledFont(.caption)
+            }
+        }
+        .scaledFont(.body)
+        .padding(.horizontal, Space.sm)
+        .padding(.vertical, Space.xs)
+    }
+
+    private func label(_ row: QuickFind.Row, index: Int, highlighted: Bool) -> some View {
+        let q = model.quickFind.text.trimmingCharacters(in: .whitespaces)
+        let ask = model.ask
+        let mail = (model.quickFind.emails + ask.sources)
+        return HStack(spacing: Space.md) {
+            switch row {
+            case .email(let id), .source(let id):
+                let s = mail.first { $0.id == id }
+                if case .source = row, let n = ask.sources.firstIndex(where: { $0.id == id }) {
+                    Text("\(n + 1)").monospacedDigit().font(.caption.bold()).frame(width: Space.xxl)
+                } else {
+                    Image(systemName: "envelope").frame(width: Space.xxl)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(s?.subject.isEmpty == false ? s!.subject : "(no subject)").lineLimit(1)
+                    Text(s?.from ?? "").scaledFont(.caption).opacity(0.7).lineLimit(1)
+                }
+                Spacer(minLength: Space.sm)
+                Text(Fmt.smart(s?.date)).scaledFont(.caption).opacity(0.7)
+            case .search:
+                Image(systemName: "magnifyingglass").frame(width: Space.xxl)
+                Text("Search for “\(q)”").lineLimit(1)
+                Spacer(minLength: Space.sm)
+                Text("Show matches in the list").scaledFont(.caption).opacity(0.7)
+            case .ask:
+                Image(systemName: "sparkles").frame(width: Space.xxl)
+                Text("Ask “\(q)”").lineLimit(1)
+                Spacer(minLength: Space.sm)
+                Text("Apple Intelligence").scaledFont(.caption).opacity(0.7)
+            case .showAnswerEmails:
+                Image(systemName: "line.3.horizontal.decrease").frame(width: Space.xxl)
+                Text("Show These Emails").lineLimit(1)
+                Spacer(minLength: Space.sm)
+                Text("Run the search in the list").scaledFont(.caption).opacity(0.7)
+            }
+        }
+        .scaledFont(.body)
+        .foregroundStyle(highlighted ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .padding(.horizontal, Space.sm)
+        .padding(.vertical, Space.sm)
+        .background(highlighted ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: Space.sm, style: .continuous))
+        .contentShape(Rectangle())
+    }
+}
+
+/// Liquid Glass on macOS 26, a material before.
+private struct PanelGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Space.xxl, style: .continuous)
+        if #available(macOS 26, *) {
+            content.glassEffect(.regular, in: shape).shadow(color: .black.opacity(0.25), radius: Space.xxl, y: Space.sm)
+        } else {
+            content.background(.regularMaterial, in: shape)
+                .overlay(shape.strokeBorder(.separator))
+                .shadow(color: .black.opacity(0.25), radius: Space.xxl, y: Space.sm)
+        }
+    }
+}

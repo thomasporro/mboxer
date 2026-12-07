@@ -1453,7 +1453,10 @@ Acceptance:
   each source opens with Return.
 - [manual] Results in the panel within 300 ms of the last key on the 3.9 GB mailbox; no main-thread stall over 100 ms.
 - [self] The old Ask sheet is gone; Message › Ask About Your Mail… (⌃⌘A) opens ⌘K with Ask selected.
-Status: todo
+Status: done (named Quick Find: Edit › Quick Find… ⌘K; panel over the window with glass on macOS 26. Emails first,
+  then Search and Ask (Ask first when no email matches or from ⌃⌘A). An email opens in the reader; the list keeps its
+  search unless the email isn't in it, then shows All Messages. Ask sheet deleted. Snapshot pages `quick-find` (also
+  checks ↓ reaches the panel) and `quick-find-ask`. Search median 44 ms, worst 253 ms + 120 ms pause: see PERF.md)
 
 ### S-118 Summarise or ask about the conversation from its header
 As the user, I see Summarise and Ask buttons on the conversation header, and the summary reads as part of the thread.

@@ -131,6 +131,7 @@ enum PerfProbe {
         if mode == "gallery" { await gallery(model, watch) }
         if mode == "summary" { await summaries(model, watch) }
         if mode == "ask" { await asks(model, watch) }
+        if mode == "quickfind" { await quickFinds(model, watch) }
         if mode == "scroll" {
             // Same window size every run, or stalls aren't comparable (a tiling window manager may still override it).
             if let w = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) {
@@ -310,6 +311,23 @@ enum PerfProbe {
 
     /// `MBOXVIEWER_PERF=ask` (S-109): 10 generic questions. Logs times, the search each became (built from the question,
     /// not the mail) and how many emails it found; never the answer or the emails.
+    /// Quick Find (S-117): the 8 newest matches for common words, as typed into ⌘K. Times only.
+    static func quickFinds(_ model: AppModel, _ watch: StallWatch) async {
+        while !model.textIndexesDone { try? await Task.sleep(for: .milliseconds(100)) }
+        var times: [Double] = []
+        watch.reset()
+        try? await Task.sleep(for: .seconds(2))
+        log(String(format: "quick find: idle stall max %.0f ms", watch.summary().max * 1000))
+        for w in ["fattura", "riunione", "invoice", "password", "ordine", "contratto", "volo", "pagamento", "meeting", "preventivo"] {
+            watch.reset()
+            let t = Date()
+            let found = await model.search(forAsk: w, limit: 8)
+            times.append(Date().timeIntervalSince(t) * 1000)
+            log(String(format: "quick find: %d results in %.0f ms, stall %.0f ms", found.count, times.last!, watch.summary().max * 1000))
+        }
+        log(String(format: "quick find: median %.0f ms, max %.0f ms", times.sorted()[times.count / 2], times.max() ?? 0))
+    }
+
     static func asks(_ model: AppModel, _ watch: StallWatch) async {
         guard Summarise.state?.enabled == true else { return log("ask: Apple Intelligence unavailable") }
         let questions = [

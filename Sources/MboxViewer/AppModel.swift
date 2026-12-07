@@ -562,7 +562,7 @@ final class AppModel {
         var error: String?
         var busy = false
     }
-    var showAsk = false
+    let quickFind = QuickFind()   // ⌘K (S-117)
     var ask = Ask()
     @ObservationIgnored var askTask: Task<Void, Never>?
 
@@ -575,13 +575,24 @@ final class AppModel {
             var hits: [String: Set<Int>] = [:]
             for t in query.textTerms { hits[t] = BodyIndex.matches(t, body: index, attachments: atts, images: images) }
             let rows = MessageFilter.rows(messages, query: query, label: "", hits: hits, fields: fields, oneRowPerThread: false)
-            return rows.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }.prefix(limit).map { m in
-                let text = ParsedMessage(data: file.rawMessage(m), forDisplay: false).searchText
-                let own = Quote.textStart(text).map { String(text[..<$0]) } ?? text
-                return AskSource(id: m.id, from: m.sender, subject: m.subject, date: m.date,
-                                 snippet: String(own.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(300)))
-            }
+            return Self.sources(rows.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }.prefix(limit), in: file)
         }.value
+    }
+
+    /// These emails, newest first, with their opening words (Ask about one conversation, S-118).
+    func sources(of ids: [Int], limit: Int = 20) async -> [AskSource] {
+        guard let file else { return [] }
+        let metas = ids.compactMap(meta).sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }.prefix(limit)
+        return await Task.detached(priority: .userInitiated) { Self.sources(metas, in: file) }.value
+    }
+
+    nonisolated private static func sources(_ metas: some Sequence<MessageMeta>, in file: MboxFile) -> [AskSource] {
+        metas.map { m in
+            let text = ParsedMessage(data: file.rawMessage(m), forDisplay: false).searchText
+            let own = Quote.textStart(text).map { String(text[..<$0]) } ?? text
+            return AskSource(id: m.id, from: m.sender, subject: m.subject, date: m.date,
+                             snippet: String(own.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(300)))
+        }
     }
 
     // MARK: summary (S-108)

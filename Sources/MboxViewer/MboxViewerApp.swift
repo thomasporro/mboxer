@@ -154,6 +154,9 @@ struct AppCommands: Commands {
             Button("Search") { model.searchFocusRequest += 1 }
                 .keyboardShortcut("f")
                 .disabled(model.file == nil)
+            Button("Quick Find…") { withAnimation(Motion.ui) { model.quickFind.show() } }   // S-117
+                .keyboardShortcut("k")
+                .disabled(model.file == nil)
             Button("Find in Message…") { model.showFind = true }
                 .keyboardShortcut("f", modifiers: [.command, .option])
                 .disabled(model.selection.count != 1)
@@ -200,7 +203,7 @@ struct AppCommands: Commands {
                 Button(title) { model.summarise(model.shownItems) }
                     .keyboardShortcut("s", modifiers: [.command, .control])
                     .disabled(off || model.selection.count != 1)
-                Button(Summarise.title("Ask About Your Mail…") ?? "") { model.showAsk = true }   // S-109
+                Button(Summarise.title("Ask About Your Mail…") ?? "") { withAnimation(Motion.ui) { model.quickFind.show(ask: true) } }   // S-109, in Quick Find (S-117)
                     .keyboardShortcut("a", modifiers: [.command, .control])
                     .disabled(off || model.file == nil)
             }
