@@ -9,26 +9,33 @@ struct ContentView: View {
     @AppStorage("groupThreads") private var groupThreads = false
     @AppStorage("listWidth") private var listWidth = 460.0
     @AppStorage("listHeight") private var listHeight = 300.0
+    @AppStorage(TextSize.key) private var textStep = 0
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(Workspace.self) private var workspace
+    @AppStorage(WelcomeView.showKey) private var showWelcome = true
     @State private var dropping = false   // a file is dragged over the window
 
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
             Sidebar()
+                .environment(\.sidebarRowSize, TextSize.sidebarRowSize(textStep))   // the sidebar's own native sizes
                 .navigationSplitViewColumnWidth(min: 180, ideal: 230)
         } detail: {
-            detail
+            detail.id(ObjectIdentifier(model))   // each mailbox gets a fresh list and reader: message ids repeat across mailboxes
         }
         .navigationTitle(model.file == nil ? "MboxViewer" : model.mailboxName)
         .navigationSubtitle(model.source?.subtitle ?? "")   // where the mailbox came from (S-041)
         .toolbar { toolbarItems }
+        .scaledFont(.body)   // the app's text size (S-080) for every view without its own style
+        .controlSize(TextSize.controlSize(textStep))
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
             guard !files.isEmpty else { return false }
-            model.open(files)
+            Workspace.shared.open(files)
             return true
         } isTargeted: { dropping = $0 }
         .overlay { if GridOverlay.enabled { GridOverlay() } }   // MBOXVIEWER_GRID=1: grid, areas and probes
@@ -38,7 +45,7 @@ struct ContentView: View {
                     .strokeBorder(Color.accentColor, lineWidth: 3)   // grid: ok stroke width
                     .overlay {
                         Label("Drop to Open", systemImage: "tray.and.arrow.down")
-                            .font(.title3.weight(.semibold))
+                            .scaledFont(.title3, weight: .semibold)
                             .padding(.horizontal, Space.xl).padding(.vertical, Space.md)
                             .glassCapsule()
                     }
@@ -59,12 +66,22 @@ struct ContentView: View {
             if ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS"] != nil { openSettings() }
         }
         .onReceive(NotificationCenter.default.publisher(for: Snapshot.openSettings)) { _ in openSettings() }
+        .onReceive(NotificationCenter.default.publisher(for: Snapshot.openWelcome)) { _ in openWindow(id: WelcomeView.id) }
+        .onAppear(perform: showWelcomeIfEmpty)
+        .onChange(of: workspace.hasOpenMailbox) { _, open in if !open { showWelcomeIfEmpty() } }   // the last one closed
         .onChange(of: groupThreads) { _, v in if model.groupThreads != v { model.groupThreads = v } }   // set in Settings
         .onChange(of: model.originalRequest) { _, ref in
             guard let ref else { return }
             openWindow(id: "original", value: ref)
             model.originalRequest = nil
         }
+    }
+
+    /// Nothing open: the welcome window instead of an empty main window (S-086), unless turned off there.
+    func showWelcomeIfEmpty() {
+        guard Snapshot.dir == nil, showWelcome, !workspace.hasOpenMailbox else { return }
+        openWindow(id: WelcomeView.id)
+        dismissWindow(id: "main")
     }
 
     @ViewBuilder var listPane: some View {
@@ -84,8 +101,11 @@ struct ContentView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: Space.sm) {
-                HStack(spacing: Space.sm) {
-                    Text(listTitle).font(.headline).lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(listTitle).scaledFont(.headline).lineLimit(1)
+                        ListCount()
+                    }
                     Spacer()
                     if model.canSaveSearch {
                         Button("Save Search…") { model.savedSearchSheet = .save }
@@ -93,8 +113,9 @@ struct ContentView: View {
                             .controlSize(.small)
                             .foregroundStyle(.tint)
                             .help("Save this search to the sidebar (⌘S)")
+                            .fixedSize()
                     }
-                    SortMenu().menuStyle(.borderlessButton).fixedSize()
+                    SortMenu().scaledFont(.body).fixedSize()
                 }
                 .padding(.horizontal, Space.md)
                 .padding(.top, Space.sm)
@@ -104,7 +125,7 @@ struct ContentView: View {
             .background(.background)
         }
         .onKeyPress(.space) { model.quickLook(); return .handled }   // Space previews, as in Finder and Mail
-        .safeAreaInset(edge: .bottom) { StatusBar() }   // rows scroll under the floating glass bar
+        .overlay(alignment: .bottom) { StatusBar() }   // only while work runs; the list reaches the card's bottom
         .gridArea("list", inset: 0)
         .paneCard()
     }
@@ -148,6 +169,7 @@ struct ContentView: View {
             // System search field (⌘F, Esc) at the trailing end of the toolbar, as in Mail; the query syntax is Gmail's.
             .searchable(text: $model.searchText, prompt: "Search")
             .searchSuggestions { PeopleSuggestions() }
+            .modifier(SearchFocus(request: model.searchFocusRequest))
         }
     }
 }
@@ -156,7 +178,7 @@ struct ContentView: View {
 extension ContentView {
     @ToolbarContentBuilder var toolbarItems: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            Button { model.openPanel() } label: { Label("Open Mailbox…", systemImage: "tray.and.arrow.down") }
+            Button { Workspace.shared.openPanel() } label: { Label("Open Mailbox…", systemImage: "tray.and.arrow.down") }
                 .help("Open an mbox file or an Apple Mail export (⌘O)")
         }
         if model.file != nil {
@@ -207,6 +229,8 @@ struct Sidebar: View {
     static let boxPrefix = "\u{1}box:"
     static let yearPrefix = "\u{1}year:"
     static let people = "\u{1}people"     // sidebar tag of the People page (S-075)
+    static let openPrefix = "\u{1}open:"  // an open mailbox's row (S-087): selecting it switches mailbox
+    @Environment(Workspace.self) var workspace
     @AppStorage("sidebarYearsExpanded") private var yearsExpanded = false
 
     @ViewBuilder var body: some View {
@@ -214,7 +238,11 @@ struct Sidebar: View {
             // Only the open folder's mailboxes until a mailbox is open.
             List(selection: Binding<String?>(get: { nil }, set: { tag in
                 if let tag, tag.hasPrefix(Self.boxPrefix) { model.switchMailbox(URL(fileURLWithPath: String(tag.dropFirst(Self.boxPrefix.count)))) }
-            })) { folderSection }
+                if let tag, tag.hasPrefix(Self.openPrefix) { workspace.select(Int(tag.dropFirst(Self.openPrefix.count)) ?? 0) }
+            })) {
+                OpenMailboxes()
+                folderSection
+            }
         } else {
             labels
         }
@@ -268,6 +296,8 @@ struct Sidebar: View {
                     if model.selectedPerson == nil { model.selectedPerson = model.people.all.first?.id }
                 } else if tag.hasPrefix(Self.yearPrefix) {
                     model.selectedYear = Int(tag.dropFirst(Self.yearPrefix.count))
+                } else if tag.hasPrefix(Self.openPrefix) {
+                    workspace.select(Int(tag.dropFirst(Self.openPrefix.count)) ?? 0)
                 } else if tag.hasPrefix(Self.boxPrefix) {
                     model.switchMailbox(URL(fileURLWithPath: String(tag.dropFirst(Self.boxPrefix.count))))
                 } else if tag.hasPrefix(Self.savedPrefix) {
@@ -282,6 +312,7 @@ struct Sidebar: View {
                 }
             }
         )) {
+            OpenMailboxes()
             folderSection
             Section("Mailboxes") {
                 ForEach(mailboxes) { l in
@@ -395,3 +426,17 @@ struct Reader: View {
 // The sidebar List selects rows by their ForEach id, so rows outside the label list use their selection tag as id.
 private extension Int { var yearTag: String { Sidebar.yearPrefix + String(self) } }
 private extension URL { var boxTag: String { Sidebar.boxPrefix + path } }
+
+/// ⌘F puts the cursor in the toolbar search field, as Mail's mailbox search (S-081).
+private struct SearchFocus: ViewModifier {
+    let request: Int
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.searchFocused($focused).onChange(of: request) { focused = true }
+        } else {
+            content
+        }
+    }
+}

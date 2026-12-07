@@ -1,0 +1,290 @@
+import MboxCore
+import SwiftUI
+
+/// Which Settings tab to show and which row to point at; set before `openSettings()` (S-084: the reader's
+/// "Remote images blocked" badge opens Privacy with Load remote images highlighted).
+@MainActor @Observable
+final class SettingsRequest {
+    static let shared = SettingsRequest()
+    var tab = ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS"] ?? "general"
+    var highlight: String? = ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS_HIGHLIGHT"]
+
+    func show(_ tab: String, highlight: String? = nil) {
+        self.tab = tab
+        self.highlight = highlight
+    }
+}
+
+/// Settings in the macOS 26 style of System Settings: grouped sections, a coloured symbol per row, switches and
+/// menus, and picture tiles for Appearance (S-085).
+struct SettingsView: View {
+    @State private var request = SettingsRequest.shared
+
+    var body: some View {
+        TabView(selection: $request.tab) {
+            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag("general")
+            ReadingSettings().tabItem { Label("Reading", systemImage: "envelope.open") }.tag("reading")
+            PrivacySettings().tabItem { Label("Privacy", systemImage: "hand.raised") }.tag("privacy")
+        }
+        .frame(width: 560)
+        .environment(request)
+    }
+}
+
+private struct GeneralSettings: View {
+    @AppStorage("groupThreads") private var groupThreads = false
+    @AppStorage("twoLineRows") private var twoLineRows = false
+    @AppStorage("readerOnRight") private var readerOnRight = false
+    @AppStorage(AppAppearance.key) private var appearance = ""
+    @AppStorage(TextSize.key) private var textStep = 0
+
+    var body: some View {
+        Form {
+            Section {
+                HStack(spacing: Space.lg) {
+                    Spacer(minLength: 0)
+                    AppearanceTile(name: "System", value: "", selection: $appearance)
+                    AppearanceTile(name: "Light", value: "light", selection: $appearance)
+                    AppearanceTile(name: "Dark", value: "dark", selection: $appearance)
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, Space.xs)
+                .onChange(of: appearance) { _, v in AppAppearance.apply(v) }
+                LabeledContent {
+                    HStack(spacing: Space.sm) {
+                        Image(systemName: "textformat.size.smaller").foregroundStyle(.secondary).accessibilityHidden(true)
+                        Slider(value: Binding(get: { Double(textStep) }, set: { textStep = Int($0.rounded()) }),
+                               in: Double(TextSize.range.lowerBound)...Double(TextSize.range.upperBound), step: 1)
+                            .accessibilityValue("\(Int(13 + textStep)) points")
+                        Image(systemName: "textformat.size.larger").foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: 220)
+                } label: {
+                    SettingLabel("Text size", "textformat.size", .blue)
+                }
+            } header: {
+                Text("Appearance")
+            } footer: {
+                Text("Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too.").settingsFooter()
+            }
+            Section {
+                Picker(selection: $groupThreads) {
+                    Text("Messages").tag(false)
+                    Text("Conversations").tag(true)
+                } label: { SettingLabel("Show", "bubble.left.and.bubble.right", .green) }
+                Picker(selection: $twoLineRows) {
+                    Text("Compact").tag(false)
+                    Text("With Preview").tag(true)
+                } label: { SettingLabel("Rows", "list.bullet.rectangle", .orange) }
+                Picker(selection: $readerOnRight) {
+                    Label("Below the List", systemImage: "rectangle.split.1x2").tag(false)
+                    Label("Right of the List", systemImage: "rectangle.split.2x1").tag(true)
+                } label: { SettingLabel("Reader", "rectangle.split.2x1", .indigo) }
+            } header: {
+                Text("Message List")
+            } footer: {
+                Text(groupThreads ? "One row per conversation; selecting it shows every email in the thread."
+                                  : "One row per email. Drag the divider between the list and the reader to resize them.")
+                    .settingsFooter()
+            }
+        }
+        .formStyle(.grouped)
+        .toggleStyle(.switch)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct ReadingSettings: View {
+    @AppStorage("preferPlainText") private var preferPlainText = false
+    @AppStorage("darkSimpleEmails") private var darkSimpleEmails = true
+
+    var body: some View {
+        Form {
+            Section {
+                Picker(selection: $preferPlainText) {
+                    Text("Formatted").tag(false)
+                    Text("Plain Text When Available").tag(true)
+                } label: { SettingLabel("Show emails as", "doc.richtext", .blue) }
+                Toggle(isOn: $darkSimpleEmails) { SettingLabel("Dark background for simple emails", "moon.fill", .indigo) }
+            } footer: {
+                Text("Plain text skips the sender's layout, colours and images. In Dark Mode, emails that are mostly text are shown light-on-dark; designed newsletters keep their own colours.")
+                    .settingsFooter()
+            }
+        }
+        .formStyle(.grouped)
+        .toggleStyle(.switch)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct PrivacySettings: View {
+    @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
+    @AppStorage("loadAvatars") private var loadAvatars = false
+    @AppStorage(SpotlightIndexer.enabledKey) private var showInSpotlight = true
+    @State private var indexSize: Int64 = 0
+    @State private var pictureSize: Int64 = 0
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: $alwaysLoadRemoteImages) { SettingLabel("Load remote images", "photo.badge.arrow.down", .blue) }
+                    .settingHighlight("remoteImages")
+                Toggle(isOn: $loadAvatars) { SettingLabel("Load sender pictures", "person.crop.circle", .teal) }
+            } header: {
+                Text("Internet")
+            } footer: {
+                Text("Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos.")
+                    .settingsFooter()
+            }
+            Section {
+                Toggle(isOn: $showInSpotlight) { SettingLabel("Show emails in Spotlight", "magnifyingglass", .gray) }
+                    .onChange(of: showInSpotlight) { _, on in if !on { SpotlightIndexer.removeAll() } }
+            } footer: {
+                Text(showInSpotlight
+                     ? "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added."
+                     : "Turning this on adds each mailbox to Spotlight the next time you open it.")
+                    .settingsFooter()
+            }
+            Section("Stored on This Mac") {
+                LabeledContent {
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([IndexStore.directory]) }
+                } label: {
+                    SettingLabel("Mailbox indexes", "internaldrive", .gray, detail: size(indexSize) + " · rebuilt when needed")
+                }
+                LabeledContent {
+                    Button("Clear") {
+                        AvatarStore.shared.clearCache()
+                        refresh()
+                    }
+                    .disabled(pictureSize == 0)
+                } label: {
+                    SettingLabel("Sender pictures", "photo.stack", .gray, detail: size(pictureSize))
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .toggleStyle(.switch)
+        .fixedSize(horizontal: false, vertical: true)
+        .onAppear(perform: refresh)
+    }
+
+    func size(_ n: Int64) -> String { n == 0 ? "Empty" : ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
+
+    func refresh() {
+        indexSize = Self.folderSize(IndexStore.directory)
+        pictureSize = Self.folderSize(AvatarStore.shared.dir)
+    }
+
+    static func folderSize(_ url: URL) -> Int64 {
+        let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey])
+        return (files?.allObjects as? [URL] ?? []).reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+}
+
+/// A row title with its coloured symbol tile, as in System Settings.
+private struct SettingLabel: View {
+    let title: String
+    let symbol: String
+    let color: Color
+    var detail: String?
+
+    init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil) {
+        (self.title, self.symbol, self.color, self.detail) = (title, symbol, color, detail)
+    }
+
+    var body: some View {
+        Label {
+            Text(title)
+            if let detail { Text(detail) }
+        } icon: {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))   // grid: ok System Settings tile glyph
+                .foregroundStyle(.white)
+                .frame(width: 20, height: 20)   // grid: ok System Settings tile
+                .background(color.gradient, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// System, Light or Dark as a small picture of a window, as in System Settings › Appearance.
+private struct AppearanceTile: View {
+    let name: String
+    let value: String
+    @Binding var selection: String
+
+    var body: some View {
+        let on = selection == value
+        Button { selection = value } label: {
+            VStack(spacing: Space.xs) {
+                preview
+                    .frame(width: 68, height: 46)   // grid: ok appearance thumbnail
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(on ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: on ? 3 : 1))   // grid: ok selection ring
+                Text(name).font(.callout).foregroundStyle(on ? .primary : .secondary)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    @ViewBuilder var preview: some View {
+        switch value {
+        case "light": window(light: true)
+        case "dark": window(light: false)
+        default: HStack(spacing: 0) { window(light: true); window(light: false) }
+        }
+    }
+
+    func window(light: Bool) -> some View {
+        ZStack(alignment: .topLeading) {
+            (light ? Color(white: 0.93) : Color(white: 0.17))
+            RoundedRectangle(cornerRadius: 3).fill(light ? Color.white : Color(white: 0.28))
+                .padding(.top, Space.sm).padding(.leading, Space.sm)
+            RoundedRectangle(cornerRadius: 2).fill(Color.accentColor).frame(width: 18, height: 4)   // grid: ok thumbnail detail
+                .padding(.top, Space.md).padding(.leading, Space.md)
+        }
+    }
+}
+
+/// Draws an accent ring around the row Settings was opened for, for two seconds.
+private struct SettingHighlight: ViewModifier {
+    let key: String
+    @Environment(SettingsRequest.self) private var request
+    @State private var pulse = false
+
+    func body(content: Content) -> some View {
+        content
+            .padding(Space.xs)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.accentColor.opacity(request.highlight == key ? 0.15 : 0)))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Color.accentColor, lineWidth: 2)   // grid: ok focus ring
+                .opacity(request.highlight == key ? (pulse ? 1 : 0.35) : 0))
+            .padding(-Space.xs)
+            .animation(Motion.ui, value: request.highlight)
+            .task(id: request.highlight) {
+                guard request.highlight == key else { return }
+                for _ in 0 ..< 3 {
+                    withAnimation(Motion.ui) { pulse.toggle() }
+                    try? await Task.sleep(for: .milliseconds(350))
+                }
+                pulse = true
+                guard Snapshot.dir == nil else { return }   // snapshots keep the ring to show it
+                try? await Task.sleep(for: .seconds(2))
+                if request.highlight == key { request.highlight = nil }
+            }
+    }
+}
+
+private extension View {
+    func settingHighlight(_ key: String) -> some View { modifier(SettingHighlight(key: key)) }
+}
+
+private extension Text {
+    func settingsFooter() -> some View {
+        font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

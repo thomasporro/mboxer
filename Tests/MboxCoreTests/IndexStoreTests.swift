@@ -32,6 +32,25 @@ import Testing
     #expect(moved.index.path.hasSuffix("renamed.mbox"))
 }
 
+@Test func deletingOneMailboxsIndexKeepsTheOthers() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("mv-\(UUID())")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let a = dir.appendingPathComponent("a.mbox")
+    try Data("From 1@x Tue Sep 01 14:59:05 +0000 2026\nSubject: \(UUID())\n\nhi\n".utf8).write(to: a)
+    let base = try IndexStore.baseURL(IndexStore.stamp(MboxFile(url: a)), in: dir).lastPathComponent
+    for name in [base + ".index", base + ".body", base + ".atts", base + ".body.tmp", "other.index"] {
+        try Data(count: 10).write(to: dir.appendingPathComponent(name))
+    }
+    IndexStore.record(a.path, base: base, in: dir)
+    IndexStore.record("/elsewhere.mbox", base: "other", in: dir)
+    #expect(IndexStore.size(of: [a], in: dir) == 40)
+    IndexStore.delete(of: [a], in: dir)
+    let left = try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted()
+    #expect(left == ["a.mbox", "other.index", "paths.json"])
+    #expect(IndexStore.readManifest(dir) == ["/elsewhere.mbox": "other"])
+}
+
 @Test func topSendersByAddress() {
     func m(_ id: Int, _ from: String, _ sender: String) -> MessageMeta {
         MessageMeta(id: id, offset: 0, length: 0, date: nil, from: from, subject: "", labels: [], failed: false, sender: sender)
