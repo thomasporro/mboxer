@@ -23,7 +23,7 @@ final class Workspace {
 
     func openPanel() {
         let panel = NSOpenPanel()
-        panel.message = "Choose an mbox file, a mailbox exported from Apple Mail, or a folder of mailboxes"
+        panel.message = "Choose an mbox file, a Google Takeout .zip or .tgz, a mailbox exported from Apple Mail, or a folder of mailboxes"
         panel.canChooseDirectories = true   // Apple Mail exports a Name.mbox folder
         panel.allowsMultipleSelection = true
         if panel.runModal() == .OK, !panel.urls.isEmpty { open(panel.urls) }
@@ -51,6 +51,7 @@ final class Workspace {
 
     /// The open model showing this mailbox, or the folder it belongs to.
     func model(for url: URL) -> AppModel? {
+        let url = Archive.isArchive(url) ? (Archive.unpacked(url) ?? url) : url   // a Takeout .zip opened again
         let path = url.standardizedFileURL.path
         let inside = Set(MailboxSource.mailboxes(in: url).map(\.standardizedFileURL.path))   // a folder opened again
         return models.first { m in
