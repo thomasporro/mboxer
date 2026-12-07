@@ -338,7 +338,7 @@ final class AppModel {
         let all = idx.messages
         Task { [weak self] in   // ~0.3 s on 21k messages: after the list shows, so opening doesn't wait for it
             let people = await Task.detached(priority: .utility) { () -> People in
-                let t = Date(), people = People(all)
+                let t = Date(), people = People(all, fixes: PeopleFixes.load())
                 if PerfProbe.mode != nil || ProcessInfo.processInfo.environment["MBOXVIEWER_PEOPLE_TEST"] != nil {
                     let g = Date()
                     _ = People.grouped(people.all)
@@ -535,6 +535,9 @@ final class AppModel {
         galleryShown = items.filter { ids.contains($0.message) && (kind == nil || $0.kind == kind) }
         gallerySelection.formIntersection(galleryShown.map(\.id))
     }
+
+    /// After a hand fix in People (S-103): regroup the addresses already counted.
+    func regroupPeople(_ fixes: PeopleFixes) { people = people.regrouped(fixes) }
 
     /// The attachment as it is in its email (decoded off the main thread by the caller).
     nonisolated static func part(_ item: GalleryItem, in file: MboxFile, _ meta: MessageMeta) -> MimePart? {

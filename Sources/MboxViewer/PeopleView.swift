@@ -54,8 +54,14 @@ private struct PeopleList: NSViewRepresentable {
         table.delegate = context.coordinator
         table.target = context.coordinator
         table.doubleAction = #selector(Coordinator.showMessages)
+        table.allowsMultipleSelection = true   // select several, then Merge People (the keyboard way to merge)
+        table.registerForDraggedTypes([Coordinator.dragType])
+        table.setDraggingSourceOperationMask(.move, forLocal: true)
         let menu = NSMenu()
         menu.addItem(withTitle: "Show Messages", action: #selector(Coordinator.showMessages), keyEquivalent: "").target = context.coordinator
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Split into Own Person", action: #selector(Coordinator.split), keyEquivalent: "").target = context.coordinator
+        menu.addItem(withTitle: "Merge People", action: #selector(Coordinator.merge), keyEquivalent: "").target = context.coordinator
         table.menu = menu
         context.coordinator.table = table
         let scroll = NSScrollView()
@@ -72,7 +78,9 @@ private struct PeopleList: NSViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate {
+    final class Coordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuItemValidation {
+        static let dragType = NSPasteboard.PasteboardType("local.mboxviewer.person")
+
         /// An outline item: AppKit tracks rows by object identity.
         final class Node {
             let person: Person
@@ -190,6 +198,67 @@ private struct PeopleList: NSViewRepresentable {
         }
 
         func outlineView(_ outlineView: NSOutlineView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) { resort() }
+
+        // MARK: hand fixes (S-103)
+
+        /// The right-clicked row, or the selection when the click is inside it.
+        private var menuNodes: [Node] {
+            guard let table else { return [] }
+            let r = table.clickedRow
+            let rows = r < 0 || table.selectedRowIndexes.contains(r) ? table.selectedRowIndexes : IndexSet(integer: r)
+            return rows.compactMap { table.item(atRow: $0) as? Node }
+        }
+
+        func validateMenuItem(_ item: NSMenuItem) -> Bool {
+            let nodes = menuNodes
+            switch item.action {
+            case #selector(split): return nodes.count == 1 && table?.parent(forItem: nodes[0]) != nil
+            case #selector(merge):
+                item.title = nodes.count > 1 ? "Merge \(nodes.count) People" : "Merge People"
+                return nodes.count > 1
+            default: return true
+            }
+        }
+
+        @objc func split() {
+            guard let node = menuNodes.first else { return }
+            model?.splitPerson(node.person.address, undo: table?.undoManager)
+        }
+
+        /// Into the selected person with the most messages.
+        @objc func merge() {
+            let people = menuNodes.map(\.person)
+            guard let target = people.max(by: { $0.messages < $1.messages }) else { return }
+            model?.mergePeople(people, into: target, undo: table?.undoManager)
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> NSPasteboardWriting? {
+            guard let node = item as? Node else { return nil }
+            let p = NSPasteboardItem()
+            p.setString(node.person.id, forType: Self.dragType)
+            return p
+        }
+
+        /// A drop lands on a person (a row's own person, when dropped on one of its addresses).
+        func outlineView(_ outlineView: NSOutlineView, validateDrop info: NSDraggingInfo, proposedItem item: Any?,
+                         proposedChildIndex index: Int) -> NSDragOperation {
+            guard info.draggingSource as? NSOutlineView === outlineView, var target = item as? Node else { return [] }
+            if let parent = outlineView.parent(forItem: target) as? Node { target = parent }
+            let ids = Set(target.addresses.map(\.person.id) + [target.person.id])
+            guard !dragged(info).contains(where: ids.contains) else { return [] }
+            outlineView.setDropItem(target, dropChildIndex: NSOutlineViewDropOnItemIndex)
+            return .move
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, acceptDrop info: NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
+            guard let target = item as? Node, let model else { return false }
+            model.mergePeople(dragged(info).compactMap(model.people.find), into: target.person, undo: outlineView.undoManager)
+            return true
+        }
+
+        private func dragged(_ info: NSDraggingInfo) -> [String] {
+            info.draggingPasteboard.pasteboardItems?.compactMap { $0.string(forType: Self.dragType) } ?? []
+        }
 
         /// Double-click, or Show Messages in the right-click menu, on the clicked row.
         @objc func showMessages() {

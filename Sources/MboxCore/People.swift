@@ -26,7 +26,7 @@ public struct People: Sendable {
     public let persons: [Person]
     static let groupPrefix = "person:"
 
-    public init(_ messages: [MessageMeta] = []) {
+    public init(_ messages: [MessageMeta] = [], fixes: PeopleFixes = PeopleFixes()) {
         var byAddress: [String: (name: String, address: String, sent: Int, received: Int, last: Date?, years: [Int: Int], names: Set<String>)] = [:]
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
@@ -52,20 +52,38 @@ public struct People: Sendable {
                    nameKey: MboxSearch.normalize($0.name), addressKey: $0.address.lowercased(), names: $0.names.count)
         }
         .sorted(by: Self.mostFirst)
-        persons = Self.grouped(all)
+        persons = Self.grouped(all, fixes: fixes)
     }
+
+    private init(all: [Person], persons: [Person]) { (self.all, self.persons) = (all, persons) }
+
+    /// The same addresses grouped again after a hand fix: no messages are read (S-103).
+    public func regrouped(_ fixes: PeopleFixes) -> People { People(all: all, persons: Self.grouped(all, fixes: fixes)) }
 
     static func mostFirst(_ a: Person, _ b: Person) -> Bool { (a.messages, b.address) > (b.messages, a.address) }
 
     /// Addresses that share a display name of two or more words (in any order, accents and case folded) become one
     /// person. Role addresses (`info@`, `noreply@`, …) and addresses seen under 3+ names (shared inboxes) stay apart.
-    public static func grouped(_ all: [Person]) -> [Person] {
-        var groups: [String: [Int]] = [:]
-        for (i, p) in all.enumerated() where p.names < 3 && !isRole(p.addressKey) {
-            if let k = groupKey(p.nameKey) { groups[k, default: []].append(i) }
+    /// Hand fixes come last: a split address stays alone, a merged one joins the person it was dropped on.
+    public static func grouped(_ all: [Person], fixes: PeopleFixes = PeopleFixes()) -> [Person] {
+        var key: [Int: String] = [:]
+        for (i, p) in all.enumerated() where p.names < 3 && !isRole(p.addressKey) && !fixes.split.contains(p.addressKey) {
+            key[i] = groupKey(p.nameKey)
         }
+        if !fixes.merged.isEmpty {
+            let index = Dictionary(all.enumerated().map { ($1.addressKey, $0) }, uniquingKeysWith: { a, _ in a })
+            for a in fixes.merged.keys.sorted() {
+                guard let i = index[a], let target = fixes.root(of: a), let j = index[target] else { continue }
+                let k = key[j] ?? "=" + target
+                key[j] = k
+                key[i] = k
+            }
+        }
+        var groups: [String: [Int]] = [:]
+        for (i, k) in key { groups[k, default: []].append(i) }
         var out: [Person] = [], taken = Set<Int>()
         for (key, members) in groups where members.count > 1 {
+            let members = members.sorted()   // `all` order: most messages first
             taken.formUnion(members)
             let parts = members.map { all[$0] }   // `all` is most messages first, so the first is the main address
             var perYear: [Int: Int] = [:]
@@ -169,5 +187,48 @@ public struct PeopleCompletion: Equatable, Sendable {
     public func completed(with p: Person) -> String {
         let value = byName ? (p.name.contains(" ") ? "\"\(p.name)\"" : p.name) : p.address
         return head + prefix + value + " "
+    }
+}
+
+/// Hand fixes to the People grouping (S-103). Saved as `people.json` beside the indexes, never in a mailbox, so they
+/// survive a reindex and apply to every mailbox. Addresses are stored lowercased.
+public struct PeopleFixes: Codable, Equatable, Sendable {
+    /// Addresses kept out of any person.
+    public var split: Set<String> = []
+    /// Address → the address of the person it was merged into.
+    public var merged: [String: String] = [:]
+
+    public init() {}
+
+    public mutating func split(_ address: String) {
+        let a = address.lowercased()
+        merged[a] = nil
+        split.insert(a)
+    }
+
+    public mutating func merge(_ address: String, into other: String) {
+        let a = address.lowercased(), b = other.lowercased()
+        guard a != b, root(of: b) != a else { return }   // no loops
+        split.remove(a)
+        merged[a] = b
+    }
+
+    /// The address a chain of merges ends at.
+    func root(of address: String) -> String? {
+        var a = merged[address], seen: Set<String> = [address]
+        while let b = a, let next = merged[b], seen.insert(b).inserted { a = next }
+        return a
+    }
+
+    public static var url: URL { IndexStore.directory.appendingPathComponent(fileName) }
+    static let fileName = "people.json"
+
+    public static func load(from url: URL = url) -> PeopleFixes {
+        (try? JSONDecoder().decode(Self.self, from: Data(contentsOf: url))) ?? PeopleFixes()
+    }
+
+    public func save(to url: URL = url) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(self).write(to: url, options: .atomic)
     }
 }

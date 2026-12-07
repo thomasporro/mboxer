@@ -95,3 +95,12 @@ is malloc high water and SwiftUI keeping rendered layers of cells LazyVGrid has 
 | People index | 330–334 ms, of which grouping 4 ms (1,485 addresses into 1,393 people) | grouping under +10 %: met (+1.2 %) |
 | Open People | one stall of 129 ms | 100 ms: **over**, same first-layout cost as before (S-111) |
 | Select 20 rows / scroll 60 pages / sort by name | stall max 35 / 42 / 75 ms | 100 ms: met |
+
+## S-103 Fix a wrong grouping 2026-12-07
+`MBOXVIEWER_PEOPLE_TEST=1` (self-check: split, merge, then undo each restores the grouping it started from).
+| Measure | Result | Target |
+| --- | --- | --- |
+| Regroup after a fix | 4 ms (no messages read) | no rebuild: met |
+| Split / merge / undo on screen | stall max 82–114 ms | 100 ms: **borderline** |
+The stall is AppKit work, not the fix: about 40 ms laying out the window and 25 ms rebuilding the visible rows after
+`reloadData`, the same as clicking a sort column (68–75 ms). Next to try, with S-111: reload only the changed rows.

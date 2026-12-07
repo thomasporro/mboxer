@@ -82,6 +82,24 @@ enum PerfProbe {
             t.sortDescriptors = [d]
             try? await Task.sleep(for: .milliseconds(200))
         }
+        // S-103: split, merge and undo each give back the grouping they started from.
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        func fix(_ name: String, _ run: () -> Void) async {
+            let before = model.people.persons
+            await step(name) {
+                undo.beginUndoGrouping(); run(); undo.endUndoGrouping()
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            let changed = model.people.persons != before
+            await step("undo " + name) { undo.undo(); try? await Task.sleep(for: .milliseconds(200)) }
+            log("\(name): \(changed ? "changed" : "NOT CHANGED"), undo \(model.people.persons == before ? "restored" : "DID NOT RESTORE")")
+        }
+        if let group = model.people.persons.first(where: { !$0.addresses.isEmpty }), let last = group.addresses.last {
+            await fix("split") { model.splitPerson(last.address, undo: undo) }
+        }
+        let two = Array(model.people.persons.prefix(2))
+        if two.count == 2 { await fix("merge") { model.mergePeople(two, into: two[0], undo: undo) } }
         log("TYPETEST done")
         exit(0)
     }

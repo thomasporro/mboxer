@@ -52,3 +52,35 @@ private func meta(_ i: Int, from: String, to: String = "me@example.com", year: I
     #expect(Date().timeIntervalSince(t) < limit)
     #expect(people.persons.count == 5)   // four names, plus me@example.com as the recipient
 }
+
+// S-103: hand fixes.
+@Test func splitAndMergeFixesRegroupWithoutReadingMail() throws {
+    let people = People([
+        meta(0, from: "Mario Rossi <mario@work.it>"),
+        meta(1, from: "Mario Rossi <mario@home.it>"),
+        meta(2, from: "Il Capo <boss@work.it>"),
+        meta(3, from: "Anna <anna@x.it>"),
+    ])
+    #expect(people.persons.count == 4)   // Mario, the boss, Anna, me
+    var fixes = PeopleFixes()
+    fixes.split("MARIO@home.it")
+    var p = people.regrouped(fixes)
+    #expect(p.persons.allSatisfy { $0.addresses.isEmpty })
+    fixes.merge("boss@work.it", into: "mario@work.it")              // joins Mario's person, without mario@home.it
+    p = people.regrouped(fixes)
+    let mario = try #require(p.persons.first { !$0.addresses.isEmpty })
+    #expect(Set(mario.addresses.map(\.address)) == ["mario@work.it", "boss@work.it"])
+    fixes.merge("mario@home.it", into: "boss@work.it")              // a chain ends at mario@work.it; the merge undoes the split
+    fixes.merge("anna@x.it", into: "me@example.com")                 // two loose addresses become a person
+    fixes.merge("me@example.com", into: "anna@x.it")                 // a loop is refused
+    p = people.regrouped(fixes)
+    #expect(p.persons.count == 2)
+    #expect(p.persons.first { $0.addresses.count == 3 }?.messages == 3)
+    #expect(p.all == people.all)
+
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("people-\(UUID().uuidString).json")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try fixes.save(to: url)
+    #expect(PeopleFixes.load(from: url) == fixes)
+    #expect(People([meta(0, from: "Mario Rossi <mario@work.it>")], fixes: fixes).persons.count == 2)   // fixes for absent addresses are ignored
+}
