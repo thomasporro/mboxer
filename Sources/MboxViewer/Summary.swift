@@ -4,17 +4,21 @@ import SwiftUI
 
 /// Summarise (S-108): on this Mac only, with Apple's on-device model. Private Cloud Compute and other models are not used.
 enum Summarise {
-    /// Nil hides Summarise (macOS before 26, or a Mac that can't run Apple Intelligence). Otherwise whether it can run
-    /// now, and a menu title saying why not.
-    @MainActor static var state: (enabled: Bool, title: String)? {
+    /// Nil hides Summarise and Ask (macOS before 26, or a Mac that can't run Apple Intelligence). Otherwise whether they
+    /// can run now, and why not, for the menu title.
+    @MainActor static var state: (enabled: Bool, why: String?)? {
         guard #available(macOS 26, *) else { return nil }
         switch SystemLanguageModel.default.availability {
-        case .available: return (true, "Summarise")
+        case .available: return (true, nil)
         case .unavailable(.deviceNotEligible): return nil
-        case .unavailable(.appleIntelligenceNotEnabled): return (false, "Summarise (turn on Apple Intelligence in System Settings)")
-        case .unavailable(.modelNotReady): return (false, "Summarise (Apple Intelligence is still downloading)")
-        case .unavailable: return (false, "Summarise (Apple Intelligence isn't available)")
+        case .unavailable(.appleIntelligenceNotEnabled): return (false, "turn on Apple Intelligence in System Settings")
+        case .unavailable(.modelNotReady): return (false, "Apple Intelligence is still downloading")
+        case .unavailable: return (false, "Apple Intelligence isn't available")
         }
+    }
+
+    @MainActor static func title(_ name: String) -> String? {
+        state.map { s in s.why.map { "\(name) (\($0))" } ?? name }
     }
 
     static let refused = "This conversation can't be summarised."
@@ -30,7 +34,7 @@ enum Summariser {
     /// The summary as it grows. Long conversations are summarised in parts that fit the model, then merged.
     static func stream(_ emails: [String]) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
-            let task = Task {
+            let task = Task.detached {   // not on the main actor: the first session loads the model synchronously
                 do {
                     let model = SystemLanguageModel.default
                     let budget = model.contextSize - 1_200   // instructions and the answer
@@ -72,9 +76,9 @@ enum Summariser {
         return text.utf8.count / 3 + 1   // shortcut: rough count before macOS 26.4, which has no token counter
     }
 
-    static func message(for error: Error) -> String {
-        if case LanguageModelSession.GenerationError.guardrailViolation = error { return Summarise.refused }
-        if case LanguageModelSession.GenerationError.refusal = error { return Summarise.refused }
+    static func message(for error: Error, refused: String = Summarise.refused) -> String {
+        if case LanguageModelSession.GenerationError.guardrailViolation = error { return refused }
+        if case LanguageModelSession.GenerationError.refusal = error { return refused }
         return "Couldn't summarise: \(error.localizedDescription)"
     }
 }

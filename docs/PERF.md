@@ -129,3 +129,17 @@ Parsed from the headers of the emails shown in the reader only; no index or list
 | 40 emails, 112k chars (in parts, then merged) | **20.99 s** | 23.46 s | 259 → 261 MB | 13 ms |
 Target 2 s to first words: met for 9 of 10. All finished, no refusals; changing the selection closes a running summary.
 Next to try for long threads: show the newest part's summary first while older parts run.
+
+## S-109 Ask the archive 2026-12-07
+`MBOXVIEWER_PERF=ask`: 10 generic questions (English and Italian). Logged: the search each became, how many emails it
+found, times. Answers and emails are not logged; checking them against a hand search is left to the user.
+| Measure | Result | Target |
+| --- | --- | --- |
+| Question → filter | 0.8–1.9 s | |
+| The search itself (person:, words, dates, body index) | 38–199 ms | S-005 300 ms: met |
+| To the end of the answer | 1.9–4.5 s | |
+| Questions that found emails | 10 of 10 (first prompt: 4 of 10, dates invented for "last"; fixed in the prompt and by relaxing) | |
+| Refusals | 0 of 10 | |
+| Main-thread stall | one of 175–224 ms on the first model use of a session, then ≤ 6 ms | 100 ms: **over once** |
+The first-use stall (S-108 too) is Core Animation waiting on the window server (`CA::Context::synchronize`) while the system
+loads the model, not app code; sessions already run off the main actor.

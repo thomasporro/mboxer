@@ -23,7 +23,7 @@ enum Snapshot {
     }
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
     static let openWelcome = Notification.Name("MboxViewerSnapshotOpenWelcome")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery", "trust", "trust-warn", "summary"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery", "trust", "trust-warn", "summary", "ask"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
     nonisolated(unsafe) static var openDelivery = false   // "trust": the reader's Delivery section starts open
@@ -76,6 +76,15 @@ enum Snapshot {
                 switch page {
                 case "trust": model.selection = Set(model.filtered.first { $0.subject == "Preventivo cucina" }.map { [$0.id] } ?? [])
                 case "trust-warn": model.selection = Set(ids.prefix(1))
+                case "ask":   // a canned answer: snapshots never run the model
+                    model.selection = []
+                    if let m = model.filtered.first(where: { $0.subject == "Fattura novembre" }) {
+                        model.ask = AppModel.Ask(question: "When did Luca send the November invoice?", query: "person:luca fattura OR invoice",
+                                                 sources: [AppModel.AskSource(id: m.id, from: m.sender, subject: m.subject, date: m.date,
+                                                                              snippet: "In allegato la fattura di novembre.")],
+                                                 answer: "Luca Bianchi sent the November invoice on Thursday, as a PDF attachment [1].")
+                    }
+                    model.showAsk = true
                 case "summary":   // a canned summary: snapshots never run the model
                     model.selection = Set(model.filtered.first { $0.subject == "Preventivo cucina" }.map { [$0.id] } ?? [])
                     for _ in 0 ..< 30 where model.shownItems.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
@@ -118,6 +127,7 @@ enum Snapshot {
                 welcome?.close()
                 model.showSearchOptions = false
                 model.savedSearchSheet = nil
+                model.showAsk = false
                 if page == "indexing" || page == "unpacking" { model.close() }
                 if let second { Workspace.shared.close(second) }
             }

@@ -62,6 +62,7 @@ struct ContentView: View {
         }
         .quickLookPreview($model.previewURL)
         .sheet(item: $model.savedSearchSheet) { SaveSearchSheet(mode: $0) }
+        .sheet(isPresented: $model.showAsk) { AskSheet() }
         .onAppear {   // test hook: MBOXVIEWER_SETTINGS=<tab> opens Settings on that tab
             if ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS"] != nil { openSettings() }
         }
