@@ -58,9 +58,9 @@ enum PerfProbe {
             let s = watch.summary()
             log(String(format: "%@: stall max %.0f ms, >50 ms: %d, >16 ms: %d", name, s.max * 1000, s.over50, s.over16))
         }
-        await step("open People (\(model.people.all.count) people)") { model.showPeople = true }
+        await step("open People (\(model.people.persons.count) people)") { model.showPeople = true }
         await step("select 20 rows") {
-            for p in model.people.all.prefix(40).enumerated() where p.offset % 2 == 0 {
+            for p in model.people.persons.prefix(40).enumerated() where p.offset % 2 == 0 {
                 model.selectedPerson = p.element.id
                 try? await Task.sleep(for: .milliseconds(60))
             }

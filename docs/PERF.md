@@ -87,3 +87,11 @@ about −50 MB) and a 24 MB cache instead of 64 MB. Without any thumbnails the g
 alone +35 MB. No gain from: an autorelease pool (kept, it is cheap), `malloc_zone_pressure_relief`, CGPDF instead of
 PDFKit, `kCGImageSourceShouldCache: false`, 3 instead of 6 decodes at once (kept 3), hiding off-screen cells. The rest
 is malloc high water and SwiftUI keeping rendered layers of cells LazyVGrid has created.
+
+## S-102 One person, many addresses 2026-12-07
+`MBOXVIEWER_PEOPLE_TEST=1`, two runs.
+| Measure | Result | Target |
+| --- | --- | --- |
+| People index | 330–334 ms, of which grouping 4 ms (1,485 addresses into 1,393 people) | grouping under +10 %: met (+1.2 %) |
+| Open People | one stall of 129 ms | 100 ms: **over**, same first-layout cost as before (S-111) |
+| Select 20 rows / scroll 60 pages / sort by name | stall max 35 / 42 / 75 ms | 100 ms: met |
