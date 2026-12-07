@@ -13,31 +13,32 @@ struct GalleryView: View {
     static let cell: CGFloat = 132
 
     var body: some View {
-        @Bindable var model = model
         content
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: Space.sm) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Attachments").scaledFont(.headline).lineLimit(1)
-                        Text(model.galleryItems == nil || !galleryOn ? " " : "^[\(model.galleryShown.count) file](inflect: true)")
-                            .scaledFont(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    HStack(spacing: Space.sm) {   // Save beside the title, the kind picker below: fits a half-screen window (S-113)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Attachments").scaledFont(.headline).lineLimit(1)
+                            Text(model.galleryItems == nil || !galleryOn ? " " : "^[\(model.galleryShown.count) file](inflect: true)")
+                                .scaledFont(.caption).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        Spacer(minLength: 0)
+                        if galleryOn {
+                            Button(model.gallerySelection.isEmpty ? "Save All…" : "Save \(model.gallerySelection.count.formatted())…") {
+                                model.saveGalleryItems(model.gallerySelection.isEmpty ? nil : model.gallerySelection)
+                            }
+                            .controlSize(.small)
+                            .disabled(model.galleryShown.isEmpty || model.exportProgress != nil)
+                            .help("Copy these files to a folder, each dated like its email")
+                        }
                     }
-                    if galleryOn { HStack(spacing: Space.sm) {
-                    Picker("Kind", selection: $model.galleryKind) {
-                        Text("All").tag(GalleryItem.Kind?.none)
-                        Text("Photos").tag(GalleryItem.Kind?.some(.photo))
-                        Text("Documents").tag(GalleryItem.Kind?.some(.document))
-                        Text("Other").tag(GalleryItem.Kind?.some(.other))
+                    if galleryOn {
+                        ViewThatFits(in: .horizontal) {
+                            kindPicker.pickerStyle(.segmented).fixedSize()
+                            kindPicker.pickerStyle(.menu).fixedSize()
+                        }
+                        .labelsHidden().controlSize(.small)
                     }
-                    .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
-                    Spacer()
-                    Button(model.gallerySelection.isEmpty ? "Save All…" : "Save \(model.gallerySelection.count.formatted())…") {
-                        model.saveGalleryItems(model.gallerySelection.isEmpty ? nil : model.gallerySelection)
-                    }
-                    .controlSize(.small)
-                    .disabled(model.galleryShown.isEmpty || model.exportProgress != nil)
-                    .help("Copy these files to a folder, each dated like its email")
-                    } }
                 }
                 .padding(.horizontal, Space.md)
                 .padding(.vertical, Space.sm)
@@ -45,6 +46,16 @@ struct GalleryView: View {
                 .background(.background)
             }
             .paneCard()
+    }
+
+    private var kindPicker: some View {
+        @Bindable var model = model
+        return Picker("Kind", selection: $model.galleryKind) {
+            Text("All").tag(GalleryItem.Kind?.none)
+            Text("Photos").tag(GalleryItem.Kind?.some(.photo))
+            Text("Documents").tag(GalleryItem.Kind?.some(.document))
+            Text("Other").tag(GalleryItem.Kind?.some(.other))
+        }
     }
 
     @ViewBuilder var content: some View {

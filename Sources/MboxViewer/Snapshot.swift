@@ -23,7 +23,7 @@ enum Snapshot {
     }
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
     static let openWelcome = Notification.Name("MboxViewerSnapshotOpenWelcome")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "trust", "trust-warn", "summary", "ask"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "trust", "trust-warn", "summary", "ask"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
     nonisolated(unsafe) static var openDelivery = false   // "trust": the reader's Delivery section starts open
@@ -113,6 +113,8 @@ enum Snapshot {
                     while second?.indexing == true { try? await Task.sleep(for: .milliseconds(100)) }
                     Workspace.shared.current = model
                 }
+                let fullSize = mainWindow?.contentLayoutRect.size
+                if page == "gallery-narrow" { mainWindow?.setContentSize(NSSize(width: 900, height: fullSize?.height ?? 860)) }   // the window's minimum (S-113)
                 try? await Task.sleep(for: .milliseconds(1500))   // let lists, web views and glass settle
                 let main = mainWindow
                 let settings = NSApp.windows.first { $0.isVisible && $0 !== main && $0.frame.width > 200 && $0.title != WelcomeView.title }
@@ -122,6 +124,7 @@ enum Snapshot {
                 let window = page == "settings" ? settings : page == "search-options" ? popover : page == "original" ? original
                     : page == "welcome" ? welcome : main
                 if let window { capture(window, "\(dir)/\(page)-\(mode).png") } else { log("SNAPSHOT \(page)-\(mode): no window; \(NSApp.windows.map { "\(type(of: $0)) \($0.title) vis=\($0.isVisible) main=\($0.canBecomeMain)" })") }
+                if page == "gallery-narrow", let fullSize { mainWindow?.setContentSize(fullSize) }
                 settings?.close()
                 original?.close()
                 welcome?.close()
