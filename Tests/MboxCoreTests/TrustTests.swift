@@ -81,3 +81,9 @@ private let paypal = """
     for _ in 0 ..< 1_000 { _ = Trust.verdict(h); _ = Trust.route(h) }
     #expect(Date().timeIntervalSince(t) < (_isDebugAssertConfiguration() ? 2 : 0.5))   // under 2 ms per email in debug
 }
+
+@Test func checksListEachMethodOnceInOrder() {
+    let h = headers("Authentication-Results: mx.google.com; dmarc=fail header.from=b.com; dkim=fail header.d=x.com; dkim=pass header.d=b.com; spf=softfail smtp.mailfrom=a@b.com\nFrom: a@b.com")
+    #expect(Trust.checks(h).map { "\($0.name) \($0.result)" } == ["SPF softfail", "DKIM pass", "DMARC fail"])
+    #expect(Trust.checks(headers("From: a@b.com")).isEmpty)
+}
