@@ -7,7 +7,9 @@ public enum IndexStore {
     static let magic: UInt64 = 0x4D42_5649_4458_3035  // "MBVIDX05": charset supersets, RFC 2231 continued names (S-069)
 
     public static var directory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        // Perf runs (scripts/perf.sh) index into a scratch folder, so a cold run never deletes the user's caches.
+        if let dir = ProcessInfo.processInfo.environment["MBOXVIEWER_INDEX_DIR"] { return URL(fileURLWithPath: dir, isDirectory: true) }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("MboxViewer/Indexes", isDirectory: true)
     }
 

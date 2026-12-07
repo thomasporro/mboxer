@@ -141,6 +141,7 @@ final class AppModel {
     @ObservationIgnored private var textHits: [String: Set<Int>] = [:]   // body-index hits per search word, kept while typing
     @ObservationIgnored private var bodyIndex: BodyIndex?
     @ObservationIgnored private var attachmentIndex: BodyIndex?
+    @ObservationIgnored private(set) var textIndexesDone = false   // body and attachment text indexes finished (PerfProbe)
     @ObservationIgnored private var bodyIndexFlag: CancelFlag?
     @ObservationIgnored private var bodySearchTask: Task<Void, Never>?
     @ObservationIgnored var exportFlag: CancelFlag?   // the running .eml export (AppModel+Actions)
@@ -229,6 +230,7 @@ final class AppModel {
         let flag = CancelFlag()
         openFlag = flag
         let order = sortOrder
+        PerfProbe.openStarted = Date()
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 let t0 = Date()
@@ -319,6 +321,7 @@ final class AppModel {
         if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH"] { searchText = q }
         if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_TYPE_TEST"] { Task { await PerfProbe.typeTest(self, query: q) } }
         if ProcessInfo.processInfo.environment["MBOXVIEWER_PEOPLE_TEST"] != nil { Task { await PerfProbe.peopleTest(self) } }
+        if let mode = PerfProbe.mode { Task { await PerfProbe.run(self, mode: mode, opened: info) } }
         if ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH_OPTIONS"] != nil {
             Task { try? await Task.sleep(for: .seconds(1)); showSearchOptions = true }
         }
@@ -431,6 +434,7 @@ final class AppModel {
         let flag = CancelFlag()
         bodyIndexFlag = flag
         bodyIndexProgress = 0
+        textIndexesDone = false
         Task.detached(priority: .utility) { [weak self] in
             let idx = BodyIndex.load(for: f, expectedCount: metas.count)
                 ?? (try? BodyIndex.build(f, metas, progress: { p in
@@ -459,6 +463,7 @@ final class AppModel {
 
     private func finishAttachmentIndex(_ idx: BodyIndex?, _ flag: CancelFlag) {
         guard !flag.cancelled else { return }
+        textIndexesDone = true
         attachmentIndex = idx
         attachmentIndexProgress = nil
         textHits = [:]   // plain words now match attachment text too
@@ -470,6 +475,7 @@ final class AppModel {
         guard !flag.cancelled else { return }
         bodyIndex = idx
         bodyIndexProgress = nil
+        if idx == nil { textIndexesDone = true }   // the attachment index never starts
         if idx == nil { info = "Message text search unavailable" }   // headers still search; no need to interrupt
         scheduleBodySearch()
         refilter()
