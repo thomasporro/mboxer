@@ -429,13 +429,46 @@ public enum MIME {
 
     // MARK: HTML
 
+    /// Readable text of an HTML body (row previews, search, attachment text): no comments, styles or tags, every
+    /// entity decoded, runs of spaces collapsed. Comments go first: Outlook's `<!--[if mso]>…<![endif]-->` holds `>`.
     public static func stripTags(_ html: String) -> String {
-        var s = html.replacingOccurrences(of: "(?is)<(style|script|head)\\b[^>]*>.*?</\\1>", with: " ", options: .regularExpression)
+        var s = html.replacingOccurrences(of: "(?s)<!--.*?(-->|$)", with: " ", options: .regularExpression)
+        s = s.replacingOccurrences(of: "(?is)<(style|script|head|title)\\b[^>]*>.*?</\\1\\s*>", with: " ", options: .regularExpression)
         s = s.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
-        for (e, r) in [("&nbsp;", " "), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&amp;", "&")] {
-            s = s.replacingOccurrences(of: e, with: r)
+        s = decodeEntities(s)
+        return s.replacingOccurrences(of: "[ \\t\\x{00A0}\\x{200B}\\x{200C}\\x{034F}\\x{FEFF}\\x{00AD}]+", with: " ", options: .regularExpression)
+    }
+
+    static let namedEntities: [String: String] = [
+        "nbsp": " ", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "amp": "&", "zwnj": "", "zwj": "", "shy": "",
+        "rsquo": "’", "lsquo": "‘", "rdquo": "”", "ldquo": "“", "ndash": "–", "mdash": "—", "hellip": "…", "bull": "•",
+        "middot": "·", "euro": "€", "copy": "©", "reg": "®", "trade": "™", "laquo": "«", "raquo": "»", "deg": "°",
+        "agrave": "à", "egrave": "è", "eacute": "é", "igrave": "ì", "ograve": "ò", "ugrave": "ù", "Agrave": "À",
+        "Egrave": "È", "Eacute": "É", "ccedil": "ç", "auml": "ä", "ouml": "ö", "uuml": "ü", "szlig": "ß", "ntilde": "ñ",
+    ]
+
+    /// `&#160;`, `&#x2019;` and the common named entities; unknown names stay as written.
+    public static func decodeEntities(_ s: String) -> String {
+        guard s.contains("&") else { return s }
+        var out = ""
+        out.reserveCapacity(s.utf8.count)
+        var i = s.startIndex
+        while let amp = s[i...].firstIndex(of: "&") {
+            out += s[i..<amp]
+            guard let semi = s[amp...].prefix(12).firstIndex(of: ";") else { out += "&"; i = s.index(after: amp); continue }
+            let name = s[s.index(after: amp)..<semi]
+            var decoded: String?
+            if name.hasPrefix("#x") || name.hasPrefix("#X") {
+                decoded = UInt32(name.dropFirst(2), radix: 16).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
+            } else if name.hasPrefix("#") {
+                decoded = UInt32(name.dropFirst()).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
+            } else {
+                decoded = namedEntities[String(name)]
+            }
+            if let decoded { out += decoded; i = s.index(after: semi) } else { out += "&"; i = s.index(after: amp) }
         }
-        return s
+        out += s[i...]
+        return out
     }
 
     /// Inlines cid: images as data: URLs and prepends a CSP that blocks every remote load and all scripts.
