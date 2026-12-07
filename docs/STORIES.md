@@ -1132,6 +1132,15 @@ Acceptance:
 - [snapshot] Selected unread row, light and dark: the dot is inside the highlight, left of the avatar.
 Status: done (row gets a 12 pt leading gutter)
 
+### S-094 Reader fills the pane on emails that size their body
+As the user, an email whose HTML gives its own `<body>` a width (a Facebook developer alert: `max-width:700px`) still
+fills the reader, and its cards and background reach the right edge.
+Screens: conversation
+Acceptance:
+- [self] Email 133 of the user's mailbox (Facebook "New Developer Alert") fills the reader width.
+- [self] Emails whose CSS targets their own body class keep their styling (1,069 in the user's mailbox).
+Status: done (the page's html/body pin max-width, display, position, float, transform; print/PDF too)
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
