@@ -1117,6 +1117,21 @@ Acceptance:
 - [snapshot] Default overlay scrollers: no change.
 Status: done (page keeps `scrollbar-gutter: stable`, the space the header already reserves)
 
+### S-092 Teams previews read as words
+As the user, a Microsoft Teams notification's preview shows its text, not rows of `&#160;`.
+Screens: list
+Acceptance:
+- [self] `&#160;` followed by U+200C (as Teams writes it) decodes; test `entityFollowedByAJoinerDecodes`.
+- [self] The three real Teams emails from the user's mailbox give previews without `&#`.
+Status: done (entities decoded by Unicode scalar; body index version 4)
+
+### S-093 Unread dot inside the selected row
+As the user, the unread dot sits inside a selected row's highlight, not over its left edge.
+Screens: conversation
+Acceptance:
+- [snapshot] Selected unread row, light and dark: the dot is inside the highlight, left of the avatar.
+Status: done (row gets a 12 pt leading gutter)
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).

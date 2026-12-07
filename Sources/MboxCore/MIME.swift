@@ -448,27 +448,32 @@ public enum MIME {
     ]
 
     /// `&#160;`, `&#x2019;` and the common named entities; unknown names stay as written.
+    /// Works on Unicode scalars: a `;` followed by a joiner (Teams puts U+200C after every `&#160;`) is one Character.
     public static func decodeEntities(_ s: String) -> String {
-        guard s.contains("&") else { return s }
-        var out = ""
-        out.reserveCapacity(s.utf8.count)
-        var i = s.startIndex
-        while let amp = s[i...].firstIndex(of: "&") {
-            out += s[i..<amp]
-            guard let semi = s[amp...].prefix(12).firstIndex(of: ";") else { out += "&"; i = s.index(after: amp); continue }
-            let name = s[s.index(after: amp)..<semi]
-            var decoded: String?
+        let u = s.unicodeScalars
+        guard u.contains("&") else { return s }
+        var out = String.UnicodeScalarView()
+        var i = u.startIndex
+        while let amp = u[i...].firstIndex(of: "&") {
+            out.append(contentsOf: u[i..<amp])
+            guard let semi = u[amp...].prefix(12).firstIndex(of: ";") else { out.append("&"); i = u.index(after: amp); continue }
+            let name = String(String.UnicodeScalarView(u[u.index(after: amp)..<semi]))
+            var decoded: Unicode.Scalar?
             if name.hasPrefix("#x") || name.hasPrefix("#X") {
-                decoded = UInt32(name.dropFirst(2), radix: 16).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
+                decoded = UInt32(name.dropFirst(2), radix: 16).flatMap(Unicode.Scalar.init)
             } else if name.hasPrefix("#") {
-                decoded = UInt32(name.dropFirst()).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
-            } else {
-                decoded = namedEntities[String(name)]
+                decoded = UInt32(name.dropFirst()).flatMap(Unicode.Scalar.init)
             }
-            if let decoded { out += decoded; i = s.index(after: semi) } else { out += "&"; i = s.index(after: amp) }
+            if let decoded {
+                out.append(decoded); i = u.index(after: semi)
+            } else if let named = namedEntities[name] {
+                out.append(contentsOf: named.unicodeScalars); i = u.index(after: semi)
+            } else {
+                out.append("&"); i = u.index(after: amp)
+            }
         }
-        out += s[i...]
-        return out
+        out.append(contentsOf: u[i...])
+        return String(out)
     }
 
     /// Inlines cid: images as data: URLs and prepends a CSP that blocks every remote load and all scripts.
