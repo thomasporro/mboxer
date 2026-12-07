@@ -117,6 +117,10 @@ struct AppCommands: Commands {
                 }
             }
             .disabled(model.recentMailboxes.isEmpty)
+            Divider()
+            Button("Close Mailbox") { workspace.close(workspace.current) }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
+                .disabled(!workspace.hasOpenMailbox)
         }
         CommandGroup(replacing: .saveItem) {
             Button("Save Search…") { model.savedSearchSheet = .save }
