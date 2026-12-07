@@ -5,7 +5,10 @@ Three targets plus two command lines and a Quick Look extension, dependencies po
 - **MboxCore** (library, no UI, fully unit-tested in Tests/MboxCoreTests): mbox scanning (`Mbox.swift`; parsed parts are slices
   of the memory-mapped file), the binary on-disk index keyed by size+mtime+head hash, with `paths.json` (which index each path uses) and 90-day pruning (`IndexStore.swift`), folders of mailboxes (`MailboxSource.mailboxes(in:)`), MIME parsing, forwarded emails and S/MIME/PGP security state (`MIME.swift`), iCalendar event parsing (`CalendarEvent.swift`), Outlook `winmail.dat` TNEF unpacking (`TNEF.swift`), Gmail-style queries (`Query.swift`), the body-search index
   (`BodyIndex.swift`, `.body` and the attachment-text `.atts` index), sender dark-mode CSS switched off (`DarkMode.swift`),
-  everyone in the mailbox with counts and fast column sorts (`People.swift`), quote folding (`Quote.swift`), which messages the list shows plus per-label search match counts (`MessageFilter.swift`), saved searches (`SavedSearch.swift`), and where
+  everyone in the mailbox with counts and fast column sorts, grouped into persons by name with split/merge fixes in
+  `people.json` beside the index (`People.swift`, `PeopleFixes`; the `person:` operator in `Query.swift` expands to every
+  address), sender verification and Received hops (`Trust.swift`), email text cut for on-device summaries
+  (`SummaryText.swift`) and the Ask filter turned into a query with relaxation steps (`AskFilter.swift`), quote folding (`Quote.swift`), which messages the list shows plus per-label search match counts (`MessageFilter.swift`), saved searches (`SavedSearch.swift`), and where
   exported PDFs break into pages (`PageBreaks.swift`), where a mailbox came from and which file to read for it
   (`MailboxSource.swift`: Gmail, an Apple Mail `.mbox` folder, Thunderbird, other), and read/starred/deleted state
   from Thunderbird and `Status:` headers plus the one unread rule for list and Search (`MailFlags.swift`), a mailbox's Quick Look
@@ -23,7 +26,10 @@ Three targets plus two command lines and a Quick Look extension, dependencies po
   `PDFExport` renders the print page offscreen and asks `PageBreaks` where to cut. Views: `ContentView` (window, list, sidebar, status), `Conversation` + `ConversationParts` (reader page HTML, forwarded insets, event cards, signed/encrypted display),
   `ReaderView` (WKWebView wrapper; dark bodies and pictures applied by script), `Avatars` (sender pictures), `Style`.
   Long lists are AppKit tables with cells from plain values: `MessageTable` (`NativeTable.swift`, hosted SwiftUI cells) and
-  `PeopleList` (`PeopleView.swift`, text cells); SwiftUI `Table` stalled on 20k rows.
+  `PeopleList` (`PeopleView.swift`, NSOutlineView of persons and their addresses); SwiftUI `Table` stalled on 20k rows.
+  `GalleryView` shows image attachments; `Thumbnails` caches CGImages (NSCache, 24 MB cap, 3 renders at once).
+  On-device AI (`Summary.swift`, `Ask.swift`) uses FoundationModels, weak-linked in `Package.swift` so the app still
+  runs before macOS 26; `Summarise.state` gates the menu items and says why when off.
 - **MboxCLI** (library, `mbox` is its 3-line executable; tests in Tests/MboxCLITests): the command line for agents (M8). One
   table of commands (`Commands*.swift`) feeds the CLI, `help` and the MCP server (`MCP.swift`, `mbox mcp`). It opens the
   mailbox itself with MboxCore and the same cached indexes as the app, instead of talking to the running app: the mailbox
