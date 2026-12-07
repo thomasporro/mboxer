@@ -155,3 +155,47 @@ Fix: `MIME.supersets` maps labels to their superset as browsers do; the last fal
 scanner reads continued values once through `MIME.parseParams`; `name=` counts only in a part without a filename. Index
 MBVIDX05, body index version 2. Fixture `Tests/Fixtures/charsets.mbox`.
 Rule: Read a charset label as its WHATWG superset; never decode a parameter segment on its own.
+
+## Snapshots showed the old flat look instead of Liquid Glass
+Symptom: snapshot PNGs had a full-height flat sidebar and no glass, unlike the app the user runs on macOS 27.
+Cause: `swift build` records the deployment target (14.0) as the SDK version, so macOS draws the pre-Liquid Glass look; build.sh
+patched this but scripts/snap.sh did not. With the real SDK, a bare executable given a path argument got no window at all.
+Fix: snap.sh patches the SDK with vtool, runs the binary from a small app bundle (`local.mboxviewer.snapshot`, fresh defaults)
+and passes the fixture as `MBOXVIEWER_FIXTURE`; snapshot mode keeps real glass whenever `screencapture` works.
+Rule: Every binary we look at (app or snapshot) records the real SDK version; check `vtool -show-build` when the look is off.
+
+## Zooming out slid the email under the conversation header
+Symptom: after ⌘- the first card's sender line and To/Cc sat under the floating subject header.
+Cause: the header height (points) was written into the page as CSS pixels, and page zoom then shrank that padding.
+Fix: the inset is divided by the page zoom; ⌘+ / ⌘- now change the app-wide text size (S-080).
+Rule: Convert point sizes to CSS pixels through the page zoom before writing them into a zoomed web view.
+
+## Previews showed "-->" and "&#160;" from Teams and Outlook mail
+Symptom: rows previewed "--> --> Ciao ragazzi ma siete in ferie? &#160;&#160;&#160;…".
+Cause: `MIME.stripTags` removed tags with `<[^>]+>`, which stops at the first `>` inside Outlook's conditional comments
+(`<!--[if mso]>…<![endif]-->`), and decoded only six named entities, never numeric ones.
+Fix: comments go first, then style/script/head/title, then tags; `MIME.decodeEntities` reads numeric and common named
+entities; invisible spacers collapse. Body index version 3 re-reads message text once.
+Rule: Strip HTML comments before tags, and decode numeric entities wherever HTML becomes text.
+
+## Invitations read grey on white in Dark Mode
+Symptom: Google Calendar and Teams invitations showed light grey text on the reader's white paper.
+Cause: those emails ship `@media (prefers-color-scheme: dark)` rules and `color-scheme: light dark`; the reader's web view is
+dark, so their rules lightened the text while the paper stayed white.
+Fix: `DarkMode.lightOnly` (in `MIME.safeHTML`) switches off the sender's dark-mode media queries, `color-scheme` meta and
+properties, and Outlook's `[data-ogsc]` rules. Fixture `Tests/Fixtures/darkcss.mbox`.
+Rule: An email is drawn on our paper with our colours; never let its own Dark Mode CSS run.
+
+## People page lagged (S-090)
+- Symptom: scrolling People stuttered; clicking the Name header froze the app (103 s on 1,485 people).
+- Cause: SwiftUI `Table` re-sorted all rows with `KeyPathComparator` on every body pass (each selection change)
+  and built SwiftUI state per row while scrolling.
+- Fix: `PeopleList` is an `NSTableView` with plain text cells; `People.sorted(by:ascending:)` compares folded keys.
+  Measure with `MBOXVIEWER_PEOPLE_TEST=1` (stalls only). The probe saves column prefs in the app's domain:
+  delete the `NSTableView * PeopleTable` keys after running it on the real app.
+
+## ARCHITECTURE.md committed empty (found in the M14 check-in)
+- Symptom: `ARCHITECTURE.md` was 0 bytes in HEAD since the M13 check-in (25c46b6).
+- Cause: the file was rewritten from a tool result that came back condensed or empty, and the commit didn't show it.
+- Fix: restored from 25c46b6~1, then updated for M11–M14.
+Rule: before committing a doc rewrite, check `git diff --stat`: a doc losing all its lines is a bug, not an edit.

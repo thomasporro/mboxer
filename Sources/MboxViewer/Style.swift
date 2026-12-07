@@ -98,14 +98,16 @@ func addressEntries(_ raw: String) -> [(name: String, addr: String)] {
 struct Avatar: View {
     let name: String
     let key: String
-    var size: CGFloat = 30
+    var baseSize: CGFloat = 30
     @AppStorage("loadAvatars") private var loadAvatars = false
+    @AppStorage(TextSize.key) private var textStep = 0
+    var size: CGFloat { (baseSize * TextSize.scale(textStep)).rounded() }
     @State private var picture: NSImage?
 
     init(name: String, key: String, size: CGFloat = 30) {
         self.name = name
         self.key = key
-        self.size = size
+        self.baseSize = size
     }
 
     var initials: String { initialsOf(name) }
@@ -151,7 +153,7 @@ struct LabelChips: View {
                 ForEach(own, id: \.self) { l in
                     // (each tag reads as its name to VoiceOver)
                     Text(l)
-                        .font(.caption2.weight(.medium))
+                        .scaledFont(.caption2, weight: .medium)
                         .lineLimit(1)
                         .padding(.horizontal, Space.sm)
                         .padding(.vertical, 1)
@@ -170,7 +172,7 @@ struct ThreadBadge: View {
 
     var body: some View {
         if n > 1 {
-            Text("\(n)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            Text("\(n)").scaledFont(.caption, monospacedDigits: true).foregroundStyle(.secondary)
                 .padding(.horizontal, Space.xs).background(.quaternary, in: Capsule())
                 .help("\(n) messages in this conversation")
                 .accessibilityLabel("\(n) messages")
@@ -285,5 +287,83 @@ enum MessageMenu {
             model.exportSpreadsheet(ids)
         })
         return out
+    }
+}
+
+/// Keeps floating chrome clear of a scroll view's scroller when macOS shows scroll bars always (a mouse, or
+/// "Show scroll bars: Always"); overlay scrollers take no width.
+struct ScrollerInset: ViewModifier {
+    @State private var width = ScrollerInset.current
+
+    static var current: CGFloat {
+        NSScroller.preferredScrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.trailing, width)
+            .onReceive(NotificationCenter.default.publisher(for: NSScroller.preferredScrollerStyleDidChangeNotification)) { _ in
+                width = Self.current
+            }
+    }
+}
+
+extension View {
+    func clearsScroller() -> some View { modifier(ScrollerInset()) }
+}
+
+/// The app's text size (S-080), one step = 1 pt of body text: Settings › General › Text size, and View › Bigger
+/// (⌘+), Smaller (⌘-), Actual Size (⌘0). Every font, avatar, table row and the reader's page zoom follow it.
+@MainActor
+enum TextSize {
+    static let key = "textSize"
+    static let range = -3...8
+    static var step: Int { UserDefaults.standard.integer(forKey: key) }
+    static func scale(_ step: Int) -> CGFloat { (13 + CGFloat(step)) / 13 }
+
+    static func change(by delta: Int) {
+        let next = delta == 0 ? 0 : min(max(step + delta, range.lowerBound), range.upperBound)
+        UserDefaults.standard.set(next, forKey: key)
+    }
+
+    /// AppKit-drawn controls (pop-up menus, buttons) take their text size from the control size.
+    static func controlSize(_ step: Int) -> ControlSize {
+        step <= -2 ? .small : step <= 1 ? .regular : step <= 4 ? .large : .extraLarge
+    }
+
+    static func sidebarRowSize(_ step: Int) -> SidebarRowSize { step < 0 ? .small : step < 3 ? .medium : .large }
+
+    /// macOS point sizes of the text styles at the default size.
+    static func points(_ style: Font.TextStyle) -> CGFloat {
+        switch style {
+        case .largeTitle: 26
+        case .title: 22
+        case .title2: 17
+        case .title3: 15
+        case .callout: 12
+        case .subheadline: 11
+        case .footnote, .caption, .caption2: 10
+        default: 13   // body, headline
+        }
+    }
+}
+
+struct ScaledFont: ViewModifier {
+    @AppStorage(TextSize.key) private var step = 0
+    let style: Font.TextStyle
+    let weight: Font.Weight?
+    let monospacedDigits: Bool
+
+    func body(content: Content) -> some View {
+        let font = Font.system(size: TextSize.points(style) * TextSize.scale(step),
+                               weight: weight ?? (style == .headline ? .bold : .regular))
+        content.font(monospacedDigits ? font.monospacedDigit() : font)
+    }
+}
+
+extension View {
+    /// A text style at the app's text size (use instead of `.scaledFont(.caption)`).
+    func scaledFont(_ style: Font.TextStyle, weight: Font.Weight? = nil, monospacedDigits: Bool = false) -> some View {
+        modifier(ScaledFont(style: style, weight: weight, monospacedDigits: monospacedDigits))
     }
 }

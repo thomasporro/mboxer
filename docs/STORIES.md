@@ -954,6 +954,160 @@ UX:
   accessibility label per year ("2024, 38 messages").
 Status: done (snapshot `people`; counts unit-tested in `PeoplePageTests`)
 
+## M14 Polish from daily use (user feedback, 2026-12-07)
+
+Decisions taken with the user: open mailboxes are listed in a sidebar section; the first window is a separate
+Xcode-style welcome window; remote content is off app-wide on a fresh install; the work lands through a PR.
+Snapshots must show the current macOS look (Liquid Glass), as the user sees the app on macOS 27.
+
+### S-076 Snapshots show the app as macOS draws it
+As the developer, snapshot pages show the real window chrome and Liquid Glass of the running macOS, so screenshots match
+what the user sees.
+Acceptance:
+- [snap] A snapshot of `list` shows the glass toolbar and sidebar as in the user's screenshots, not a flat render.
+- [manual] `scripts/snap.sh` notes how the image is captured and on which macOS version.
+Status: done (snap.sh prints "SNAPSHOT macOS 27.2, SDK 27.0"; see FIXLOG)
+
+### S-077 The message list sits fully inside its card
+As the user, rows never show cut off at the card's top or edges, and the list has no empty band at the bottom.
+Screens: list
+Acceptance:
+- [snap] The first row starts below the filter bar; rows clip to the card's rounded corners; no row content touches the edges.
+- [snap] The floating "2,185 conversations · Index loaded from cache" pill is gone; the count moves to the list header
+  under the title ("2,185 conversations"), and loading notes show there briefly; the list reaches the card's bottom.
+Status: done (count and notes under the list title; pill only while work runs; snapshot list)
+
+### S-078 Conversation title clears the scrollbar
+As the user with "Show scroll bars: Always" (a mouse), the reader's floating conversation header never sits under the scrollbar.
+Screens: conversation
+Acceptance:
+- [snap] With legacy (always shown) scrollers, the header and cards end before the scroller; with overlay scrollers they
+  keep today's width.
+Status: done (header insets by the legacy scroller width and follows the system setting; checked with AppleShowScrollBars=Always)
+
+### S-079 Rows line up and read in the right order
+As the user, sender, subject and preview start at the same left edge, with or without the unread dot, selected or not,
+and the row reads sender → subject → preview → labels.
+Screens: list
+Acceptance:
+- [snap] The unread dot sits in the gutter left of the avatar (as Mail), so the sender name no longer shifts right;
+  sender, subject and preview share one leading edge in read, unread and selected rows.
+- [snap] Hierarchy: sender semibold primary; subject regular primary; preview secondary, two lines; date and icons
+  secondary on the sender line; label chips last. Checked in both appearances and with the grid probe.
+Status: done (dot in the gutter, white on a selected row; hierarchy checked against Mail: sender semibold, subject regular, preview secondary, chips last)
+
+### S-080 Choose the app's text size
+As the user, I pick a text size in Settings or press ⌘+ / ⌘- / ⌘0, and the sidebar, list, reader headers and message
+text all grow or shrink together without overlapping.
+Screens: list, conversation, settings
+Acceptance:
+- [unit] Text size steps (e.g. -2…+5) map to one scale used by every font token and by the reader page zoom.
+- [snap] `conversation` at the smallest and largest size: the sender line, To/Cc and the first card sit below the
+  floating conversation header (its height is measured, not fixed); rows grow in height with the text.
+- [snap] Settings › General shows "Text size" with a slider and a sample; View › Bigger / Smaller / Actual Size and
+  ⌘+ / ⌘- / ⌘0 change the same setting.
+Status: done (TextSize: -3…+8 steps scale every font, avatars, table rows, control size, sidebar row size and the reader's page zoom; the reader's top inset divides by the zoom, so cards never slide under the header; checked at -3 and +8)
+
+### S-081 ⌘F goes to Search
+As the user, ⌘F puts the cursor in the toolbar search field, as in Mail's mailbox search; Find in the open message moves
+to ⌥⌘F.
+Acceptance:
+- [self] ⌘F focuses and selects the search field from the list, reader or sidebar; Esc returns focus to the list.
+- [manual] Edit › Find › Find in Message (⌥⌘F) opens the reader's find bar; the Original window keeps ⌘F for its own find.
+Status: done (Edit › Search ⌘F focuses the toolbar field; Find in Message stays ⌥⌘F; checked by pressing ⌘F and typing in the running app)
+
+### S-082 Previews show words, not code
+As the user, row previews never show HTML leftovers such as `-->`, `&#160;` or style text.
+Screens: list
+Acceptance:
+- [unit] The snippet maker drops HTML comments (including conditional `<!--[if mso]>…<![endif]-->`), `<style>`,
+  `<script>` and `<head>`, decodes every named and numeric entity (`&#160;`, `&#x2019;`, `&nbsp;`) and collapses runs of
+  spaces; a Teams notification fixture yields "Ciao ragazzi ma siete in ferie?".
+- [manual] Existing indexes refresh their snippets (index version bump) once.
+Status: done (PreviewTextTests; snippets are built live so they change at once; the body index re-reads once, version 3)
+
+### S-083 Invitations and designed emails read in Dark Mode
+As the user in Dark Mode, Google Calendar and Teams invitations and other emails drawn on white paper keep dark text;
+no grey-on-white text.
+Screens: reader
+Acceptance:
+- [unit] When a message is kept on its light background, its text colours are not lightened (the Dark Mode text rule
+  and the paper rule agree per element); light text on a white `<td>`/`<div>` background is darkened.
+- [snap] Fixtures shaped like the two invitations in the feedback read with dark text in Dark Mode
+  (`MBOXVIEWER_READER=… scripts/snap.sh reader`).
+Status: done (DarkMode.lightOnly; fixture darkcss.mbox: MBOXVIEWER_READER=Padel FIXTURE=Tests/Fixtures/darkcss.mbox scripts/snap.sh reader)
+
+### S-084 Remote content is off until I turn it on
+As a new user, emails don't load anything from the internet; an email with blocked remote images says so, and clicking
+the note takes me to the setting.
+Screens: reader, settings
+Acceptance:
+- [unit] A fresh install starts with "Load remote content" off; a user who turned it on keeps it on.
+- [snap] A message with blocked remote images shows a small badge under its headers, "Remote images blocked", with a
+  "Load Once" action; messages without remote images show nothing.
+- [snap] Clicking the badge's settings link opens Settings › Privacy with the toggle highlighted (a pulse of the accent
+  ring for 2 s); a `settings-privacy-highlight` snapshot page shows it.
+Status: done (off by default as before; per-email note 'Remote images blocked' + Load Once; the note opens Settings › Privacy with the row ringed; snapshots MBOXVIEWER_READER='weekly digest' reader, MBOXVIEWER_SETTINGS=privacy MBOXVIEWER_SETTINGS_HIGHLIGHT=remoteImages settings)
+
+### S-085 Settings look like a macOS 27 Settings window
+As the user, Settings uses the current toolbar tabs, grouped forms and glass, like System Settings and Mail.
+Screens: settings
+Acceptance:
+- [snap] Settings is a `Form` with `.formStyle(.grouped)` sections, standard toolbar tab items with SF Symbols, labels on
+  the left, controls on the right, footers in secondary text; no hand-drawn boxes. Light and Dark snapshots of each tab.
+Status: done (SettingsView.swift: coloured symbol tiles per row, Appearance picture tiles, switches and menus; snapshots MBOXVIEWER_SETTINGS=general|reading|privacy scripts/snap.sh settings)
+
+### S-086 Welcome window like Xcode
+As the user, launching with nothing open shows a welcome window: app icon, name and version with Open Mailbox… on the
+left, my recent mailboxes on the right; double-clicking one opens it.
+Screens: welcome
+Acceptance:
+- [snap] A `welcome` snapshot page: fixed 800×460 window, left column icon, "MboxViewer", "Version 1.x", actions
+  "Open Mailbox…" (⌘O) and "Open Folder of Mailboxes…"; right column Recent Mailboxes with icon, name, path and size,
+  missing files dimmed.
+- [manual] Opening a mailbox closes the welcome window; Window › Welcome to MboxViewer (⇧⌘1) reopens it; "Show this
+  window when MboxViewer opens" checkbox.
+Status: done (WelcomeView.swift; snapshot welcome; checked live: launch with nothing open shows only the welcome window, opening a mailbox swaps to the main window, relaunch restores the mailbox)
+
+### S-087 Several mailboxes open at once
+As the user, I open a second mailbox and the first stays open; a "Mailboxes" sidebar section lists every open mailbox and
+one click (or ⌘1…⌘9 order) switches between them instantly.
+Screens: list (two mailboxes)
+Depends: S-086
+Acceptance:
+- [unit] The app keeps one model per open mailbox; switching keeps each one's index loaded, selection and search.
+- [snap] The sidebar's top section "Open Mailboxes" lists each mailbox with its source icon and count; the current one
+  is selected; the list below shows its labels.
+- [self] Switching between two indexed mailboxes shows the other list in under 100 ms; open mailboxes come back at launch.
+Status: done (Workspace: one AppModel per mailbox; sidebar Open Mailboxes, ⌘1…⌘9 in View, reopened at launch; snapshot mailboxes; checked live: open two, ⌘1, quit, relaunch)
+
+### S-088 Close a mailbox
+As the user, I close one open mailbox from its sidebar row (right-click › Close Mailbox, or File › Close Mailbox ⇧⌘W)
+and the next one shows; closing the last one shows the welcome window.
+Depends: S-087
+Acceptance:
+- [self] Closing frees its index from memory; it stays in Recent Mailboxes.
+Status: done (File › Close Mailbox ⇧⌘W and the row's menu; the next mailbox shows, the last one closes to the welcome window; checked live. Memory release not measured: the model is dropped from the workspace)
+
+### S-089 Delete a mailbox's cache
+As the user, I right-click an open or recent mailbox › Delete Index… to remove its saved index (and message and
+attachment text index); the next open indexes again.
+Depends: S-087
+Acceptance:
+- [unit] `IndexStore` deletes exactly that path's index files and its `paths.json` entry, not another path sharing nothing.
+- [manual] A confirmation names the mailbox and the size freed ("Delete the index of “Inbox”? 120 MB. It will be
+  rebuilt next time you open it."); an open mailbox closes first.
+Status: done (unit test deletingOneMailboxsIndexKeepsTheOthers; alert not snapshotted)
+
+### S-090 People scroll smoothly
+As the user, the People page opens at once and scrolls and sorts without lag on the 3.9 GB mailbox.
+Screens: people
+Acceptance:
+- [self] Building people rows runs off the main thread once per index; sorting 20,000 rows takes under 50 ms;
+  selecting a row doesn't rebuild the table.
+- [manual] PerfProbe shows no hang over 100 ms while scrolling People.
+Status: done (PeopleTable on NSTableView; probe on the 3.9 GB mailbox: scroll worst stall 350→23 ms, sort by name 103 s→60 ms, select 48→24 ms; opening People still one 105 ms stall)
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).

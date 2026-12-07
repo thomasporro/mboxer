@@ -8,7 +8,7 @@ public final class BodyIndex: @unchecked Sendable {
     /// Message text (`.body`), or the text inside attachments (`.attachments`, S-074), each in its own file.
     public enum Kind: String, Sendable { case body, attachments = "atts" }
     static let magic: UInt64 = 0x4D42_5642_4F44_5931  // "MBVBODY1"
-    static let version: UInt64 = 2   // 2: bodies read with charset supersets (S-069)
+    static let version: UInt64 = 3   // 2: bodies read with charset supersets (S-069); 3: HTML comments and entities (S-082)
     static let maxPerMessage = 1 << 20
 
     let data: Data

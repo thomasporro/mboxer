@@ -1,0 +1,108 @@
+import AppKit
+import MboxCore
+
+/// Every mailbox open in the window, one `AppModel` each, and the one shown (S-087). Switching keeps each mailbox's
+/// index, selection and search; the sidebar's "Open Mailboxes" section lists them.
+@MainActor @Observable
+final class Workspace {
+    static let shared = Workspace()
+
+    private(set) var models: [AppModel]
+    var current: AppModel
+    private static let openKey = "openMailboxes"
+    private static let currentKey = "currentMailbox"
+
+    private init() {
+        let first = AppModel()
+        models = [first]
+        current = first
+    }
+
+    /// A model with nothing open or opening: the next mailbox opens in it instead of adding a row.
+    private func isEmpty(_ m: AppModel) -> Bool { m.file == nil && !m.indexing && m.folder == nil }
+
+    func openPanel() {
+        let panel = NSOpenPanel()
+        panel.message = "Choose an mbox file, a mailbox exported from Apple Mail, or a folder of mailboxes"
+        panel.canChooseDirectories = true   // Apple Mail exports a Name.mbox folder
+        panel.allowsMultipleSelection = true
+        if panel.runModal() == .OK, !panel.urls.isEmpty { open(panel.urls) }
+    }
+
+    /// Shows the mailbox if it is open already; otherwise opens it beside the others.
+    @discardableResult
+    func open(_ urls: [URL]) -> AppModel {
+        if urls.count == 1, let m = model(for: urls[0]) {
+            current = m
+            if m.folder?.mailboxes.contains(urls[0]) == true { m.switchMailbox(urls[0]) }
+            return m
+        }
+        let target: AppModel
+        if isEmpty(current) {
+            target = current
+        } else {
+            target = AppModel()
+            models.append(target)
+        }
+        current = target
+        target.open(urls)
+        return target
+    }
+
+    /// The open model showing this mailbox, or the folder it belongs to.
+    func model(for url: URL) -> AppModel? {
+        let path = url.standardizedFileURL.path
+        let inside = Set(MailboxSource.mailboxes(in: url).map(\.standardizedFileURL.path))   // a folder opened again
+        return models.first { m in
+            if m.openedURL?.standardizedFileURL.path == path { return true }
+            let folder = Set(m.folder?.mailboxes.map(\.standardizedFileURL.path) ?? [])
+            return folder.contains(path) || (!inside.isEmpty && inside.isSubset(of: folder))
+        }
+    }
+
+    /// Closes one mailbox; the next one shows. Closing the last leaves an empty window (S-088).
+    func close(_ m: AppModel) {
+        guard let i = models.firstIndex(where: { $0 === m }) else { return }
+        m.close()
+        if models.count == 1 { return }   // the window keeps one (empty) model
+        models.remove(at: i)
+        if current === m { current = models[min(i, models.count - 1)] }
+    }
+
+    /// Asks, then closes the mailbox and deletes its index from this Mac; the mailbox file stays (S-089).
+    func deleteIndex(of m: AppModel) {
+        let urls = m.folder?.mailboxes ?? m.openedURL.map { [$0] } ?? []
+        let size = ByteCountFormatter.string(fromByteCount: IndexStore.size(of: urls), countStyle: .file)
+        let alert = NSAlert()
+        alert.messageText = "Delete the index of “\(m.displayName)”?"
+        alert.informativeText = "The mailbox closes and its index (\(size)) is removed from this Mac. "
+            + "The mailbox itself isn’t touched; opening it again rebuilds the index."
+        alert.addButton(withTitle: "Delete Index").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        close(m)   // first, so no index task writes the files again
+        IndexStore.delete(of: urls)
+    }
+
+    func select(_ index: Int) {
+        if models.indices.contains(index) { current = models[index] }
+    }
+
+    // MARK: launch and quit
+
+    /// Reopens the mailboxes open at quit (or the last one, as before S-087), showing the one that was current.
+    func restore() {
+        let d = UserDefaults.standard
+        let paths = d.stringArray(forKey: Self.openKey) ?? d.string(forKey: "lastMailboxPath").map { [$0] } ?? []
+        let existing = paths.filter { FileManager.default.fileExists(atPath: $0) }
+        for p in existing { open([URL(fileURLWithPath: p)]) }
+        if let c = d.string(forKey: Self.currentKey), let m = model(for: URL(fileURLWithPath: c)) { current = m }
+    }
+
+    /// shortcut: a folder of mailboxes comes back as its shown mailbox only; store the folder path if people miss it.
+    func save() {
+        guard Snapshot.dir == nil else { return }
+        UserDefaults.standard.set(models.compactMap { $0.openedURL?.path }, forKey: Self.openKey)
+        UserDefaults.standard.set(current.openedURL?.path, forKey: Self.currentKey)
+    }
+}

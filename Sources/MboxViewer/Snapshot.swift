@@ -8,9 +8,22 @@ enum Snapshot {
     static let dir = ProcessInfo.processInfo.environment["MBOXVIEWER_SNAPSHOT"]
     /// Without Screen Recording, snapshots fall back to drawing the view tree, which loses content inside Liquid Glass
     /// (icons vanish, text dims). Draw the pre-macOS 26 material look instead, so the PNGs show what is really there.
-    static let flatGlass = dir != nil && !CGPreflightScreenCaptureAccess()
+    /// The app itself may lack the permission while `screencapture`, run from a terminal that has it, still works.
+    static let flatGlass = dir != nil && !CGPreflightScreenCaptureAccess() && !canScreencapture
+
+    private static var canScreencapture: Bool {
+        let path = NSTemporaryDirectory() + "mboxviewer-capture-probe.png"
+        try? FileManager.default.removeItem(atPath: path)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        p.arguments = ["-x", "-R0,0,1,1", path]
+        try? p.run()
+        p.waitUntilExit()
+        return FileManager.default.fileExists(atPath: path)
+    }
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people"]
+    static let openWelcome = Notification.Name("MboxViewerSnapshotOpenWelcome")
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
 
@@ -58,21 +71,32 @@ enum Snapshot {
                 default: model.selection = []
                 }
                 if page == "settings" { NotificationCenter.default.post(name: openSettings, object: nil) }
+                if page == "welcome" { NotificationCenter.default.post(name: openWelcome, object: nil) }
                 model.showSearchOptions = page == "search-options"
                 model.savedSearchSheet = page == "save-search" ? .save : nil
                 if page == "original" { try? await Task.sleep(for: .milliseconds(300)); model.showOriginal() }
+                var second: AppModel?   // "mailboxes": a second open mailbox in the sidebar (S-087)
+                if page == "mailboxes", let fixture {
+                    second = Workspace.shared.open([fixture.deletingLastPathComponent().appendingPathComponent("plain.mbox")])
+                    while second?.indexing == true { try? await Task.sleep(for: .milliseconds(100)) }
+                    Workspace.shared.current = model
+                }
                 try? await Task.sleep(for: .milliseconds(1500))   // let lists, web views and glass settle
                 let main = mainWindow
-                let settings = NSApp.windows.first { $0.isVisible && $0 !== main && $0.frame.width > 200 }
+                let settings = NSApp.windows.first { $0.isVisible && $0 !== main && $0.frame.width > 200 && $0.title != WelcomeView.title }
                 let popover = NSApp.windows.first { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }
                 let original = NSApp.windows.first { $0.isVisible && $0.title.hasPrefix("Original") }
-                let window = page == "settings" ? settings : page == "search-options" ? popover : page == "original" ? original : main
-                if let window { capture(window, "\(dir)/\(page)-\(mode).png") } else { log("SNAPSHOT \(page)-\(mode): no window") }
+                let welcome = NSApp.windows.first { $0.isVisible && $0.title == WelcomeView.title }
+                let window = page == "settings" ? settings : page == "search-options" ? popover : page == "original" ? original
+                    : page == "welcome" ? welcome : main
+                if let window { capture(window, "\(dir)/\(page)-\(mode).png") } else { log("SNAPSHOT \(page)-\(mode): no window; \(NSApp.windows.map { "\(type(of: $0)) \($0.title) vis=\($0.isVisible) main=\($0.canBecomeMain)" })") }
                 settings?.close()
                 original?.close()
+                welcome?.close()
                 model.showSearchOptions = false
                 model.savedSearchSheet = nil
                 if page == "indexing" { model.close() }
+                if let second { Workspace.shared.close(second) }
             }
         }
         model.groupThreads = savedGroup
@@ -81,7 +105,8 @@ enum Snapshot {
     }
 
     static var mainWindow: NSWindow? {
-        NSApp.windows.first { $0.isVisible && $0.canBecomeMain && $0.title != "General" && !$0.title.contains("Settings") }
+        NSApp.windows.first { $0.isVisible && $0.canBecomeMain && $0.title != "General" && !$0.title.contains("Settings")
+            && $0.title != WelcomeView.title }
     }
 
     static func capture(_ w: NSWindow, _ path: String) {

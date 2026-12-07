@@ -59,18 +59,23 @@ struct MessageRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: Space.md) {
             Avatar(name: m.sender, key: m.from)
+                // In the row's leading gutter, as in Mail: sender, subject and preview keep one leading edge.
+                .overlay(alignment: .topLeading) {
+                    ZStack { Text(" ").hidden(); UnreadDot(on: m.isUnread) }
+                        .offset(x: -(Space.sm + Space.xs))
+                }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
-                    UnreadDot(on: m.isUnread)
-                    Text(m.sender).fontWeight(m.isUnread ? .bold : .semibold).lineLimit(1).help(m.from)
+                    Text(m.sender).scaledFont(.body, weight: m.isUnread ? .bold : .semibold).lineLimit(1).help(m.from)
                     ThreadBadge(n: threadCount)
                     Spacer()
                     RowMarks(m: m)
-                    Text(Fmt.smart(m.date)).font(.caption).foregroundStyle(.secondary)
+                    Text(Fmt.smart(m.date)).scaledFont(.caption).foregroundStyle(.secondary)
                         .help(m.date.map { Fmt.full.string(from: $0) } ?? "")
                 }
-                Text(m.subject.isEmpty ? "(no subject)" : m.subject).lineLimit(1)
-                Text(snippet ?? snippets.cached(m.id) ?? " ").font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                // Each text sets its size: macOS List rows don't pass the window's font down.
+                Text(m.subject.isEmpty ? "(no subject)" : m.subject).scaledFont(.body).lineLimit(1)
+                Text(snippet ?? snippets.cached(m.id) ?? " ").scaledFont(.callout).foregroundStyle(.secondary).lineLimit(2)
                 LabelChips(labels: m.labels)
             }
         }
@@ -84,8 +89,9 @@ struct MessageRow: View {
 /// Blue dot before an unread message (its text is also bold, so color is not the only cue).
 struct UnreadDot: View {
     let on: Bool
+    @Environment(\.backgroundProminence) private var prominence   // white on a selected (accent) row
     var body: some View {
-        Circle().fill(Color.accentColor).frame(width: Space.sm, height: Space.sm)
+        Circle().fill(prominence == .increased ? AnyShapeStyle(.white) : AnyShapeStyle(Color.accentColor)).frame(width: Space.sm, height: Space.sm)
             .opacity(on ? 1 : 0)   // keeps names aligned whether or not the dot shows
             .help(on ? "Unread" : "")
     }
@@ -140,32 +146,25 @@ struct SortMenu: View {
                 Toggle(o.name, isOn: Binding(get: { model.sortOrder.first == o.order }, set: { _ in model.sortOrder = [o.order] }))
             }
         } label: {
-            Label(current, systemImage: "arrow.up.arrow.down").labelStyle(.titleAndIcon)
+            MenuLabel(title: current, icon: "arrow.up.arrow.down")
         }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
         .help("Sort messages")
         .accessibilityLabel("Sort: \(current)")
     }
 }
 
-struct StatusBar: View {
+/// Under the list title: how many rows the list shows, unreadable messages, and a short note after loading or exporting.
+struct ListCount: View {
     @Environment(AppModel.self) var model
 
     var body: some View {
-        // Narrow list: show only the count instead of truncating every item.
-        ViewThatFits(in: .horizontal) {
-            full
-            Text(model.groupThreads ? "\(model.filtered.count) conversations" : "\(model.filtered.count) of \(model.messages.count)")
-                .font(.caption).lineLimit(1)
-                .padding(.horizontal, Space.md).padding(.vertical, Space.xs)
-                .glassCapsule()
-                .padding(8)
-        }
-    }
-
-    var full: some View {
-        HStack(spacing: 12) {
-            Text(model.groupThreads ? "\(model.filtered.count) conversations" : "\(model.filtered.count) of \(model.messages.count) messages")
+        HStack(spacing: Space.sm) {
+            Text(countText)
                 .contentTransition(.numericText())
+                .fixedSize()   // the note truncates first
             if model.failedCount > 0 {
                 Button { model.selectedLabel = ""; model.searchText = "is:unreadable" } label: {
                     Label("\(model.failedCount) unreadable", systemImage: "exclamationmark.triangle.fill")
@@ -174,38 +173,60 @@ struct StatusBar: View {
                 .foregroundStyle(.orange)
                 .help("Show the \(model.failedCount) messages whose headers couldn't be read")
             }
-            if let p = model.bodyIndexProgress {
-                ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
-                Text("Preparing body search \(Int(p * 100))%").contentTransition(.numericText())
-            }
-            if let p = model.attachmentIndexProgress {
-                ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
-                Text("Preparing search in attachments \(Int(p * 100))%").contentTransition(.numericText())
-            }
-            if model.bodySearching && model.bodyIndexProgress == nil {
-                ProgressView().controlSize(.small)
-                Text("Searching bodies…")
-            }
-            if let e = model.exportProgress {
-                ProgressView(value: Double(e.done), total: Double(max(e.total, 1))).frame(width: 80).animation(Motion.progress, value: e.done)
-                Text("Exporting \(e.done) of \(e.total)").contentTransition(.numericText())
-                Button("Cancel") { model.cancelExport() }.controlSize(.small)
-            }
-            Text(model.info).foregroundStyle(.secondary).contentTransition(.opacity)
+            if !model.info.isEmpty { Text(model.info).transition(.opacity) }
         }
-        .transition(.opacity)
-        .animation(Motion.numberRoll, value: model.filtered.count)
-        .animation(Motion.ui, value: model.bodyIndexProgress == nil)
-        .animation(Motion.ui, value: model.attachmentIndexProgress == nil)
-        .animation(Motion.ui, value: model.bodySearching)
-        .animation(Motion.ui, value: model.exportProgress == nil)
-        .animation(Motion.ui, value: model.info)
-        .font(.caption)
+        .scaledFont(.subheadline)
+        .foregroundStyle(.secondary)
         .lineLimit(1)
-        .fixedSize(horizontal: true, vertical: false)
-        .padding(.horizontal, Space.md)
-        .padding(.vertical, Space.xs)
-        .glassCapsule()
-        .padding(8)
+        .animation(Motion.numberRoll, value: model.filtered.count)
+        .animation(Motion.ui, value: model.info)
+    }
+
+    var countText: String {
+        let n = model.filtered.count.formatted()
+        if model.groupThreads { return "\(n) conversation\(model.filtered.count == 1 ? "" : "s")" }
+        return model.filtered.count == model.messages.count ? "\(n) messages" : "\(n) of \(model.messages.count.formatted()) messages"
+    }
+}
+
+/// Floating glass pill over the bottom of the list, only while work runs (search preparation, export).
+struct StatusBar: View {
+    @Environment(AppModel.self) var model
+
+    var busy: Bool {
+        model.bodyIndexProgress != nil || model.attachmentIndexProgress != nil || model.bodySearching || model.exportProgress != nil
+    }
+
+    var body: some View {
+        Group { if busy { pill } }.animation(Motion.ui, value: busy)
+    }
+
+    var pill: some View {
+            HStack(spacing: Space.md) {
+                if let p = model.bodyIndexProgress {
+                    ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
+                    Text("Preparing body search \(Int(p * 100))%").contentTransition(.numericText())
+                }
+                if let p = model.attachmentIndexProgress {
+                    ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
+                    Text("Preparing search in attachments \(Int(p * 100))%").contentTransition(.numericText())
+                }
+                if model.bodySearching && model.bodyIndexProgress == nil {
+                    ProgressView().controlSize(.small)
+                    Text("Searching bodies…")
+                }
+                if let e = model.exportProgress {
+                    ProgressView(value: Double(e.done), total: Double(max(e.total, 1))).frame(width: 80).animation(Motion.progress, value: e.done)
+                    Text("Exporting \(e.done) of \(e.total)").contentTransition(.numericText())
+                    Button("Cancel") { model.cancelExport() }.controlSize(.small)
+                }
+            }
+            .scaledFont(.caption)
+            .lineLimit(1)
+            .padding(.horizontal, Space.md)
+            .padding(.vertical, Space.xs)
+            .glassCapsule()
+            .padding(Space.sm)
+            .transition(Motion.pop)
     }
 }

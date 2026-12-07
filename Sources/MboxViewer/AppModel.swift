@@ -48,7 +48,18 @@ final class AppModel {
     private(set) var progress = 0.0
     private(set) var indexingFound = 0      // messages found so far while indexing
     private(set) var indexingName = ""      // mailbox being opened
-    var info = ""   // status-bar line; set by the model only (internal so AppModel+Actions can write it)
+    /// Short note under the list title ("Exported 12 messages"); set by the model only, clears itself after 6 s.
+    var info = "" {
+        didSet {
+            infoClear?.cancel()
+            guard !info.isEmpty else { return }
+            infoClear = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(6))
+                if !Task.isCancelled { self?.info = "" }
+            }
+        }
+    }
+    @ObservationIgnored private var infoClear: Task<Void, Never>?
     private(set) var bodySearching = false
     private(set) var bodyIndexProgress: Double?      // non-nil while the body index builds
     private(set) var attachmentIndexProgress: Double?   // then the attachment-text index (S-074)
@@ -73,6 +84,8 @@ final class AppModel {
     var originalRequest: OriginalRef?
     /// Find in Message bar over the reader, and its text (kept between messages).
     var showFind = false
+    /// Bumped by Edit › Find › Search (⌘F): the toolbar search field takes focus (S-081).
+    var searchFocusRequest = 0
     var findText = ""
     /// Gmail-style "search options" panel under the search field.
     var showSearchOptions = false
@@ -149,14 +162,6 @@ final class AppModel {
 
     // MARK: opening
 
-    func openPanel() {
-        let panel = NSOpenPanel()
-        panel.message = "Choose an mbox file, a mailbox exported from Apple Mail, or a folder of mailboxes"
-        panel.canChooseDirectories = true   // Apple Mail exports a Name.mbox folder
-        panel.allowsMultipleSelection = true
-        if panel.runModal() == .OK, !panel.urls.isEmpty { open(panel.urls) }
-    }
-
     func open(_ url: URL) { open([url]) }
 
     /// Opens the first mailbox of what the user picked; with several (a folder of them, or several files) the sidebar
@@ -189,11 +194,6 @@ final class AppModel {
     private func addFolderCounts(_ counts: [URL: Int], for mailboxes: [URL]) {
         guard folder?.mailboxes == mailboxes else { return }   // another folder opened meanwhile
         folder?.counts.merge(counts) { old, _ in old }
-    }
-
-    func openLast() {
-        guard let p = UserDefaults.standard.string(forKey: Self.lastMailboxKey), FileManager.default.fileExists(atPath: p) else { return }
-        open(URL(fileURLWithPath: p))
     }
 
     /// Back to the empty window: no mailbox open.
@@ -318,6 +318,7 @@ final class AppModel {
         // Test hook: MBOXVIEWER_SEARCH=<query> searches at launch.
         if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH"] { searchText = q }
         if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_TYPE_TEST"] { Task { await PerfProbe.typeTest(self, query: q) } }
+        if ProcessInfo.processInfo.environment["MBOXVIEWER_PEOPLE_TEST"] != nil { Task { await PerfProbe.peopleTest(self) } }
         if ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH_OPTIONS"] != nil {
             Task { try? await Task.sleep(for: .seconds(1)); showSearchOptions = true }
         }

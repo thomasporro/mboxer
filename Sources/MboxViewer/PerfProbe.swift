@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import os
 
 /// `MBOXVIEWER_TYPE_TEST=<query> MboxViewer <file.mbox>`: types the query one key every 120 ms, then deletes it,
@@ -39,6 +39,47 @@ enum PerfProbe {
             log("worst stall per key (ms): " + perKey.map(String.init).joined(separator: " "))
             log(String(format: "%@: %d keys, setter max %.1f ms, main-thread stall max %.0f ms, stalls >50 ms: %d, >16 ms: %d",
                        grouped ? "conversations" : "messages", keys.count, setter * 1000, s.max * 1000, s.over50, s.over16))
+        }
+        log("TYPETEST done")
+        exit(0)
+    }
+
+    /// `MBOXVIEWER_PEOPLE_TEST=1`: opens People, then selects rows, sorts and scrolls, printing main-thread stalls (S-090).
+    static func peopleTest(_ model: AppModel) async {
+        let watch = StallWatch()
+        while model.people.all.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
+        try? await Task.sleep(for: .seconds(1))
+        func step(_ name: String, _ run: () async -> Void) async {
+            try? await Task.sleep(for: .milliseconds(300))
+            watch.reset()
+            await run()
+            try? await Task.sleep(for: .milliseconds(300))
+            let s = watch.summary()
+            log(String(format: "%@: stall max %.0f ms, >50 ms: %d, >16 ms: %d", name, s.max * 1000, s.over50, s.over16))
+        }
+        await step("open People (\(model.people.all.count) people)") { model.showPeople = true }
+        await step("select 20 rows") {
+            for p in model.people.all.prefix(40).enumerated() where p.offset % 2 == 0 {
+                model.selectedPerson = p.element.id
+                try? await Task.sleep(for: .milliseconds(60))
+            }
+        }
+        func table() -> NSTableView? {
+            func find(_ v: NSView) -> NSTableView? { (v as? NSTableView) ?? v.subviews.lazy.compactMap(find).first }
+            return NSApp.windows.lazy.compactMap { $0.contentView.flatMap(find) }.first
+        }
+        await step("scroll 60 pages") {
+            guard let t = table(), let clip = t.enclosingScrollView?.contentView else { return log("no table") }
+            for i in 1 ... 60 {
+                clip.scroll(to: NSPoint(x: 0, y: CGFloat(i) * clip.bounds.height))
+                t.enclosingScrollView?.reflectScrolledClipView(clip)
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+        }
+        await step("sort by name") {
+            guard let t = table(), let c = t.tableColumns.first, let d = c.sortDescriptorPrototype else { return log("no sortable column") }
+            t.sortDescriptors = [d]
+            try? await Task.sleep(for: .milliseconds(200))
         }
         log("TYPETEST done")
         exit(0)

@@ -45,6 +45,27 @@ public struct People: Sendable {
         .sorted { ($0.sent + $0.received, $1.address) > ($1.sent + $1.received, $0.address) }
     }
 
+    /// Columns of the People page (S-090).
+    public enum Sort: String, CaseIterable, Sendable { case name, address, messages, sent, received, last }
+
+    /// Everyone sorted by one column, ties by address. Compares precomputed folded keys, so 20,000 people sort in a few ms
+    /// where a localized compare took far longer.
+    public func sorted(by column: Sort, ascending: Bool) -> [Person] {
+        func less(_ a: Person, _ b: Person) -> Bool {
+            switch column {
+            case .name:
+                let x = a.nameKey.isEmpty ? a.addressKey : a.nameKey, y = b.nameKey.isEmpty ? b.addressKey : b.nameKey
+                return x != y ? x < y : a.addressKey < b.addressKey
+            case .address: return a.addressKey < b.addressKey
+            case .messages: return (a.messages, b.addressKey) < (b.messages, a.addressKey)
+            case .sent: return (a.sent, b.addressKey) < (b.sent, a.addressKey)
+            case .received: return (a.received, b.addressKey) < (b.received, a.addressKey)
+            case .last: return ((a.last ?? .distantPast), b.addressKey) < ((b.last ?? .distantPast), a.addressKey)
+            }
+        }
+        return ascending ? all.sorted(by: less) : all.sorted { less($1, $0) }
+    }
+
     /// People whose name (or address, unless `byName`) contains `typed`; a word starting with it ranks first,
     /// then the most messages in that role.
     public func suggest(_ typed: String, role: Role, byName: Bool = false, limit: Int = 8) -> [Person] {
