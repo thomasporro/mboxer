@@ -44,6 +44,8 @@ enum Snapshot {
                 if page == "empty" { model.close() } else if page == "indexing" || page == "unpacking" { model.previewIndexing(unpacking: page == "unpacking") }
                 else if model.file == nil, let fixture { model.open(fixture) }
                 while model.indexing && page != "indexing" && page != "unpacking" { try? await Task.sleep(for: .milliseconds(100)) }
+                let label = page == "trust-warn" ? "Spam" : ""   // the spoofed email lives in Spam; every other page shows all mail
+                if model.selectedLabel != label { model.selectedLabel = label }
                 model.groupThreads = page == "conversation"
                 model.savedSearches = (page == "search" || page == "save-search")
                     ? [SavedSearch(name: "Invoices", query: "fattura has:attachment")]
@@ -67,10 +69,6 @@ enum Snapshot {
                     model.selectedPerson = (model.people.persons.first { !$0.addresses.isEmpty }?.addresses.last ?? model.people.persons.first)?.id
                 }
                 openDelivery = page == "trust"
-                if page == "trust-warn" {   // the spoofed email lives in Spam
-                    model.selectedLabel = "Spam"
-                    try? await Task.sleep(for: .milliseconds(500))
-                }
                 for _ in 0 ..< 30 where model.filtered.isEmpty && (page.hasPrefix("trust") || page == "summary") { try? await Task.sleep(for: .milliseconds(100)) }
                 let ids = model.filtered.map(\.id)
                 switch page {
