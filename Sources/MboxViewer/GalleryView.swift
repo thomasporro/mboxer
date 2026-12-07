@@ -1,0 +1,187 @@
+import AppKit
+import MboxCore
+import PDFKit
+import SwiftUI
+
+/// Attachments page (S-100): every photo and document of the mailbox in a grid, newest first, each file once. The search
+/// field filters it (`from:anna`, `after:2020/1/1`), the picker by kind; the reader shows the selected item's email.
+struct GalleryView: View {
+    @Environment(AppModel.self) var model
+    @FocusState private var focused: Bool
+    static let cell: CGFloat = 132
+
+    var body: some View {
+        @Bindable var model = model
+        content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: Space.sm) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Attachments").scaledFont(.headline).lineLimit(1)
+                        Text(model.galleryItems == nil ? " " : "\(model.galleryShown.count.formatted()) files")
+                            .scaledFont(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    HStack(spacing: Space.sm) {
+                    Picker("Kind", selection: $model.galleryKind) {
+                        Text("All").tag(GalleryItem.Kind?.none)
+                        Text("Photos").tag(GalleryItem.Kind?.some(.photo))
+                        Text("Documents").tag(GalleryItem.Kind?.some(.document))
+                        Text("Other").tag(GalleryItem.Kind?.some(.other))
+                    }
+                    .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
+                    Spacer()
+                    Button(model.gallerySelection.isEmpty ? "Save All…" : "Save \(model.gallerySelection.count.formatted())…") {
+                        model.saveGalleryItems(model.gallerySelection.isEmpty ? nil : model.gallerySelection)
+                    }
+                    .controlSize(.small)
+                    .disabled(model.galleryShown.isEmpty || model.exportProgress != nil)
+                    .help("Copy these files to a folder, each dated like its email")
+                    }
+                }
+                .padding(.horizontal, Space.md)
+                .padding(.vertical, Space.sm)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.background)
+            }
+            .paneCard()
+    }
+
+    @ViewBuilder var content: some View {
+        if let p = model.galleryProgress {
+            VStack(spacing: Space.md) {
+                ProgressView(value: p).frame(width: 200).animation(Motion.progress, value: p)
+                Text("Finding attachments \(Int(p * 100))%").scaledFont(.callout).foregroundStyle(.secondary).monospacedDigit()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if model.galleryShown.isEmpty {
+            ContentUnavailableView(model.searchText.isEmpty ? "No Attachments" : "No Attachments Found", systemImage: "paperclip",
+                                   description: Text(model.searchText.isEmpty ? "No email in this mailbox has photos or documents attached."
+                                                                              : "No email that matches the search has one."))
+        } else {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.cell, maximum: Self.cell * 1.4), spacing: Space.md)], spacing: Space.md) {
+                    ForEach(model.galleryShown) { item in
+                        GalleryCell(item: item, selected: model.gallerySelection.contains(item.id))
+                            .onTapGesture(count: 2) { model.previewGalleryItem(item) }
+                            .onTapGesture { select(item) }
+                            .contextMenu {
+                                Button("Quick Look") { model.previewGalleryItem(item) }
+                                Button(model.gallerySelection.contains(item.id) && model.gallerySelection.count > 1
+                                       ? "Save \(model.gallerySelection.count) Files…" : "Save to Folder…") {
+                                    model.saveGalleryItems(model.gallerySelection.contains(item.id) ? model.gallerySelection : [item.id])
+                                }
+                            }
+                    }
+                }
+                .padding(Space.md)
+            }
+            .focusable()
+            .focused($focused)
+            .focusEffectDisabled()
+            .onKeyPress(.space) {   // Quick Look, as in Finder
+                guard let id = model.gallerySelection.first, let item = model.galleryShown.first(where: { $0.id == id }) else { return .ignored }
+                model.previewGalleryItem(item)
+                return .handled
+            }
+            .onKeyPress(characters: ["a"], phases: .down) { press in   // ⌘A selects every file shown
+                guard press.modifiers == .command else { return .ignored }
+                model.gallerySelection = Set(model.galleryShown.map(\.id))
+                return .handled
+            }
+            .overlay(alignment: .bottom) { StatusBar() }   // saving progress and Cancel
+            .onAppear { focused = true }
+        }
+    }
+
+    private func select(_ item: GalleryItem) {
+        focused = true
+        if NSEvent.modifierFlags.contains(.command) {
+            if model.gallerySelection.contains(item.id) { model.gallerySelection.remove(item.id) } else { model.gallerySelection.insert(item.id) }
+        } else {
+            model.gallerySelection = [item.id]
+        }
+    }
+}
+
+private struct GalleryCell: View {
+    @Environment(AppModel.self) var model
+    let item: GalleryItem
+    let selected: Bool
+    @State private var loaded = 0   // bumped when the thumbnail arrives; the picture itself lives only in the capped cache
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        VStack(spacing: Space.xs) {
+            ZStack {
+                let _ = loaded
+                if let image = model.thumbnails.cached(item) {
+                    Image(decorative: image, scale: scale).resizable().aspectRatio(contentMode: item.kind == .photo ? .fill : .fit)
+                } else {
+                    Image(nsImage: fileIcon(item.name)).resizable().aspectRatio(contentMode: .fit).padding(Space.xl)
+                }
+            }
+            .frame(width: GalleryView.cell, height: GalleryView.cell)
+            .clipShape(RoundedRectangle(cornerRadius: Space.sm, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Space.sm, style: .continuous)
+                    .strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.2), lineWidth: selected ? 3 : 1)
+            }
+            Text(item.name).scaledFont(.caption).lineLimit(1).truncationMode(.middle)
+                .foregroundStyle(selected ? Color.accentColor : .primary)
+                .frame(width: GalleryView.cell)
+        }
+        .contentShape(Rectangle())
+        .help(item.name)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(item.name)
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+        .task(id: item.id) {
+            guard item.kind != .other, let file = model.file, let meta = model.meta(item.message) else { return }
+            if await model.thumbnails.image(item, file: file, meta: meta, pixels: Int(GalleryView.cell * scale)) != nil { loaded += 1 }
+        }
+    }
+}
+
+/// Small pictures of gallery items, made off the main thread, at most 6 at once, kept up to 64 MB (S-100).
+@MainActor
+final class Thumbnails {
+    private let cache: NSCache<NSNumber, CGImage> = {
+        let c = NSCache<NSNumber, CGImage>()
+        c.totalCostLimit = 24 << 20   // ~85 thumbnails, two screens of the grid; 64 MB cost +45 MB footprint
+        return c
+    }()
+    private let gate = Gate(3)
+
+    func cached(_ item: GalleryItem) -> CGImage? { cache.object(forKey: NSNumber(value: item.id)) }
+
+    func image(_ item: GalleryItem, file: MboxFile, meta: MessageMeta, pixels: Int) async -> CGImage? {
+        let key = NSNumber(value: item.id)
+        if let hit = cache.object(forKey: key) { return hit }
+        await gate.enter()
+        defer { gate.leave() }
+        guard !Task.isCancelled else { return nil }   // scrolled away while waiting
+        let made = await Task.detached(priority: .utility) { () -> CGImage? in
+            // Concurrency threads don't drain autorelease pools between tasks: without this, ImageIO and PDFKit
+            // objects pile up until the thread is reused.
+            autoreleasepool {
+                guard let part = AppModel.part(item, in: file, meta) else { return nil }
+                return Self.render(part.decodedData(), kind: item.kind, name: item.name, pixels: pixels)
+            }
+        }.value
+        guard let made else { return nil }
+        cache.setObject(made, forKey: key, cost: made.bytesPerRow * made.height)   // CGImage, not NSImage: NSImage kept a drawn copy per cell
+        return made
+    }
+
+    nonisolated static func render(_ data: Data, kind: GalleryItem.Kind, name: String, pixels: Int) -> CGImage? {
+        if kind == .photo, let src = CGImageSourceCreateWithData(data as CFData, nil) {
+            let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                      kCGImageSourceThumbnailMaxPixelSize: pixels]
+            return CGImageSourceCreateThumbnailAtIndex(src, 0, o as CFDictionary)
+        }
+        if (name as NSString).pathExtension.lowercased() == "pdf", let page = PDFDocument(data: data)?.page(at: 0) {
+            let thumb = page.thumbnail(of: NSSize(width: pixels, height: pixels), for: .mediaBox)
+            return thumb.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        }
+        return nil   // other documents show their file icon
+    }
+}

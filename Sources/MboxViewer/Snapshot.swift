@@ -23,7 +23,7 @@ enum Snapshot {
     }
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
     static let openWelcome = Notification.Name("MboxViewerSnapshotOpenWelcome")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
 
@@ -54,6 +54,12 @@ enum Snapshot {
                 model.findText = page == "find" ? "sabato" : ""
                 await model.filtersSettled()
                 model.showPeople = page == "people"
+                if page == "gallery" {
+                    model.page = .attachments
+                    for _ in 0 ..< 100 where model.galleryItems == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                    model.gallerySelection = model.galleryShown.first.map { [$0.id] } ?? []
+                    try? await Task.sleep(for: .seconds(1))   // thumbnails
+                } else if model.page == .attachments { model.page = .mail }
                 if page == "people" {
                     for _ in 0 ..< 50 where model.people.all.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
                     model.selectedPerson = model.people.all.first?.id
@@ -68,6 +74,7 @@ enum Snapshot {
                 case "find": model.selection = Set(ids.prefix(1))
                 case "conversation": model.selection = Set(model.filtered.first { model.threadCount($0) > 1 }.map { [$0.id] } ?? [])
                 case "multi": model.selection = Set(ids.prefix(3))
+                case "gallery": model.selection = Set(model.galleryShown.first.map { [$0.message] } ?? [])
                 default: model.selection = []
                 }
                 if page == "settings" { NotificationCenter.default.post(name: openSettings, object: nil) }
