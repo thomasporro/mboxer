@@ -20,15 +20,16 @@ public struct GalleryItem: Codable, Sendable, Hashable, Identifiable {
         /// For a file already known to be a document.
         // shortcut: the MIME type isn't saved, so a document without a known extension (text/*, mostly) is Plain Text;
         // save the type in GalleryItem (and bump Gallery.version) if Office files without extensions turn up
-        init(document name: String) {
-            switch (name as NSString).pathExtension.lowercased() {
-            case "pdf": self = .pdf
-            case "doc", "docx", "odt", "rtf", "pages": self = .text
-            case "xls", "xlsx", "ods", "csv", "numbers": self = .spreadsheet
-            case "ppt", "pptx", "odp", "key": self = .presentation
-            default: self = .plainText
-            }
-        }
+        init(document name: String) { self = Self.byExtension[(name as NSString).pathExtension.lowercased()] ?? .plainText }
+
+        /// Every extension that makes a file a document, and its type: the one list `Gallery.kind` reads too.
+        static let byExtension: [String: DocumentType] = [
+            "pdf": .pdf,
+            "doc": .text, "docx": .text, "odt": .text, "rtf": .text, "pages": .text,
+            "xls": .spreadsheet, "xlsx": .spreadsheet, "ods": .spreadsheet, "csv": .spreadsheet, "numbers": .spreadsheet,
+            "ppt": .presentation, "pptx": .presentation, "odp": .presentation, "key": .presentation,
+            "txt": .plainText,
+        ]
 
         /// From a file name alone (search, S-150): nil unless the name says it's a document.
         public init?(fileName: String) {
@@ -67,7 +68,7 @@ public enum Gallery {
         let t = type.lowercased()
         if t.hasPrefix("image/") || ["jpg", "jpeg", "png", "heic", "heif", "gif", "tif", "tiff", "webp", "bmp"].contains(ext) { return .photo }
         if t == "application/pdf" || t.hasPrefix("text/") || t.contains("officedocument") || t.contains("msword") || t.contains("opendocument")
-            || ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odp", "odt", "ods", "rtf", "txt", "csv", "pages", "numbers", "key"].contains(ext) {
+            || GalleryItem.DocumentType.byExtension[ext] != nil {
             return .document
         }
         return .other
