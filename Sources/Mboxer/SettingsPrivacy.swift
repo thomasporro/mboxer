@@ -34,10 +34,20 @@ struct PrivacySettings: View {
     @AppStorage(SpotlightIndexer.enabledKey) private var showInSpotlight = true
     @AppStorage(AppModel.imageTextKey) private var imageText = true
     @AppStorage(MimePart.everyLanguageKey) private var everyLanguage = false
+    @AppStorage(AppModel.scanTextKey) private var scanText = true
+    private var reading: Bool { imageText || scanText }
     @AppStorage(AppModel.galleryKey) private var gallery = false
     @State private var indexSize: Int64 = 0
     @State private var stored: [IndexStore.Stored] = []
     @State private var pictureSize: Int64 = 0
+
+    /// What is read changed: forget the text read so far and read again with the new choice (nothing, if all off).
+    private func rereadImageText() {
+        Workspace.shared.models.forEach { $0.stopImageText() }
+        IndexStore.deleteImageText()
+        Workspace.shared.models.forEach { $0.startImageText() }
+        refresh()
+    }
 
     var body: some View {
         Form {
@@ -64,36 +74,30 @@ struct PrivacySettings: View {
                 Text("The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Finding words in photos and scans needs it.")
                     .settingsFooter()
             }
-            Section {   // one master switch, its option indented under it (S-148: the user picks the memory cost)
-                Toggle(isOn: $imageText) { SettingLabel("Find words in photos and scans", "text.viewfinder", .orange) }
+            Section {   // a switch each for photos and scans, the language option indented under them (S-148: the user picks the memory cost)
+                Toggle(isOn: $imageText) { SettingLabel("Find words in photos", "text.viewfinder", .orange) }
                     .disabled(!gallery)
-                    .onChange(of: imageText) { _, on in
-                        guard !on else { return Workspace.shared.models.forEach { $0.startImageText() } }
-                        Workspace.shared.models.forEach { $0.stopImageText() }
-                        IndexStore.deleteImageText()
-                        refresh()
-                    }
+                    .onChange(of: imageText) { rereadImageText() }
                     .settingHighlight("imageText")
+                Toggle(isOn: $scanText) { SettingLabel("Find words in scanned documents", "doc.viewfinder", .orange) }
+                    .disabled(!gallery)
+                    .onChange(of: scanText) { rereadImageText() }
+                    .help("PDFs that are pictures of pages. Words in other PDFs are always found.")
+                    .settingHighlight("scanText")
                 Toggle(isOn: $everyLanguage) { SettingLabel(option: "Read every language") }
-                    .disabled(!gallery || !imageText)
-                    .onChange(of: everyLanguage) { _, on in
-                        guard on, imageText else { return }   // text read so far stays; only turning on finds more
-                        Workspace.shared.models.forEach { $0.stopImageText() }
-                        IndexStore.deleteImageText()
-                        Workspace.shared.models.forEach { $0.startImageText() }
-                        refresh()
-                    }
+                    .disabled(!gallery || !reading)
+                    .onChange(of: everyLanguage) { _, on in if on { rereadImageText() } }   // text read so far stays; only turning on finds more
                     .settingHighlight("everyLanguage")
             } header: {
                 Text("Photos and Scans")
             } footer: {
                 Text(!gallery
                      ? "Needs the attachments gallery. Until then, photos and scans are not read and use no memory."
-                     : !imageText
-                     ? "Off: photos and scans are not read and use no memory. Turning this on reads them in the background and keeps their text on this Mac."
+                     : !reading
+                     ? "Off: photos and scans are not read and use no memory. Turning one on reads them in the background and keeps their text on this Mac."
                      : everyLanguage
-                     ? "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Reading every language and alphabet uses up to about 700 MB of memory, and about 350 MB stays in use until Mboxer quits."
-                     : "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read: up to about 450 MB of memory while reading, and about 300 MB stays in use until Mboxer quits.")
+                     ? "Text is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Reading every language and alphabet uses up to about 700 MB of memory, and about 350 MB stays in use until Mboxer quits."
+                     : "Text is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read: up to about 450 MB of memory while reading, and about 300 MB stays in use until Mboxer quits.")
                     .settingsFooter()
             }
             Section {

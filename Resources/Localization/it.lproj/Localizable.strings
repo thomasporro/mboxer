@@ -392,7 +392,12 @@
 "Delete…" = "Elimina…";
 "Development build" = "Build di sviluppo";
 "Empty" = "Vuoto";
-"Find words in photos and scans" = "Trova parole in foto e scansioni";
+"Find words in photos" = "Trova parole nelle foto";
+"Find words in scanned documents" = "Trova parole nei documenti scansionati";
+"Off: photos and scans are not read and use no memory. Turning one on reads them in the background and keeps their text on this Mac." = "Disattivato: foto e scansioni non vengono lette e non usano memoria. Attivandone uno vengono lette in background e il loro testo resta su questo Mac.";
+"PDFs that are pictures of pages. Words in other PDFs are always found." = "PDF fatti di immagini delle pagine. Le parole negli altri PDF vengono sempre trovate.";
+"Text is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read: up to about 450 MB of memory while reading, and about 300 MB stays in use until Mboxer quits." = "Il testo viene letto su questo Mac, usando metà dei core e fermandosi in modalità Risparmio energetico, così le ricerche trovano ricevute e scansioni. Vengono lette solo le lingue del tuo Mac e l’inglese: fino a circa 450 MB di memoria durante la lettura, e circa 300 MB restano in uso finché Mboxer non viene chiuso.";
+"Text is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Reading every language and alphabet uses up to about 700 MB of memory, and about 350 MB stays in use until Mboxer quits." = "Il testo viene letto su questo Mac, usando metà dei core e fermandosi in modalità Risparmio energetico, così le ricerche trovano ricevute e scansioni. Leggere ogni lingua e alfabeto usa fino a circa 700 MB di memoria, e circa 350 MB restano in uso finché Mboxer non viene chiuso.";
 "Read every language" = "Leggi ogni lingua";
 "Formatted" = "Formattate";
 "General" = "Generali";
@@ -434,10 +439,7 @@
 "System" = "Sistema";
 "System (%@)" = "Sistema (%@)";
 "Needs the attachments gallery. Until then, photos and scans are not read and use no memory." = "Richiede la galleria degli allegati. Fino ad allora, foto e scansioni non vengono lette e non usano memoria.";
-"Off: photos and scans are not read and use no memory. Turning this on reads them in the background and keeps their text on this Mac." = "Disattivato: foto e scansioni non vengono lette e non usano memoria. Attivandolo vengono lette in background e il loro testo resta su questo Mac.";
 "Photos and Scans" = "Foto e scansioni";
-"Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read: up to about 450 MB of memory while reading, and about 300 MB stays in use until Mboxer quits." = "Il testo di foto e PDF scansionati viene letto su questo Mac, usando metà dei core e fermandosi in modalità Risparmio energetico, così le ricerche trovano ricevute e scansioni. Vengono lette solo le lingue del tuo Mac e l’inglese: fino a circa 450 MB di memoria durante la lettura, e circa 300 MB restano in uso finché Mboxer non viene chiuso.";
-"Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Reading every language and alphabet uses up to about 700 MB of memory, and about 350 MB stays in use until Mboxer quits." = "Il testo di foto e PDF scansionati viene letto su questo Mac, usando metà dei core e fermandosi in modalità Risparmio energetico, così le ricerche trovano ricevute e scansioni. Leggere ogni lingua e alfabeto usa fino a circa 700 MB di memoria, e circa 350 MB restano in uso finché Mboxer non viene chiuso.";
 "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Finding words in photos and scans needs it." = "La pagina Allegati elenca una volta per casella ogni foto e documento, poi conserva l’elenco su questo Mac. Serve per trovare parole in foto e scansioni.";
 "Text size" = "Dimensione del testo";
 "Theme" = "Tema";

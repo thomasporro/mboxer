@@ -55,6 +55,13 @@ struct ImageTextTests {
         #expect(text.contains("plumber"))
         #expect(!text.contains("logo"))   // under 200 px: not read
         #expect(msg.attachmentText.isEmpty)   // none of them has a text layer: S-074 finds nothing
+
+        // Settings reads photos and scanned documents separately (S-148)
+        let photos = MboxSearch.normalize(msg.recognizedText(photos: true, scans: false))
+        #expect(photos.contains("ikea") && !photos.contains("plumber"))
+        let scans = MboxSearch.normalize(msg.recognizedText(photos: false, scans: true))
+        #expect(scans.contains("plumber") && !scans.contains("ikea"))
+        #expect(msg.recognizedText(photos: false, scans: false).isEmpty)
     }
 
     @Test func aPDFWithTextIsLeftToAttachmentSearch() throws {
