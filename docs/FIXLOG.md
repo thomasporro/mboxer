@@ -254,3 +254,10 @@ Symptom: picking an email in ⌘K selected it and showed the preview, but the me
 Cause: the list mirrors `model.selection` (NSTableView `selectRowIndexes`, SwiftUI `List(selection:)`), and neither scrolls.
 Fix: the table calls `scrollRowToVisible` after a model-driven selection; the two-line list `scrollTo`s the single selected id.
 Rule: when code (not a click) sets a list's selection, scroll the row into view in the same place.
+
+## S-132 Toolbar buttons were tall narrow pills
+Symptom: on macOS 26+ the toolbar's glass buttons (even the system sidebar toggle) drew as tall ovals, not circles.
+Cause: `.controlSize(TextSize.controlSize(step))` sat on the NavigationSplitView, after `.toolbar`, so the toolbar and
+the split view's own sidebar toggle took `.regular` — narrower than the toolbar's default — while keeping its height.
+Fix: put the text size (`scaledFont`, `controlSize`) on the sidebar and detail columns, not on the split view.
+Rule: never set controlSize or fonts on the view that owns the window toolbar; set them on the columns inside it.
