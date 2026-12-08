@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds Mboxer.app (release, universal arm64 + x86_64, ad-hoc signed) and Mboxer.dmg in ./dist.
 # Not signed with a Developer ID and not notarized: the ad-hoc signature only lets Apple Silicon run it
-# (README › Installing says how to open it the first time). VERSION=1.2 ./build.sh sets the version.
+# (README › Install says how to open it the first time). VERSION=1.2 ./build.sh sets the version.
 set -eu
 cd "$(dirname "$0")"
 VERSION="${VERSION:-1.2}"
