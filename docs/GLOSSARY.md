@@ -54,3 +54,4 @@
 | Quick Find | The ⌘K box over the window: open an email, search the mailbox with its words as filters, or ask Apple Intelligence | command palette, Spotlight, ask sheet |
 | Ask (conversation) | The question field in a conversation's header; answers from its emails only, citing them | chat, Ask sheet |
 | Check senders online | Setting that checks each email's DKIM signature again with the key published now, and reads the DMARC policy | verify online, live check |
+| Shortcuts | Settings page listing every keyboard shortcut by menu, searchable; menu shortcuts can be changed there. Help › Keyboard Shortcuts (⌘/) opens it as a cheat sheet | hotkeys, key bindings |

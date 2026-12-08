@@ -187,7 +187,34 @@ enum Snapshot {
                 case "gallery": model.selection = Set(model.galleryShown.first.map { [$0.message] } ?? [])
                 default: model.selection = []
                 }
-                if page == "settings" { NotificationCenter.default.post(name: openSettings, object: nil) }
+                if page == "settings" {
+                    NotificationCenter.default.post(name: openSettings, object: nil)
+                    if SettingsRequest.shared.tab == "shortcuts" {   // every standard shortcut parses, reads back the same, and is unique (S-135)
+                        let texts = Shortcuts.all.map(\.standard)
+                        let parsed = texts.filter { Shortcuts.parse($0) != nil }.count
+                        let same = Shortcuts.all.filter { Shortcuts.text($0.id, Shortcuts.decode(Shortcuts.encode([$0.id: $0.standard]))) == $0.standard }.count
+                        log("SNAPSHOT shortcuts: \(texts.count) commands, \(parsed) parse, \(same) round-trip, \(texts.count - Set(texts).count) clashes")
+                        // a change reaches the menu at once: remap Clear Filters, read the menu item, put it back
+                        func item(_ t: String, _ m: NSMenu?) -> NSMenuItem? {
+                            for i in m?.items ?? [] { if i.title == t { return i }; if let f = item(t, i.submenu) { return f } }
+                            return nil
+                        }
+                        let saved = UserDefaults.standard.string(forKey: Shortcuts.key)
+                        UserDefaults.standard.set(Shortcuts.encode(["clearFilters": "⌃⌘J"]), forKey: Shortcuts.key)
+                        try? await Task.sleep(for: .milliseconds(300))
+                        model.searchText = "x"   // so Clear Filters is on
+                        try? await Task.sleep(for: .milliseconds(300))
+                        let press = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.control, .command], timestamp: 0,
+                                                     windowNumber: mainWindow?.windowNumber ?? 0, context: nil, characters: "\u{0A}",
+                                                     charactersIgnoringModifiers: "j", isARepeat: false, keyCode: 38)
+                        let handled = press.map { NSApp.mainMenu?.performKeyEquivalent(with: $0) ?? false } ?? false
+                        try? await Task.sleep(for: .milliseconds(200))
+                        let it = item("Clear Filters", NSApp.mainMenu)
+                        log("SNAPSHOT shortcuts live: ⌃⌘J handled \(handled), search cleared \(model.searchText.isEmpty), menu shows '\(it?.keyEquivalent ?? "?")'")
+                        model.searchText = ""
+                        UserDefaults.standard.set(saved, forKey: Shortcuts.key)
+                    }
+                }
                 if page == "welcome" { NotificationCenter.default.post(name: openWelcome, object: nil) }
                 model.showSearchOptions = page == "search-options"
                 model.savedSearchSheet = page == "save-search" ? .save : nil

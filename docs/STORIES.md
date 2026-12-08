@@ -1657,6 +1657,20 @@ Acceptance:
 - [manual] Clicking a row or moving with the arrow keys doesn't recenter the list.
 Status: done
 
+### S-135 See and change keyboard shortcuts in Settings
+As the user, I open Settings › Shortcuts (or Help › Keyboard Shortcuts, ⌘/) to see every shortcut by menu, search
+them, and give a command my own keys.
+Screens: settings (Shortcuts)
+Acceptance:
+- [snap] Shortcuts lists the menu commands under File, Edit, View, Message, Window and Help, and the keys outside the
+  menus (Quick Find, list, attachments) with where they work. A search field at the top filters by name, menu or keys
+  ("cmd k" finds Quick Find… only).
+- [self] All 27 standard shortcuts parse and read back the same, none clash; remapping Clear Filters to ⌃⌘J changes
+  the menu and a ⌃⌘J key press runs it, without relaunching.
+- [manual] Click a shortcut, press new keys (⌘, ⌥ or ⌃ needed); ⌫ removes it, ⎋ cancels. A changed row has a restore
+  button; two commands on the same keys show "Also …"; Restore Defaults puts every shortcut back.
+Status: done
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
