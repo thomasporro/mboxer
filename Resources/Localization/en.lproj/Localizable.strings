@@ -427,6 +427,9 @@
 "Load remote images" = "Load remote images";
 "Load sender pictures" = "Load sender pictures";
 "Mailbox indexes" = "Mailbox indexes";
+"Needs the attachments gallery. Until then, photos and scans are not read and use no memory." = "Needs the attachments gallery. Until then, photos and scans are not read and use no memory.";
+"Off: photos and scans are not read and use no memory. Turning this on reads them in the background and keeps their text on this Mac." = "Off: photos and scans are not read and use no memory. Turning this on reads them in the background and keeps their text on this Mac.";
+"Photos and Scans" = "Photos and Scans";
 "Plain Text When Available" = "Plain Text When Available";
 "Plain text skips the sender's layout, colours and images. In Dark Mode, emails that are mostly text are shown light-on-dark; designed newsletters keep their own colours." = "Plain text skips the sender's layout, colours and images. In Dark Mode, emails that are mostly text are shown light-on-dark; designed newsletters keep their own colours.";
 "Read every language" = "Read every language";
@@ -437,11 +440,10 @@
 "Show emails in Spotlight" = "Show emails in Spotlight";
 "Stored on This Mac" = "Stored on This Mac";
 "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added." = "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added.";
-"Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Every language and alphabet is read, which uses about 300 MB more memory while reading." = "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Every language and alphabet is read, which uses about 300 MB more memory while reading.";
-"Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read; turn on Read every language for other alphabets, which reads photos again." = "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read; turn on Read every language for other alphabets, which reads photos again.";
-"The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Words in photos and scans need it." = "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Words in photos and scans need it.";
+"Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read: up to about 450 MB of memory while reading, and about 300 MB stays in use until Mboxer quits." = "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read: up to about 450 MB of memory while reading, and about 300 MB stays in use until Mboxer quits.";
+"Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Reading every language and alphabet uses up to about 700 MB of memory, and about 350 MB stays in use until Mboxer quits." = "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Reading every language and alphabet uses up to about 700 MB of memory, and about 350 MB stays in use until Mboxer quits.";
+"The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Finding words in photos and scans needs it." = "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Finding words in photos and scans needs it.";
 "Turning this on adds each mailbox to Spotlight the next time you open it." = "Turning this on adds each mailbox to Spotlight the next time you open it.";
-"Turning this on reads photos and scans in the background, then keeps their text on this Mac." = "Turning this on reads photos and scans in the background, then keeps their text on this Mac.";
 
 /* SettingsView.swift */
 "About" = "About";
