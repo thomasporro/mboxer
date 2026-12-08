@@ -110,3 +110,25 @@ if args.contains("--bench-parse") {
     time("decode attachments") { for a in atts { _ = a.decodedData() } }
     time("parsed for display") { for m in big { _ = ParsedMessage(data: f.rawMessage(m)) } }
 }
+
+// --bench-ocr [N]: text in photos and scans (S-099) for the first N messages with attachments (default all),
+// with the memory footprint polled every 0.25 s. Run with MBOXER_INDEX_DIR=<scratch> so the user's index stays.
+if args.contains("--bench-ocr") {
+    let n = opt("--bench-ocr").flatMap(Int.init) ?? Int.max
+    let metas = Array(idx.messages.filter { !$0.attachments.isEmpty }.prefix(n))
+    func footprint() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let r = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+            task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
+        return r == KERN_SUCCESS ? Int(info.phys_footprint) >> 20 : 0
+    }
+    let before = footprint()
+    nonisolated(unsafe) var peak = before
+    nonisolated(unsafe) var running = true
+    Thread.detachNewThread { while running { peak = max(peak, footprint()); Thread.sleep(forTimeInterval: 0.25) } }
+    let t = Date()
+    _ = try BodyIndex.build(f, metas, kind: .images)
+    running = false
+    print("ocr \(metas.count) messages: \(String(format: "%.1f", Date().timeIntervalSince(t))) s, footprint before \(before) MB, peak \(peak) MB, after \(footprint()) MB")
+}

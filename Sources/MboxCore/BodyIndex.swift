@@ -82,13 +82,17 @@ public final class BodyIndex: @unchecked Sendable {
                     for i in stride(from: worker, to: n, by: w) {
                         let m = metas[s + i]
                         if kind != .body && m.attachments.isEmpty { continue }   // nothing to read: skip the parse
-                        let msg = ParsedMessage(data: f.rawMessage(m), forDisplay: false)
-                        let text = switch kind {
-                        case .body: msg.searchText
-                        case .attachments: msg.attachmentText
-                        case .images: msg.recognizedText
+                        // Per message: decoded photos, PDF pages and Vision buffers are autoreleased, and a worker
+                        // otherwise holds every one of its batch until it ends (S-099's memory peak).
+                        autoreleasepool {
+                            let msg = ParsedMessage(data: f.rawMessage(m), forDisplay: false)
+                            let text = switch kind {
+                            case .body: msg.searchText
+                            case .attachments: msg.attachmentText
+                            case .images: msg.recognizedText
+                            }
+                            b[i] = Data(MboxSearch.normalize(text).utf8.prefix(maxPerMessage))
                         }
-                        b[i] = Data(MboxSearch.normalize(text).utf8.prefix(maxPerMessage))
                     }
                 }
             }

@@ -177,3 +177,20 @@ time passed. One tap gesture now reads `clickCount`.
 | --- | --- | --- |
 | 8 conversations, 10 common words | median 38 ms, max 206 ms, plus 120 ms typing pause (same as one row per email) | 300 ms after the last key |
 | Main-thread stall while searching | ≤ 4 ms | 100 ms |
+
+## M20 loop 2026-12-08 (3.9 GB mailbox, release, M4 Pro; an antivirus scan held one core throughout)
+`scripts/perf.sh` and `MBOXER_TYPE_TEST=fattura` after themes, translations and S-142.
+
+| Measure | Result | Budget | Note |
+| --- | --- | --- | --- |
+| List shown, cold / cached | 11.1 s / 0.34 s | 5 s / — | cold still over; swings with the disk cache and the scanner |
+| Stall after the list first shows | 136–154 ms in perf.sh; 27 ms max when sampled with the window already placed | 100 ms | the perf.sh spike lines up with the tiling window manager moving the new window; `sample` of a placed window shows no layout stall over 27 ms |
+| Open People (1,393 people) | stall max 43 ms | 100 ms | **met** (was 153–165 ms) |
+| People select / scroll 60 pages / sort by name | 26 / 12 / 18 ms | 100 ms | met |
+| People split, merge, undo | 43–46 ms | 100 ms | **met** (was 82–114 ms) |
+| Scroll list, flick 20,000 pt | max 8 ms, p95 5 ms | 100 ms, p95 16 ms | met |
+| Typing "fattura" and deleting it | per-key stall max 39 ms (messages), 37 ms (conversations); results 175–179 ms after the last key | 100 ms / 300 ms | **met** (the 7th key and clearing were 150–255 ms) |
+| Text in photos, 2,500 messages (`mboxcheck --bench-ocr 2500`) | peak 682 MB with a pool per message, 770 MB without; 409 vs 457 MB after | +300 MB | better, still over: Vision keeps its models (~400 MB) loaded |
+
+Change kept: `BodyIndex.build` wraps each message in `autoreleasepool`, so a worker no longer holds every decoded
+photo and PDF page of its batch until the batch ends.
