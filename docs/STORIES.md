@@ -1546,7 +1546,7 @@ Acceptance:
   plus the domain's DMARC policy (none, quarantine, reject).
 - [manual] DNS lookups off the main thread, 3 s timeout, cached per domain/selector for the session; reader shows the
   email immediately and fills the result in; no stall over 100 ms.
-Status: todo
+Status: done
 
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.

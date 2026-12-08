@@ -48,6 +48,7 @@ private struct SettingsPage: Identifiable {
         SettingsPage(id: "privacy", title: "Privacy", symbol: "hand.raised.fill", color: .indigo, settings: [
             Setting(id: "remoteImages", title: "Load remote images", also: ["Tracking", "Pictures"]),
             Setting(id: "loadAvatars", title: "Load sender pictures", also: ["Gravatar", "BIMI", "Avatars", "Logos"]),
+            Setting(id: "onlineCheck", title: "Check senders online", also: ["DKIM", "DMARC", "Signature", "Verified", "DNS"]),
             Setting(id: "gallery", title: "Show attachments gallery", also: ["Attachments", "Photos", "Documents", "Files"]),
             Setting(id: "imageText", title: "Find words in photos and scans", also: ["OCR", "Recognize", "Text", "Images", "Scanned", "PDF"]),
             Setting(id: "spotlight", title: "Show emails in Spotlight", also: ["Search", "Index"]),
@@ -226,6 +227,7 @@ private struct ReadingSettings: View {
 private struct PrivacySettings: View {
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
     @AppStorage("loadAvatars") private var loadAvatars = false
+    @AppStorage(OnlineCheck.key) private var checkOnline = false
     @AppStorage(SpotlightIndexer.enabledKey) private var showInSpotlight = true
     @AppStorage(AppModel.imageTextKey) private var imageText = true
     @AppStorage(AppModel.galleryKey) private var gallery = false
@@ -239,10 +241,12 @@ private struct PrivacySettings: View {
                     .settingHighlight("remoteImages")
                 Toggle(isOn: $loadAvatars) { SettingLabel("Load sender pictures", "person.crop.circle", .teal) }
                     .settingHighlight("loadAvatars")
+                Toggle(isOn: $checkOnline) { SettingLabel("Check senders online", "checkmark.seal", .green) }
+                    .settingHighlight("onlineCheck")
             } header: {
                 Text("Internet")
             } footer: {
-                Text("Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos.")
+                Text("Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos. Checking senders online looks up each sender’s signing key and DMARC policy in DNS, so their domain can see the lookup.")
                     .settingsFooter()
             }
             Section {

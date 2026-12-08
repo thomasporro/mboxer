@@ -159,3 +159,15 @@ time passed. One tap gesture now reads `clickCount`.
 | 8 newest matches, 10 common words | median 44 ms, max 253 ms ("password"), plus 120 ms typing pause | 300 ms after the last key: median 164 ms, worst 373 ms **over once** |
 | Main-thread stall while searching | ≤ 7 ms | 100 ms |
 | Stall while idle after opening | 178 ms, not Quick Find (open work, S-111) | |
+
+## S-123 Quick Find's words as filters (2026-12-08, unit test, release)
+| Measure | Result | Budget |
+| --- | --- | --- |
+| `SearchIntent.parse` with 5,000 people | under 5 ms per keystroke (a name-word set built once with People) | 5 ms |
+
+## S-124 Check senders online (2026-12-08, 3.9 GB mailbox, release, `MBOXVIEWER_PERF=online`, 40 newest emails)
+| Measure | Result | Budget |
+| --- | --- | --- |
+| Signatures checked again | 35 of 35 signed emails valid, 5 unsigned; DMARC policy found for 40 | real mail verifies |
+| Per email (DNS + DKIM) | median 2–4 ms, max 10–270 ms (first lookups) | 3 s timeout |
+| Main-thread stall during checks | 0 ms | 100 ms |

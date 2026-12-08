@@ -132,6 +132,7 @@ enum PerfProbe {
         if mode == "summary" { await summaries(model, watch) }
         if mode == "ask" { await asks(model, watch) }
         if mode == "quickfind" { await quickFinds(model, watch) }
+        if mode == "online" { await onlineChecks(model, watch) }
         if mode == "scroll" {
             // Same window size every run, or stalls aren't comparable (a tiling window manager may still override it).
             if let w = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) {
@@ -326,6 +327,27 @@ enum PerfProbe {
             log(String(format: "quick find: %d results in %.0f ms, stall %.0f ms", found.count, times.last!, watch.summary().max * 1000))
         }
         log(String(format: "quick find: median %.0f ms, max %.0f ms", times.sorted()[times.count / 2], times.max() ?? 0))
+    }
+
+    /// Check senders online (S-124) on the newest 40 emails: tallies only, never domains or text.
+    static func onlineChecks(_ model: AppModel, _ watch: StallWatch) async {
+        guard let file = model.file else { return }
+        let newest = model.messages.sorted(by: { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }).prefix(40)
+        try? await Task.sleep(for: .seconds(2))   // let image text settle: measure the checks alone
+        watch.reset()
+        var tally: [String: Int] = [:], times: [Double] = []
+        for m in newest {
+            let t = Date()
+            let o = await OnlineCheck.check(m, in: file)
+            times.append(Date().timeIntervalSince(t) * 1000)
+            let kind = o.text.hasPrefix("Checked again online") ? "valid" : o.text.contains("retired") ? "retired"
+                : o.text.contains("text changed") ? "body changed" : o.text.contains("doesn’t match") ? "signature mismatch"
+                : o.text.contains("no DKIM") ? "unsigned" : o.text.hasPrefix("Can’t") ? "unsupported" : "no answer"
+            tally[kind, default: 0] += 1
+            if o.text.contains("DMARC policy:") { tally["dmarc found", default: 0] += 1 }
+        }
+        log("online: " + tally.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
+        log(String(format: "online: median %.0f ms, max %.0f ms per email, stall max %.0f ms", times.sorted()[times.count / 2], times.max() ?? 0, watch.summary().max * 1000))
     }
 
     static func asks(_ model: AppModel, _ watch: StallWatch) async {
