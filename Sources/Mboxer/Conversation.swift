@@ -43,7 +43,8 @@ enum ConversationHTML {
         let fromRaw = it.msg.root.header("From") ?? m.from
         let addr = emailAddress(MIME.decodeWords(fromRaw))
         let initials = initialsOf(m.sender)
-        let rcpts = ["To", "Cc", "Bcc"].map { recipients($0, it.msg.root.header($0)) }.joined()
+        let rcpts = [("To", String(localized: "To")), ("Cc", String(localized: "Cc")), ("Bcc", String(localized: "Bcc"))]
+            .map { recipients($1, it.msg.root.header($0)) }.joined()
         let atts = attachmentChips(it.msg, card: k, offset: 0)
         let forwards = forwardedHTML(it.msg, card: k, options: options)
         let trust = trust(it.msg, card: k)
@@ -55,7 +56,7 @@ enum ConversationHTML {
         <span class="mbv-av" data-addr="\(esc(addr.lowercased()))" aria-hidden="true" style="background:\(bg)">\(esc(initials))</span>
         <span class="mbv-who"><b>\(esc(m.sender))</b>\(trust.badge) <span class="mbv-addr">\(esc(addr == m.sender ? "" : addr))</span>\(signedTag(it.msg))</span>
         <span class="mbv-date">\(esc(m.date.map { Fmt.medium.string(from: $0) } ?? ""))</span>
-        \(exportButton ? "<a class=\"mbv-exp\" href=\"mboxer-export:\(k)\" title=\"Export this message as a PDF or email file\" aria-label=\"Export message from \(esc(m.sender))\">\(exportIcon)</a>" : "")
+        \(exportButton ? "<a class=\"mbv-exp\" href=\"mboxer-export:\(k)\" title=\"\(String(localized: "Export this message as a PDF or email file"))\" aria-label=\"Export message from \(esc(m.sender))\">\(exportIcon)</a>" : "")
         <span class="mbv-snip">\(esc(snippet(it.msg)))</span>
         </summary>
         \(rcpts.isEmpty ? "" : "<div class=\"mbv-rcpts\">\(rcpts)</div>")
@@ -64,7 +65,7 @@ enum ConversationHTML {
         \(eventHTML(it.msg.event))
         <div class="mbv-body\(simple ? " mbv-simple" : "")">\(body)</div>
         \(forwards)
-        \(atts.isEmpty ? "" : "<div class=\"mbv-atts\" role=\"group\" aria-label=\"Attachments\">\(atts)</div>")
+        \(atts.isEmpty ? "" : "<div class=\"mbv-atts\" role=\"group\" aria-label=\"\(String(localized: "Attachments"))\">\(atts)</div>")
         </details>
         """
     }
@@ -74,8 +75,8 @@ enum ConversationHTML {
     static func remoteNote(_ msg: ParsedMessage, _ options: Options) -> String {
         guard msg.hasRemoteImages, !options.remoteLoaded, !(options.preferPlain && msg.plainText != nil) else { return "" }
         return """
-        <div class="mbv-remote" role="note"><a href="mboxer-privacy:" title="Choose whether emails load remote images">\(shieldIcon)Remote images blocked</a>\
-        <a class="mbv-remote-load" href="mboxer-loadremote:" title="Fetches the images from the internet for this email; the sender can see that you opened it">Load Once</a></div>
+        <div class="mbv-remote" role="note"><a href="mboxer-privacy:" title="\(String(localized: "Choose whether emails load remote images"))">\(shieldIcon)\(String(localized: "Remote images blocked"))</a>\
+        <a class="mbv-remote-load" href="mboxer-loadremote:" title="\(String(localized: "Fetches the images from the internet for this email; the sender can see that you opened it"))">\(String(localized: "Load Once"))</a></div>
         """
     }
 
@@ -91,7 +92,7 @@ enum ConversationHTML {
         guard !entries.isEmpty else { return "" }
         let names = entries.map(\.name)
         let short = names.count > 4
-            ? names.prefix(3).map(esc).joined(separator: ", ") + " <span class=\"mbv-more\">and \(names.count - 3) others</span>"
+            ? names.prefix(3).map(esc).joined(separator: ", ") + " <span class=\"mbv-more\">\(String(localized: "and \(names.count - 3) others"))</span>"
             : names.map(esc).joined(separator: ", ")
         let full = entries.map { e in
             "<li>\(esc(e.name))\(e.addr == e.name ? "" : " <span class=\"mbv-mail\">\(esc(e.addr))</span>")</li>"
@@ -104,7 +105,7 @@ enum ConversationHTML {
 
     /// The new text of a reply, without its quoted history, on one line.
     static func snippet(_ msg: ParsedMessage) -> String {
-        if msg.security == .encrypted { return "This email is encrypted." }
+        if msg.security == .encrypted { return String(localized: "This email is encrypted.") }
         let t = msg.searchText
         let own = Quote.textStart(t).map { String(t[..<$0]) } ?? t
         return String(own.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(160))
@@ -327,7 +328,7 @@ struct ConversationView: View {
                 }
             VStack(alignment: .leading, spacing: Space.sm) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(items.last?.msg.header("Subject") ?? "(no subject)").scaledFont(.title3, weight: .bold)
+                    Text(items.last?.msg.header("Subject") ?? String(localized: "(no subject)")).scaledFont(.title3, weight: .bold)
                         .lineLimit(2).textSelection(.enabled)
                     Spacer()
                     ExportMenu()
@@ -378,7 +379,8 @@ struct ConversationView: View {
             Button { if let k = items.first?.id { withAnimation(Motion.ui) { model.openThreadAsk(k) } } } label: {
                 Label("Ask…", systemImage: "sparkles")
             }
-            .help("Ask Apple Intelligence a question about \(single ? "this email" : "these \(items.count) emails")")
+            .help(single ? String(localized: "Ask Apple Intelligence a question about this email")
+                  : String(localized: "Ask Apple Intelligence a question about these \(items.count) emails"))
         }
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
@@ -417,8 +419,8 @@ struct ConversationView: View {
         if url.scheme == "mboxer-loadremote" { model.remoteImagesID = newestID; return }
         if url.scheme == "mboxer-export", let k = parts.first, items.indices.contains(k) {
             let id = items[k].id
-            ActionMenu.popUp([("Export as PDF…", { model.exportMessage(id, pdf: true) }),
-                              ("Export as Email File (.eml)…", { model.exportMessage(id, pdf: false) })],
+            ActionMenu.popUp([(String(localized: "Export as PDF…"), { model.exportMessage(id, pdf: true) }),
+                              (String(localized: "Export as Email File (.eml)…"), { model.exportMessage(id, pdf: false) })],
                              enabled: model.exportProgress == nil)
             return
         }

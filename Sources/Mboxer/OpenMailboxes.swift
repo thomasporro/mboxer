@@ -42,7 +42,7 @@ struct MailboxMenu: View {
 }
 
 extension AppModel {
-    var displayName: String { indexing ? indexingName : mailboxName.isEmpty ? "Mailbox" : mailboxName }
+    var displayName: String { indexing ? indexingName : mailboxName.isEmpty ? String(localized: "Mailbox") : mailboxName }
 }
 
 extension MailboxSource {

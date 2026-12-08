@@ -13,10 +13,12 @@ APP=.build/snap-$CONFIG/Mboxer.app
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 vtool -set-build-version macos 14.0 "$(xcrun --sdk macosx --show-sdk-version)" -replace -output "$APP/Contents/MacOS/Mboxer" "$BIN"
 cp Resources/Assets.car Resources/AppIcon.icns Resources/AppIconVariants/*.heic "$APP/Contents/Resources/"
+rm -rf "$APP/Contents/Resources/"*.lproj && cp -R Resources/Localization/*.lproj "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>Mboxer</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleIdentifier</key><string>local.mboxer.snapshot</string>
 <key>CFBundleExecutable</key><string>Mboxer</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>

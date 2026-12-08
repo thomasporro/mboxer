@@ -5,7 +5,7 @@ import SwiftUI
 /// right (S-086). Opening a mailbox closes it and shows the main window; Window › Welcome to Mboxer (⇧⌘1) reopens it.
 struct WelcomeView: View {
     static let id = "welcome"
-    static let title = "Welcome to Mboxer"
+    static let title = String(localized: "Welcome to Mboxer")
     static let showKey = "showWelcome"
     @AppStorage(Shortcuts.key) private var customShortcuts = ""   // Open Mailbox… may have its own shortcut (S-135)
 
@@ -95,8 +95,8 @@ struct WelcomeView: View {
 }
 
 private struct WelcomeAction: View {
-    let title: String
-    let detail: String
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
     let symbol: String
     let action: () -> Void
     @State private var hover = false

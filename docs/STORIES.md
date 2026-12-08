@@ -1730,10 +1730,11 @@ by copying one file.
 Screens: settings, list, reader, welcome
 Acceptance:
 - [snap] `MBOXER_LANGUAGE=it`: Settings, the list header, filter chips, Welcome and the empty state read in Italian.
+- [self] Settings › General › Language picks Mboxer's own language (System, English, Italiano), from the next launch.
 - [self] `Resources/Localization/<lang>.lproj/Localizable.strings` ships in Mboxer.app; `tools/check-strings.sh` finds
   every key of `en` in every other language, with the same `%@` placeholders.
 - [self] CONTRIBUTING.md says how to add a language.
-Status: in progress
+Status: done
 
 ### S-142 `mbox` knows what the app learned since M8
 As an agent, I can reach every feature the app gained since the CLI was written, through `mbox` and its MCP server.

@@ -20,9 +20,10 @@ public enum ExportChoice: Equatable, Sendable {
 
     public func help(conversations: Bool) -> String {
         switch self {
-        case .selectedRows: "Save the selected \(conversations ? "conversations" : "messages") as .eml files"
-        case .conversation: "Save the whole conversation or one of its messages as a PDF or .eml files"
-        case .message, .unavailable: "Save this message as a PDF, or as an .eml file that Mail can open"
+        case .selectedRows: conversations ? String(localized: "Save the selected conversations as .eml files")
+            : String(localized: "Save the selected messages as .eml files")
+        case .conversation: String(localized: "Save the whole conversation or one of its messages as a PDF or .eml files")
+        case .message, .unavailable: String(localized: "Save this message as a PDF, or as an .eml file that Mail can open")
         }
     }
 }

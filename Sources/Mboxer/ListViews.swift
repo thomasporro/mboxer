@@ -20,7 +20,7 @@ struct SubjectCell: View {
     let threadCount: Int
     var body: some View {
         HStack {
-            Text(m.subject.isEmpty ? "(no subject)" : m.subject).fontWeight(m.isUnread ? .semibold : .regular).lineLimit(1)
+            Text(m.subject.isEmpty ? String(localized: "(no subject)") : m.subject).fontWeight(m.isUnread ? .semibold : .regular).lineLimit(1)
             ThreadBadge(n: threadCount)
             Spacer(minLength: 0)
             RowMarks(m: m)
@@ -90,7 +90,7 @@ struct MessageRow: View {
                         .help(m.date.map { Fmt.full.string(from: $0) } ?? "")
                 }
                 // Each text sets its size: macOS List rows don't pass the window's font down.
-                Text(m.subject.isEmpty ? "(no subject)" : m.subject).scaledFont(.body).lineLimit(1)
+                Text(m.subject.isEmpty ? String(localized: "(no subject)") : m.subject).scaledFont(.body).lineLimit(1)
                 Text(snippet ?? snippets.cached(m.id) ?? " ").scaledFont(.callout).foregroundStyle(.secondary).lineLimit(2)
                 LabelChips(labels: m.labels)
             }
@@ -133,11 +133,11 @@ extension MessageMeta {
     /// What VoiceOver reads for a row: "Unread, starred, has attachment, from …, subject".
     var accessibilitySummary: String {
         var parts: [String] = []
-        if isUnread { parts.append("Unread") }
-        if isStarred { parts.append("starred") }
-        if !attachments.isEmpty { parts.append("has attachment") }
-        parts.append("from \(sender)")
-        parts.append(subject.isEmpty ? "no subject" : subject)
+        if isUnread { parts.append(String(localized: "Unread")) }
+        if isStarred { parts.append(String(localized: "starred")) }
+        if !attachments.isEmpty { parts.append(String(localized: "has attachment")) }
+        parts.append(String(localized: "from \(sender)"))
+        parts.append(subject.isEmpty ? String(localized: "no subject") : subject)
         return parts.joined(separator: ", ")
     }
 }
@@ -181,14 +181,14 @@ struct SortMenu: View {
     var compact = false
 
     static let options: [(name: String, order: KeyPathComparator<MessageMeta>)] = [
-        ("Newest First", KeyPathComparator(\MessageMeta.sortDate, order: .reverse)),
-        ("Oldest First", KeyPathComparator(\MessageMeta.sortDate)),
-        ("Sender", KeyPathComparator(\MessageMeta.sender)),
-        ("Subject", KeyPathComparator(\MessageMeta.subject)),
+        (String(localized: "Newest First"), KeyPathComparator(\MessageMeta.sortDate, order: .reverse)),
+        (String(localized: "Oldest First"), KeyPathComparator(\MessageMeta.sortDate)),
+        (String(localized: "Sender"), KeyPathComparator(\MessageMeta.sender)),
+        (String(localized: "Subject"), KeyPathComparator(\MessageMeta.subject)),
     ]
 
     var current: String {
-        Self.options.first { $0.order == model.sortOrder.first }?.name ?? "Sort"
+        Self.options.first { $0.order == model.sortOrder.first }?.name ?? String(localized: "Sort")
     }
 
     var body: some View {
@@ -231,9 +231,9 @@ struct ListCount: View {
     }
 
     var countText: String {
-        let n = model.filtered.count.formatted()
-        if model.groupThreads { return "\(n) conversation\(model.filtered.count == 1 ? "" : "s")" }
-        return model.filtered.count == model.messages.count ? "\(n) messages" : "\(n) of \(model.messages.count.formatted()) messages"
+        if model.groupThreads { return String(inflecting: "^[\(model.filtered.count) conversation](inflect: true)") }
+        return model.filtered.count == model.messages.count ? String(inflecting: "^[\(model.filtered.count) message](inflect: true)")
+            : String(localized: "\(model.filtered.count) of \(model.messages.count) messages")
     }
 }
 

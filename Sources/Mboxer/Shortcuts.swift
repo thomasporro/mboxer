@@ -7,6 +7,10 @@ struct Shortcut: Identifiable {
     let title: String
     let menu: String
     let standard: String
+
+    init(id: String, title: String.LocalizationValue, menu: String.LocalizationValue, standard: String) {
+        (self.id, self.title, self.menu, self.standard) = (id, String(localized: title), String(localized: menu), standard)
+    }
 }
 
 /// Every menu shortcut in one table: the menus, Settings › Shortcuts and its cheat sheet all read it (S-135).
@@ -40,20 +44,20 @@ enum Shortcuts {
         .init(id: "summarise", title: "Summarise", menu: "Message", standard: "⌃⌘S"),
         .init(id: "ask", title: "Ask About Your Mail…", menu: "Message", standard: "⌃⌘A"),
         .init(id: "remoteImages", title: "Load Remote Images", menu: "Message", standard: "⇧⌘I"),
-        .init(id: "welcome", title: WelcomeView.title, menu: "Window", standard: "⇧⌘1"),
+        .init(id: "welcome", title: "Welcome to Mboxer", menu: "Window", standard: "⇧⌘1"),
         .init(id: "cheatSheet", title: "Keyboard Shortcuts", menu: "Help", standard: "⌘/"),
     ]
 
     /// Keys outside the menus: on the cheat sheet, not changeable.
     static let fixed: [(keys: String, title: String, place: String)] = [
-        ("⌘1 … ⌘9", "Switch to an open mailbox", "View menu"),
-        ("Space", "Quick Look the selected email or file", "List, Attachments"),
-        ("↑ ↓", "Move through the results", "Quick Find"),
-        ("↩", "Open the highlighted result", "Quick Find"),
-        ("⇥", "Fill in the highlighted person", "Quick Find, Search"),
-        ("⎋", "Close", "Quick Find, Find in Message, Ask"),
-        ("← → ↑ ↓", "Move between files", "Attachments"),
-        ("⌘A", "Select every file shown", "Attachments"),
+        ("⌘1 … ⌘9", String(localized: "Switch to an open mailbox"), String(localized: "View menu")),
+        ("Space", String(localized: "Quick Look the selected email or file"), String(localized: "List, Attachments")),
+        ("↑ ↓", String(localized: "Move through the results"), String(localized: "Quick Find")),
+        ("↩", String(localized: "Open the highlighted result"), String(localized: "Quick Find")),
+        ("⇥", String(localized: "Fill in the highlighted person"), String(localized: "Quick Find, Search")),
+        ("⎋", String(localized: "Close"), String(localized: "Quick Find, Find in Message, Ask")),
+        ("← → ↑ ↓", String(localized: "Move between files"), String(localized: "Attachments")),
+        ("⌘A", String(localized: "Select every file shown"), String(localized: "Attachments")),
     ]
 
     static func decode(_ raw: String) -> [String: String] {

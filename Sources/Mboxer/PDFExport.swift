@@ -84,7 +84,7 @@ final class PDFExport: NSObject, WKNavigationDelegate {
         let y = margin
         NSColor(white: 0.78, alpha: 1).setFill()
         NSRect(x: margin, y: y + 16, width: paper.width - 2 * margin, height: 0.5).fill()   // grid: ok hairline
-        let right = NSAttributedString(string: "Page \(page) of \(total)", attributes: [.font: font, .foregroundColor: grey])
+        let right = NSAttributedString(string: String(localized: "Page \(page) of \(total)"), attributes: [.font: font, .foregroundColor: grey])
         let rw = right.size().width
         right.draw(at: NSPoint(x: paper.width - margin - rw, y: y))
         let para = NSMutableParagraphStyle()
@@ -191,7 +191,7 @@ struct ExportMenu: View {
     /// "Anna Rossi · 1 Dec 2026, 08:05 (Newest)", newest first.
     @ViewBuilder func messages(_ items: [ConversationItem], pdf: Bool) -> some View {
         ForEach(items.reversed()) { it in
-            let date = it.meta.date.map { Fmt.medium.string(from: $0) } ?? "No date"
+            let date = it.meta.date.map { Fmt.medium.string(from: $0) } ?? String(localized: "No date")
             Button("\(it.meta.sender) · \(date)\(it.id == items.last?.id ? " (Newest)" : "")…") {
                 model.exportMessage(it.id, pdf: pdf)
             }

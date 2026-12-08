@@ -20,6 +20,10 @@ struct Theme: Identifiable, Hashable {
     /// nil keeps the system's window colours.
     let surfaces: Surfaces?
 
+    init(id: String, name: String.LocalizationValue, accent: UInt32?, surfaces: Surfaces?) {
+        (self.id, self.name, self.accent, self.surfaces) = (id, String(localized: name), accent, surfaces)
+    }
+
     static let system = Theme(id: "system", name: "System", accent: nil, surfaces: nil)
 
     static let all: [Theme] = [

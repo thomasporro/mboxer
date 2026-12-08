@@ -60,10 +60,10 @@ struct MessageTable: NSViewRepresentable {
             var sort: ((SortOrder) -> KeyPathComparator<MessageMeta>)? = nil
         }
         static let columns = [
-            Column(id: "from", title: "From", min: 100, ideal: 190, sort: { KeyPathComparator(\MessageMeta.sender, order: $0) }),
-            Column(id: "subject", title: "Subject", min: 150, ideal: 480, sort: { KeyPathComparator(\MessageMeta.subject, order: $0) }),
-            Column(id: "labels", title: "Labels", min: 60, ideal: 150),
-            Column(id: "date", title: "Date", min: 70, ideal: 90, max: 140, sort: { KeyPathComparator(\MessageMeta.sortDate, order: $0) }),
+            Column(id: "from", title: String(localized: "From"), min: 100, ideal: 190, sort: { KeyPathComparator(\MessageMeta.sender, order: $0) }),
+            Column(id: "subject", title: String(localized: "Subject"), min: 150, ideal: 480, sort: { KeyPathComparator(\MessageMeta.subject, order: $0) }),
+            Column(id: "labels", title: String(localized: "Labels"), min: 60, ideal: 150),
+            Column(id: "date", title: String(localized: "Date"), min: 70, ideal: 90, max: 140, sort: { KeyPathComparator(\MessageMeta.sortDate, order: $0) }),
         ]
 
         weak var table: NSTableView?

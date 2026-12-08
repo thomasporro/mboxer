@@ -38,7 +38,7 @@ struct OriginalView: View {
         guard let ref else { return "" }
         return await Task.detached(priority: .userInitiated) {
             guard let file = try? MboxFile(url: URL(fileURLWithPath: ref.path)) else {
-                return "This message's mailbox is no longer at “\(ref.path)”."
+                return String(localized: "This message's mailbox is no longer at “\(ref.path)”.")
             }
             let raw = file.rawMessage(ref.meta)
             guard !all, raw.count > limit else { return MIME.string(raw, charset: nil) }
@@ -61,7 +61,7 @@ private struct OriginalText: NSViewRepresentable {
         view.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         view.textColor = .textColor
         view.textContainerInset = NSSize(width: Space.md, height: Space.md)
-        view.setAccessibilityLabel("Original")
+        view.setAccessibilityLabel(String(localized: "Original"))
         return scroll
     }
 

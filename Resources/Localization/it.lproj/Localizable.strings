@@ -1,0 +1,554 @@
+/* Mboxer, Italiano. Each line: "English" = "Italiano"; keep %@, %lld and ^[…](inflect: true) as they are. */
+
+/* AppLogic.swift */
+"Save the selected conversations as .eml files" = "Salva le conversazioni selezionate come file .eml";
+"Save the selected messages as .eml files" = "Salva i messaggi selezionati come file .eml";
+"Save the whole conversation or one of its messages as a PDF or .eml files" = "Salva l’intera conversazione o uno dei suoi messaggi come PDF o file .eml";
+"Save this message as a PDF, or as an .eml file that Mail can open" = "Salva questo messaggio come PDF, o come file .eml che Mail sa aprire";
+
+/* AppModel+Actions.swift */
+"%lld messages were exported before an error: %@" = "Sono stati esportati %lld messaggi prima di un errore: %@";
+"All Messages" = "Tutti i messaggi";
+"Couldn't Export PDF" = "Impossibile esportare il PDF";
+"Couldn't Export “%@”" = "Impossibile esportare “%@”";
+"Couldn't Preview Attachment" = "Impossibile mostrare l’allegato";
+"Couldn't Preview Message" = "Impossibile mostrare il messaggio";
+"Couldn't Save Attachment" = "Impossibile salvare l’allegato";
+"Couldn't Save Attachments" = "Impossibile salvare gli allegati";
+"Couldn't Save the Change" = "Impossibile salvare la modifica";
+"Couldn't Save the Files" = "Impossibile salvare i file";
+"Export" = "Esporta";
+"Export Stopped" = "Esportazione interrotta";
+"Export cancelled" = "Esportazione annullata";
+"Exported %@" = "Esportato %@";
+"Exported ^[%lld email file](inflect: true)" = "Esportazione completata: ^[%lld file email](inflect: true)";
+"Exported ^[%lld message](inflect: true)" = "Esportazione completata: ^[%lld messaggio](inflect: true)";
+"Merge People" = "Unisci persone";
+"Save" = "Salva";
+"Saved ^[%lld file](inflect: true)" = "Salvataggio completato: ^[%lld file](inflect: true)";
+"Split Person" = "Separa persona";
+
+/* AppModel.swift */
+" (%lld could not be read)" = " (%lld non leggibili)";
+"; %@ not yet included" = "; %@ non ancora inclusi";
+"Couldn't Open Mailbox" = "Impossibile aprire la casella";
+"Index loaded from cache" = "Indice caricato dalla cache";
+"Indexed in %@ s" = "Indicizzata in %@ s";
+"Message text search unavailable" = "Ricerca nel testo dei messaggi non disponibile";
+"No mailboxes in “%@”. Choose an .mbox file or a folder that holds some." = "Nessuna casella in “%@”. Scegli un file .mbox o una cartella che ne contiene.";
+"Searched %lld of %lld emails" = "Cercato in %lld email su %lld";
+"attachments" = "allegati";
+"message text and attachments" = "testo dei messaggi e allegati";
+"text in images" = "testo nelle immagini";
+"“%@” contains no messages. Choose an .mbox file, such as one from Google Takeout." = "“%@” non contiene messaggi. Scegli un file .mbox, ad esempio uno di Google Takeout.";
+
+/* Ask.swift */
+"No emails match. Try other words, or search by hand." = "Nessuna email corrisponde. Prova altre parole, o cerca a mano.";
+"This question can't be answered." = "Non è possibile rispondere a questa domanda.";
+
+/* ContentView.swift */
+"%lld points" = "%lld punti";
+"Attachments" = "Allegati";
+"Categories" = "Categorie";
+"Delete" = "Elimina";
+"Drop to Open" = "Rilascia per aprire";
+"Export as Email Files…" = "Esporta come file email…";
+"Export as Mailbox…" = "Esporta come casella…";
+"Labels" = "Etichette";
+"List height" = "Altezza dell’elenco";
+"List width" = "Larghezza dell’elenco";
+"Load Remote Images" = "Carica immagini remote";
+"Load this message's pictures from the internet; the sender can see that you opened it" = "Carica da internet le immagini di questo messaggio; il mittente può sapere che lo hai aperto";
+"Mailboxes" = "Caselle";
+"No Message Selected" = "Nessun messaggio selezionato";
+"OK" = "OK";
+"Open Mailbox…" = "Apri casella…";
+"Open an mbox file or an Apple Mail export (⌘O)" = "Apri un file mbox o un’esportazione di Apple Mail (⌘O)";
+"People" = "Persone";
+"Rename…" = "Rinomina…";
+"Save Attachments…" = "Salva allegati…";
+"Save ^[%lld attachment](inflect: true) to a folder" = "Salva ^[%lld allegato](inflect: true) in una cartella";
+"Saved Searches" = "Ricerche salvate";
+"Search" = "Cerca";
+"Search results in %@" = "Risultati della ricerca in %@";
+"This message has no attachments" = "Questo messaggio non ha allegati";
+"Years" = "Anni";
+"^[%lld Conversation](inflect: true) Selected" = "^[%lld conversazione selezionata](inflect: true)";
+"^[%lld Message](inflect: true) Selected" = "^[%lld messaggio selezionato](inflect: true)";
+"—" = "—";
+
+/* Conversation.swift */
+"(no subject)" = "(nessun oggetto)";
+"Ask Apple Intelligence a question about these %lld emails" = "Fai una domanda ad Apple Intelligence su queste %lld email";
+"Ask Apple Intelligence a question about this email" = "Fai una domanda ad Apple Intelligence su questa email";
+"Ask…" = "Chiedi…";
+"Bcc" = "Ccn";
+"Cc" = "Cc";
+"Choose whether emails load remote images" = "Scegli se le email caricano le immagini remote";
+"Export as Email File (.eml)…" = "Esporta come file email (.eml)…";
+"Export as PDF…" = "Esporta come PDF…";
+"Export this message as a PDF or email file" = "Esporta questo messaggio come PDF o file email";
+"Fetches the images from the internet for this email; the sender can see that you opened it" = "Scarica da internet le immagini di questa email; il mittente può sapere che l’hai aperta";
+"Load Once" = "Carica una volta";
+"Remote images blocked" = "Immagini remote bloccate";
+"Summarise" = "Riassumi";
+"This email is encrypted." = "Questa email è cifrata.";
+"To" = "A";
+"and %lld others" = "e altri %lld";
+
+/* ConversationAsk.swift */
+"Ask" = "Chiedi";
+"Ask about this conversation" = "Chiedi su questa conversazione";
+"Ask about this email" = "Chiedi su questa email";
+"Close Ask" = "Chiudi Chiedi";
+"Close the question" = "Chiudi la domanda";
+"Question" = "Domanda";
+"Reading on this Mac…" = "Lettura su questo Mac…";
+"Show this email in the conversation" = "Mostra questa email nella conversazione";
+
+/* ConversationParts.swift */
+"(no title)" = "(senza titolo)";
+"Answer" = "Risposta";
+"Cancelled" = "Annullato";
+"Check senders online" = "Verifica i mittenti online";
+"Checking online…" = "Verifica online…";
+"Date" = "Data";
+"Delivery" = "Consegna";
+"Delivery · ^[%lld server](inflect: true), oldest first" = "Consegna · ^[%lld server](inflect: true), dal più vecchio";
+"Forwarded email from %@" = "Email inoltrata da %@";
+"From" = "Da";
+"Invitation" = "Invito";
+"Not verified" = "Non verificato";
+"Organizer" = "Organizzatore";
+"Outlook formatting only, no files inside" = "Solo formattazione di Outlook, nessun file all’interno";
+"Preview %@" = "Anteprima di %@";
+"Reply" = "Risposta";
+"Sender check and delivery" = "Verifica del mittente e consegna";
+"Sender not verified: %@ failed" = "Mittente non verificato: %@ non superato";
+"Show or hide quoted text" = "Mostra o nascondi il testo citato";
+"Show the servers this email passed" = "Mostra i server da cui è passata questa email";
+"Show who signed this email and its route" = "Mostra chi ha firmato questa email e il suo percorso";
+"Show why this sender isn't verified" = "Mostra perché questo mittente non è verificato";
+"Subject" = "Oggetto";
+"The sender may not be who it claims to be. When this email arrived, the receiving server's %@ check failed." = "Il mittente potrebbe non essere chi dice di essere. Quando questa email è arrivata, il controllo %@ del server di ricezione non è stato superato.";
+"This email is encrypted. Mboxer can't read it. Export it as an email file (.eml) and open it in Mail with your key." = "Questa email è cifrata e Mboxer non può leggerla. Esportala come file email (.eml) e aprila in Mail con la tua chiave.";
+"To check this email’s signature again online, turn on %@ in Settings." = "Per verificare di nuovo online la firma di questa email, attiva %@ nelle Impostazioni.";
+"Verified" = "Verificato";
+"Verified: signed by %@" = "Verificato: firmato da %@";
+"When" = "Quando";
+"When this email arrived, the receiving server confirmed its signature from %@. Mboxer reads that record." = "Quando questa email è arrivata, il server di ricezione ha confermato la firma di %@. Mboxer legge quella registrazione.";
+"When this email arrived, the receiving server confirmed its signature. Mboxer reads that record." = "Quando questa email è arrivata, il server di ricezione ne ha confermato la firma. Mboxer legge quella registrazione.";
+"Where" = "Dove";
+"unknown sender" = "mittente sconosciuto";
+
+/* GalleryView.swift */
+" " = " ";
+"All" = "Tutti";
+"Attachments Are Off" = "Allegati disattivati";
+"Copy these files to a folder, each dated like its email" = "Copia questi file in una cartella, ognuno con la data della sua email";
+"Documents" = "Documenti";
+"Finding attachments %lld%%" = "Ricerca degli allegati %lld%%";
+"Kind" = "Tipo";
+"No Attachments" = "Nessun allegato";
+"No Attachments Found" = "Nessun allegato trovato";
+"No email in this mailbox has photos or documents attached." = "Nessuna email di questa casella ha foto o documenti allegati.";
+"No email that matches the search has one." = "Nessuna email che corrisponde alla ricerca ne ha.";
+"Other" = "Altro";
+"Photos" = "Foto";
+"Quick Look" = "Quick Look";
+"Save %@…" = "Salva %@…";
+"Save %lld Files…" = "Salva %lld file…";
+"Save All…" = "Salva tutti…";
+"Save to Folder…" = "Salva in una cartella…";
+"See every photo and document in this mailbox in one place. The list is made once and kept on this Mac." = "Vedi tutte le foto e i documenti di questa casella in un unico posto. L’elenco viene creato una volta e conservato su questo Mac.";
+"Turn On in Settings…" = "Attiva nelle Impostazioni…";
+"^[%lld file](inflect: true)" = "^[%lld file](inflect: true)";
+
+/* ListViews.swift */
+"" = "";
+"%lld of %lld messages" = "%lld di %lld messaggi";
+"%lld unreadable" = "%lld illeggibili";
+"Cancel" = "Annulla";
+"Clear" = "Cancella";
+"Clear Filters" = "Cancella filtri";
+"Clear Filters: remove the search, every filter and the year (⌥⌘L)" = "Cancella filtri: rimuovi la ricerca, tutti i filtri e l’anno (⌥⌘L)";
+"Exporting %lld of %lld" = "Esportazione %lld di %lld";
+"Newest First" = "Prima i più recenti";
+"Oldest First" = "Prima i meno recenti";
+"Preparing body search %lld%%" = "Preparazione della ricerca nel testo %lld%%";
+"Preparing search in attachments %lld%%" = "Preparazione della ricerca negli allegati %lld%%";
+"Reading text in images %lld%%" = "Lettura del testo nelle immagini %lld%%";
+"Save Search" = "Salva ricerca";
+"Save Search…" = "Salva ricerca…";
+"Save this search to the sidebar (⌘S)" = "Salva questa ricerca nella barra laterale (⌘S)";
+"Searching bodies…" = "Ricerca nel testo…";
+"Sender" = "Mittente";
+"Show the %lld messages whose headers couldn't be read" = "Mostra i %lld messaggi con intestazioni illeggibili";
+"Sort" = "Ordina";
+"Sort messages" = "Ordina i messaggi";
+"Sort: %@" = "Ordine: %@";
+"Starred" = "Speciali";
+"Unread" = "Non letti";
+"^[%lld conversation](inflect: true)" = "^[%lld conversazione](inflect: true)";
+"^[%lld message](inflect: true)" = "^[%lld messaggio](inflect: true)";
+"from %@" = "da %@";
+"has attachment" = "con allegato";
+"no subject" = "nessun oggetto";
+"starred" = "speciale";
+
+/* MailboxSource.swift */
+"From Apple Mail" = "Da Apple Mail";
+"From Gmail" = "Da Gmail";
+"From Thunderbird" = "Da Thunderbird";
+"From another mail app" = "Da un’altra app di posta";
+
+/* MboxerApp.swift */
+"Actual Size" = "Dimensioni reali";
+"Ask About Your Mail…" = "Chiedi sulla tua posta…";
+"Bigger" = "Più grande";
+"Close Mailbox" = "Chiudi casella";
+"Export Conversation as PDF…" = "Esporta conversazione come PDF…";
+"Export List" = "Esporta elenco";
+"Export as Email Files (.eml)…" = "Esporta come file email (.eml)…";
+"Find Next" = "Trova successivo";
+"Find Previous" = "Trova precedente";
+"Find in Message…" = "Trova nel messaggio…";
+"Keyboard Shortcuts" = "Abbreviazioni da tastiera";
+"Mailbox (.mbox)…" = "Casella (.mbox)…";
+"Mboxer" = "Mboxer";
+"Message" = "Messaggio";
+"Next Message" = "Messaggio successivo";
+"Open Recent" = "Apri recenti";
+"Original" = "Originale";
+"Previous Message" = "Messaggio precedente";
+"Print…" = "Stampa…";
+"Quick Find…" = "Ricerca rapida…";
+"Reader" = "Lettura";
+"Reader Below" = "Lettura sotto";
+"Reader on Right" = "Lettura a destra";
+"Show Conversations" = "Mostra conversazioni";
+"Show Message Preview" = "Mostra anteprima messaggio";
+"Show Original" = "Mostra originale";
+"Smaller" = "Più piccolo";
+"Spreadsheet (.csv)…" = "Foglio di calcolo (.csv)…";
+
+/* OnlineCheck.swift */
+" %@ publishes no DMARC policy." = " %@ non pubblica una policy DMARC.";
+" %@’s DMARC policy: %@." = " Policy DMARC di %@: %@.";
+"Can’t check a %@ signature." = "Impossibile verificare una firma %@.";
+"Checked again online: signature valid (key from %@)." = "Verificata di nuovo online: firma valida (chiave di %@).";
+"Checked online: this email has no DKIM signature to check again." = "Verifica online: questa email non ha una firma DKIM da verificare.";
+"Couldn't check online." = "Impossibile verificare online.";
+"Couldn’t check online: no answer from %@ in time." = "Impossibile verificare online: %@ non ha risposto in tempo.";
+"Signature doesn’t match %@’s key." = "La firma non corrisponde alla chiave di %@.";
+"Signature doesn’t match: the text changed after %@ signed it." = "La firma non corrisponde: il testo è cambiato dopo la firma di %@.";
+"Signature no longer checkable: %@ retired its key." = "Firma non più verificabile: %@ ha ritirato la sua chiave.";
+
+/* OpenMailboxes.swift */
+"Delete Index…" = "Elimina indice…";
+"Mailbox" = "Casella";
+"Open Mailboxes" = "Caselle aperte";
+"Show in Finder" = "Mostra nel Finder";
+"…" = "…";
+
+/* OriginalView.swift */
+"Original of “%@”" = "Originale di “%@”";
+"Show All (%@)" = "Mostra tutto (%@)";
+"This message's mailbox is no longer at “%@”." = "La casella di questo messaggio non si trova più in “%@”.";
+
+/* PDFExport.swift */
+"%@ · %@%@…" = "%@ · %@%@…";
+"Email File (.eml)" = "File email (.eml)";
+"Email File (.eml)…" = "File email (.eml)…";
+"Email Files (.eml)…" = "File email (.eml)…";
+"No date" = "Nessuna data";
+"One Message" = "Un messaggio";
+"PDF" = "PDF";
+"PDF…" = "PDF…";
+"Page %lld of %lld" = "Pagina %lld di %lld";
+"Whole Conversation (%lld Messages)" = "Intera conversazione (%lld messaggi)";
+
+/* PeopleView.swift */
+"%@  %@" = "%@  %@";
+"%@ messages · %@ from them · %@ to them" = "%@ messaggi · %@ da loro · %@ a loro";
+"%@ people" = "%@ persone";
+"%lld messages" = "%lld messaggi";
+"Address" = "Indirizzo";
+"From Them" = "Da loro";
+"Last Message" = "Ultimo messaggio";
+"Merge %lld People" = "Unisci %lld persone";
+"Messages" = "Messaggi";
+"Name" = "Nome";
+"No Person Selected" = "Nessuna persona selezionata";
+"Search all mail for messages from or to %@" = "Cerca in tutta la posta i messaggi da o per %@";
+"Search all mail for messages from or to any of these addresses" = "Cerca in tutta la posta i messaggi da o per uno di questi indirizzi";
+"Show Messages" = "Mostra messaggi";
+"Split into Own Person" = "Separa in una persona a sé";
+"To Them" = "A loro";
+"Year" = "Anno";
+
+/* PrintHTML.swift */
+"Conversation · ^[%lld message](inflect: true)" = "Conversazione · ^[%lld messaggio](inflect: true)";
+"Forwarded Email" = "Email inoltrata";
+"Unknown" = "Sconosciuta";
+"winmail.dat (Outlook formatting)" = "winmail.dat (formattazione di Outlook)";
+
+/* QuickFind.swift */
+"%lld" = "%lld";
+"Answers come from Apple Intelligence on this Mac and can be wrong." = "Le risposte vengono da Apple Intelligence su questo Mac e possono essere sbagliate.";
+"Apple Intelligence" = "Apple Intelligence";
+"Ask “%@”" = "Chiedi “%@”";
+"Find an email" = "Trova un’email";
+"Find an email, or ask about your mail" = "Trova un’email, o chiedi sulla tua posta";
+"Quick Find" = "Ricerca rapida";
+"Run the search in the list" = "Esegui la ricerca nell’elenco";
+"Search " = "Cerca ";
+"Search for “%@”" = "Cerca “%@”";
+"Searched for" = "Cercato";
+"Searching and reading on this Mac…" = "Ricerca e lettura su questo Mac…";
+"Show These Emails" = "Mostra queste email";
+"Show matches in the list" = "Mostra i risultati nell’elenco";
+
+/* ReaderView.swift */
+"Done" = "Fine";
+"Find in Message" = "Trova nel messaggio";
+"Find the next match (⌘G)" = "Trova il risultato successivo (⌘G)";
+"Find the previous match (⇧⌘G)" = "Trova il risultato precedente (⇧⌘G)";
+"Next Match" = "Risultato successivo";
+"Not Found" = "Non trovato";
+"Previous Match" = "Risultato precedente";
+
+/* SearchViews.swift */
+"%@ (%lld)" = "%@ (%lld)";
+"%@, %@" = "%@, %@";
+"%@, %@, %@" = "%@, %@, %@";
+"1 day" = "1 giorno";
+"1 month" = "1 mese";
+"1 week" = "1 settimana";
+"1 year" = "1 anno";
+"2 months" = "2 mesi";
+"2 weeks" = "2 settimane";
+"3 days" = "3 giorni";
+"6 months" = "6 mesi";
+"All Mail" = "Tutta la posta";
+"Any Sender" = "Qualsiasi mittente";
+"Any Time" = "Qualsiasi data";
+"Any time" = "Qualsiasi data";
+"Custom Range…" = "Intervallo personalizzato…";
+"Custom dates" = "Date personalizzate";
+"Date within" = "Data entro";
+"Doesn't have" = "Non contiene";
+"Frequent in This List" = "Frequenti in questo elenco";
+"From: %@" = "Da: %@";
+"Gmail's search options: from, to, subject, words, size, dates, label" = "Le opzioni di ricerca di Gmail: da, a, oggetto, parole, dimensioni, date, etichetta";
+"Has attachment" = "Con allegato";
+"Has the words" = "Contiene le parole";
+"Important" = "Importanti";
+"In attachments" = "Negli allegati";
+"KB" = "KB";
+"Last 30 days" = "Ultimi 30 giorni";
+"Last 7 days" = "Ultimi 7 giorni";
+"Last year" = "Ultimo anno";
+"MB" = "MB";
+"Name or address" = "Nome o indirizzo";
+"Name or address (also Cc, Bcc)" = "Nome o indirizzo (anche Cc, Ccn)";
+"Older than 6 months" = "Più vecchi di 6 mesi";
+"Older than a month" = "Più vecchi di un mese";
+"Older than a week" = "Più vecchi di una settimana";
+"Older than a year" = "Più vecchi di un anno";
+"Person: %@" = "Persona: %@";
+"Query: %@" = "Ricerca: %@";
+"Query: %@ · in %@" = "Ricerca: %@ · in %@";
+"Rename Saved Search" = "Rinomina ricerca salvata";
+"Search Options" = "Opzioni di ricerca";
+"Search in" = "Cerca in";
+"Size" = "Dimensioni";
+"Unit" = "Unità";
+"Words inside PDF, Word and text files" = "Parole dentro file PDF, Word e di testo";
+"^[%lld address](inflect: true)" = "^[%lld indirizzo](inflect: true)";
+"any" = "qualsiasi";
+"bytes" = "byte";
+"greater than" = "maggiore di";
+"less than" = "minore di";
+"of" = "di";
+
+/* SettingsView.swift */
+"%@ · %@" = "%@ · %@";
+"%@ · mailbox moved or deleted" = "%@ · casella spostata o eliminata";
+"%@ · rebuilt when needed" = "%@ · ricreato quando serve";
+"A theme colours the window and the accent, in light and dark. The app icon colour shows in the Dock and in Finder. Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too." = "Un tema colora la finestra e l’accento, in chiaro e in scuro. Il colore dell’icona appare nel Dock e nel Finder. La dimensione del testo vale per tutta la finestra; la cambiano anche Vista › Più grande (⌘+) e Più piccolo (⌘-).";
+"About" = "Info";
+"Adds Summarise and Ask to conversations, and answers questions in Quick Find (⌘K). It runs on this Mac; your mail never leaves it." = "Aggiunge Riassumi e Chiedi alle conversazioni, e risponde alle domande nella Ricerca rapida (⌘K). Funziona su questo Mac; la tua posta non lo lascia mai.";
+"App icon" = "Icona dell’app";
+"Appearance" = "Aspetto";
+"Below the List" = "Sotto l’elenco";
+"Build" = "Build";
+"Compact" = "Compatte";
+"Conversations" = "Conversazioni";
+"Dark" = "Scuro";
+"Dark background for simple emails" = "Sfondo scuro per le email semplici";
+"Delete this mailbox’s index; opening the mailbox again rebuilds it" = "Elimina l’indice di questa casella; riaprendola verrà ricreato";
+"Delete…" = "Elimina…";
+"Development build" = "Build di sviluppo";
+"Empty" = "Vuoto";
+"Find words in photos and scans" = "Trova parole in foto e scansioni";
+"Formatted" = "Formattate";
+"General" = "Generali";
+"GitHub" = "GitHub";
+"Internet" = "Internet";
+"Language" = "Lingua";
+"Light" = "Chiaro";
+"Load remote images" = "Carica immagini remote";
+"Load sender pictures" = "Carica le immagini dei mittenti";
+"Made by" = "Creato da";
+"Mailbox indexes" = "Indici delle caselle";
+"Mboxer only reads your mailboxes; it never changes or moves them. This page asks GitHub for the star count." = "Mboxer legge soltanto le tue caselle: non le modifica né le sposta mai. Questa pagina chiede a GitHub il numero di stelle.";
+"Mboxer uses the new language the next time it opens." = "Mboxer userà la nuova lingua alla prossima apertura.";
+"Message List" = "Elenco messaggi";
+"Message list rows" = "Righe dell’elenco messaggi";
+"Missing a language? CONTRIBUTING.md on GitHub says how to add one." = "Manca una lingua? CONTRIBUTING.md su GitHub spiega come aggiungerla.";
+"One row per conversation; selecting it shows every email in the thread." = "Una riga per conversazione; selezionandola vedi tutte le email del thread.";
+"One row per email. Drag the divider between the list and the reader to resize them." = "Una riga per email. Trascina il divisore tra elenco e lettura per ridimensionarli.";
+"Plain Text When Available" = "Testo semplice se disponibile";
+"Plain text skips the sender's layout, colours and images. In Dark Mode, emails that are mostly text are shown light-on-dark; designed newsletters keep their own colours." = "Il testo semplice salta impaginazione, colori e immagini del mittente. In modalità scura le email fatte soprattutto di testo appaiono chiare su scuro; le newsletter grafiche mantengono i loro colori.";
+"Privacy" = "Privacy";
+"Reader position" = "Posizione della lettura";
+"Reading" = "Lettura";
+"Reads" = "Legge";
+"Right of the List" = "A destra dell’elenco";
+"Rows" = "Righe";
+"Runs on" = "Funziona su";
+"Sender pictures" = "Immagini dei mittenti";
+"Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos. Checking senders online looks up each sender’s signing key and DMARC policy in DNS, so their domain can see the lookup." = "I mittenti possono sapere quando apri la loro email. Se disattivato, le email mostrano “Immagini remote bloccate” con Carica una volta. Le immagini dei mittenti vengono da Gravatar (riceve un hash di ogni indirizzo) e dai loghi BIMI. Verificare i mittenti online cerca nel DNS la chiave di firma e la policy DMARC di ogni mittente, quindi il suo dominio può vedere la richiesta.";
+"Shortcuts" = "Abbreviazioni";
+"Show" = "Mostra";
+"Show attachments gallery" = "Mostra la galleria degli allegati";
+"Show emails as" = "Mostra le email come";
+"Show emails in Spotlight" = "Mostra le email in Spotlight";
+"Show messages or conversations" = "Mostra messaggi o conversazioni";
+"Source code" = "Codice sorgente";
+"Stored on This Mac" = "Archiviato su questo Mac";
+"Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added." = "Oggetti, mittenti e date delle caselle che apri si trovano con Spotlight su questo Mac. Il testo dei messaggi non viene aggiunto.";
+"System" = "Sistema";
+"System (%@)" = "Sistema (%@)";
+"Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans." = "Il testo di foto e PDF scansionati viene letto su questo Mac, usando metà dei core e fermandosi in modalità Risparmio energetico, così le ricerche trovano ricevute e scansioni.";
+"Text size" = "Dimensione del testo";
+"The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Words in photos and scans need it." = "La pagina Allegati elenca una volta per casella ogni foto e documento, poi conserva l’elenco su questo Mac. Serve per trovare parole in foto e scansioni.";
+"Theme" = "Tema";
+"Thomas Porro" = "Thomas Porro";
+"Turning this on adds each mailbox to Spotlight the next time you open it." = "Attivandolo, ogni casella viene aggiunta a Spotlight la prossima volta che la apri.";
+"Turning this on reads photos and scans in the background, then keeps their text on this Mac." = "Attivandolo, foto e scansioni vengono lette in background e il loro testo resta su questo Mac.";
+"Use Apple Intelligence" = "Usa Apple Intelligence";
+"Version" = "Versione";
+"Version %@" = "Versione %@";
+"Version %@ (%@)" = "Versione %@ (%@)";
+"With Preview" = "Con anteprima";
+"^[%lld star](inflect: true) on GitHub" = "^[%lld stella](inflect: true) su GitHub";
+
+/* Shortcuts.swift */
+"Close" = "Chiudi";
+"Edit" = "Modifica";
+"File" = "Archivio";
+"Fill in the highlighted person" = "Inserisci la persona evidenziata";
+"Help" = "Aiuto";
+"List, Attachments" = "Elenco, Allegati";
+"Move between files" = "Spostati tra i file";
+"Move through the results" = "Scorri i risultati";
+"Open the highlighted result" = "Apri il risultato evidenziato";
+"Quick Find, Find in Message, Ask" = "Ricerca rapida, Trova nel messaggio, Chiedi";
+"Quick Find, Search" = "Ricerca rapida, Cerca";
+"Quick Look the selected email or file" = "Quick Look dell’email o del file selezionato";
+"Select every file shown" = "Seleziona tutti i file mostrati";
+"Switch to an open mailbox" = "Passa a una casella aperta";
+"View" = "Vista";
+"View menu" = "Menu Vista";
+"Welcome to Mboxer" = "Benvenuto in Mboxer";
+"Window" = "Finestra";
+
+/* ShortcutsSettings.swift */
+"%@ shortcut: %@" = "Abbreviazione di %@: %@";
+"Also %@" = "Anche %@";
+"Clear search" = "Cancella ricerca";
+"Click a shortcut, then press the new keys with ⌘, ⌥ or ⌃. ⌫ removes it, ⎋ cancels." = "Fai clic su un’abbreviazione, poi premi i nuovi tasti con ⌘, ⌥ o ⌃. ⌫ la rimuove, ⎋ annulla.";
+"None" = "Nessuna";
+"Outside the Menus" = "Fuori dai menu";
+"Press to record a new shortcut" = "Premi per registrare una nuova abbreviazione";
+"Restore %@" = "Ripristina %@";
+"Restore %@ to %@" = "Ripristina %@ a %@";
+"Restore Defaults" = "Ripristina predefiniti";
+"Search shortcuts" = "Cerca abbreviazioni";
+"These keys work in the list, Quick Find and the attachments gallery; they can't be changed." = "Questi tasti funzionano nell’elenco, nella Ricerca rapida e nella galleria degli allegati; non si possono cambiare.";
+"Two commands share %@; the menu runs only one of them" = "Due comandi condividono %@; il menu ne esegue solo uno";
+"Type a shortcut" = "Digita un’abbreviazione";
+"Use ⌘, ⌥ or ⌃ with a key, so typing still works." = "Usa ⌘, ⌥ o ⌃ con un tasto, così puoi ancora scrivere.";
+
+/* StateViews.swift */
+"%@ messages found" = "%@ messaggi trovati";
+"%lld percent" = "%lld percento";
+"%lld%% unpacked" = "%lld%% estratto";
+"Clear Search" = "Cancella ricerca";
+"Indexing “%@”" = "Indicizzazione di “%@”";
+"Loading message" = "Caricamento del messaggio";
+"Mboxer keeps an unpacked copy, so this is only needed once. The archive isn't changed." = "Mboxer conserva una copia estratta, quindi serve solo una volta. L’archivio non viene modificato.";
+"No Mailbox Open" = "Nessuna casella aperta";
+"No Results" = "Nessun risultato";
+"No messages match “%@”." = "Nessun messaggio corrisponde a “%@”.";
+"Only needed the first time. Next time this mailbox opens instantly." = "Serve solo la prima volta. La prossima volta questa casella si apre subito.";
+"Open a mailbox from Gmail, Apple Mail or Thunderbird, or drop one here. Mboxer only reads it and never changes it." = "Apri una casella di Gmail, Apple Mail o Thunderbird, o trascinala qui. Mboxer la legge soltanto e non la modifica mai.";
+"Recent Mailboxes" = "Caselle recenti";
+"Search Options…" = "Opzioni di ricerca…";
+"Unpacking “%@”" = "Estrazione di “%@”";
+
+/* Style.swift */
+"%lld messages in this conversation" = "%lld messaggi in questa conversazione";
+"Copy Sender Address" = "Copia indirizzo del mittente";
+"Copy Sender Addresses" = "Copia indirizzi dei mittenti";
+"Copy Subject" = "Copia oggetto";
+"Copy Subjects" = "Copia oggetti";
+"Export Conversation as Email File…" = "Esporta conversazione come file email…";
+"Export Conversation as Mailbox (.mbox)…" = "Esporta conversazione come casella (.mbox)…";
+"Export Conversation as Spreadsheet (.csv)…" = "Esporta conversazione come foglio di calcolo (.csv)…";
+"Export Message as Email File…" = "Esporta messaggio come file email…";
+"Export Message as Mailbox (.mbox)…" = "Esporta messaggio come casella (.mbox)…";
+"Export Message as Spreadsheet (.csv)…" = "Esporta messaggio come foglio di calcolo (.csv)…";
+"Export ^[%lld Conversation](inflect: true) as Email Files…" = "Esporta ^[%lld conversazione](inflect: true) come file email…";
+"Export ^[%lld Conversation](inflect: true) as Mailbox (.mbox)…" = "Esporta ^[%lld conversazione](inflect: true) come casella (.mbox)…";
+"Export ^[%lld Conversation](inflect: true) as Spreadsheet (.csv)…" = "Esporta ^[%lld conversazione](inflect: true) come foglio di calcolo (.csv)…";
+"Export ^[%lld Message](inflect: true) as Email Files…" = "Esporta ^[%lld messaggio](inflect: true) come file email…";
+"Export ^[%lld Message](inflect: true) as Mailbox (.mbox)…" = "Esporta ^[%lld messaggio](inflect: true) come casella (.mbox)…";
+"Export ^[%lld Message](inflect: true) as Spreadsheet (.csv)…" = "Esporta ^[%lld messaggio](inflect: true) come foglio di calcolo (.csv)…";
+"Search Messages from Sender" = "Cerca messaggi del mittente";
+
+/* Summary.swift */
+"Apple Intelligence is still downloading" = "Apple Intelligence è ancora in download";
+"Apple Intelligence isn't available" = "Apple Intelligence non è disponibile";
+"Close Summary" = "Chiudi riassunto";
+"Close the summary" = "Chiudi il riassunto";
+"Couldn't summarise: %@" = "Impossibile riassumere: %@";
+"Summarising on this Mac…" = "Riassunto su questo Mac…";
+"Summary" = "Riassunto";
+"This conversation can't be summarised." = "Questa conversazione non può essere riassunta.";
+"turn on Apple Intelligence in System Settings" = "attiva Apple Intelligence in Impostazioni di Sistema";
+
+/* Theme.swift */
+"Forest" = "Foresta";
+"Midnight" = "Mezzanotte";
+"Nord" = "Nord";
+"Paper" = "Carta";
+"Rose" = "Rosa";
+"Solarized" = "Solarized";
+
+/* WelcomeView.swift */
+"An .mbox file, an Apple Mail export or a folder of mailboxes" = "Un file .mbox, un’esportazione di Apple Mail o una cartella di caselle";
+"Export your mail from Google Takeout, then open it here" = "Esporta la tua posta da Google Takeout, poi aprila qui";
+"Get Your Gmail Archive…" = "Ottieni l’archivio di Gmail…";
+"No Recent Mailboxes" = "Nessuna casella recente";
+"Show this window when Mboxer opens" = "Mostra questa finestra all’apertura di Mboxer";
+
+/* Workspace.swift */
+"Choose an mbox file, a Google Takeout .zip or .tgz, a mailbox exported from Apple Mail, or a folder of mailboxes" = "Scegli un file mbox, un .zip o .tgz di Google Takeout, una casella esportata da Apple Mail o una cartella di caselle";
+"Delete Index" = "Elimina indice";
+"Delete the index of “%@”?" = "Eliminare l’indice di “%@”?";
+"Its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "Il suo indice (%@) viene rimosso da questo Mac. La casella non viene toccata; riaprendola l’indice verrà ricreato.";
+"The mailbox closes and its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "La casella si chiude e il suo indice (%@) viene rimosso da questo Mac. La casella non viene toccata; riaprendola l’indice verrà ricreato.";
+
