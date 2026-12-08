@@ -1773,7 +1773,7 @@ Acceptance:
 - [self] Workspace saves the opened folder's path, not only its shown mailbox; restore reopens every mailbox in it and
   shows the one that was current (removes the `shortcut:` note in Workspace.swift).
 - [self] A folder deleted since quit is skipped, as a missing file is today.
-Status: todo
+Status: done (snapshot `mailboxes` logs "restore folder: 9 of 9 mailboxes, shows the saved one true")
 
 ### S-146 People leaves me out
 As the user, I open People and see the people I wrote to, not myself at the top.

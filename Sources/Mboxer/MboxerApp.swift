@@ -51,7 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        workspace.save()
+        if Snapshot.dir == nil { workspace.save() }   // snapshots never touch the user's open mailboxes
         for m in workspace.models { m.clearPreviews() }
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
