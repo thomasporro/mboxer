@@ -1492,7 +1492,7 @@ Acceptance:
   mailbox; progress shows in the status pill; a saved result loads instead of reading again.
 - [self] Turning either off stops it (as today).
 - [manual] No main-thread stall over 100 ms when toggling on the 3.9 GB mailbox.
-Status: todo
+Status: done
 
 ### S-121 Turn off Apple Intelligence features
 As the user, I can hide Summarise, Ask and the Ask row in Quick Find, even on a Mac where Apple Intelligence works.
