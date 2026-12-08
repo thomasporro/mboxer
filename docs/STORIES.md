@@ -1605,7 +1605,7 @@ Acceptance:
 - [snap] Settings › About: icon, name, version; rows for Build (date · commit), Made by, Runs on, Reads; copyright.
 - [self] `build.sh` writes the copyright, build date and commit into Info.plist; the standard About panel shows the
   copyright.
-Status: todo
+Status: done
 
 ### S-130 Delete one mailbox's index from Settings
 As the user, I open Settings › Privacy › Stored on This Mac and see each mailbox with an index on this Mac, its size,

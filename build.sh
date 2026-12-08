@@ -44,6 +44,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSHumanReadableCopyright</key><string>© 2026 Thomas Porro</string>
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>
@@ -79,6 +80,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+# Which build this is (S-129): Settings › About shows the date and commit.
+/usr/libexec/PlistBuddy -c "Add :MBVBuildDate string $(date +%Y-%m-%d)" -c "Add :MBVCommit string $(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo '+')" "$APP/Contents/Info.plist"
 codesign --force --sign - "$APP/Contents/Helpers/mbox"
 codesign --force --sign - --entitlements Resources/QuickLook/MboxQuickLook.entitlements "$APPEX"
 codesign --force --sign - "$APP"

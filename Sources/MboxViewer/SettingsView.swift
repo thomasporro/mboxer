@@ -56,7 +56,9 @@ private struct SettingsPage: Identifiable {
             Setting(id: "pictureCache", title: "Sender pictures", also: ["Cache", "Clear", "Storage"]),
         ]),
         SettingsPage(id: "about", title: "About", symbol: "info", color: .gray, settings: [
-            Setting(id: "version", title: "Version", also: ["Build", "Info", "MboxViewer"]),
+            Setting(id: "version", title: "Version", also: ["Info", "MboxViewer"]),
+            Setting(id: "build", title: "Build", also: ["Commit", "Date"]),
+            Setting(id: "creator", title: "Made by", also: ["Creator", "Author", "Copyright", "Thomas Porro"]),
             Setting(id: "formats", title: "Reads", also: ["Formats", "mbox", "Gmail", "Takeout", "Apple Mail", "Thunderbird"]),
         ]),
     ]
@@ -323,6 +325,12 @@ private struct PrivacySettings: View {
 private struct AboutSettings: View {
     let info = Bundle.main.infoDictionary ?? [:]
 
+    /// "2026-12-08 · 596a789" from build.sh; a development build has neither.
+    var build: String {
+        let parts = [info["MBVBuildDate"], info["MBVCommit"]].compactMap { $0 as? String }
+        return parts.isEmpty ? "Development build" : parts.joined(separator: " · ")
+    }
+
     /// "Version 1.1 (2)", or without the build when the bundle has none.
     var version: String {
         let short = info["CFBundleShortVersionString"] as? String ?? "–"
@@ -339,12 +347,21 @@ private struct AboutSettings: View {
                         .accessibilityHidden(true)
                     Text("MboxViewer").font(.title2.bold())
                     Text(version).font(.callout).foregroundStyle(.secondary)
+                    if let c = info["NSHumanReadableCopyright"] as? String {
+                        Text(c).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Space.md)
                 .settingHighlight("version")
             }
             Section {
+                // build.sh stamps the date and commit; a development build has neither
+                LabeledContent("Build", value: build)
+                    .settingHighlight("build")
+                LabeledContent("Made by", value: "Thomas Porro")
+                    .settingHighlight("creator")
+                LabeledContent("Runs on", value: "macOS 14 or later · Apple Intelligence features on macOS 26")
                 LabeledContent("Reads", value: "mbox, Gmail Takeout, Apple Mail, Thunderbird")
                     .settingHighlight("formats")
             } footer: {
