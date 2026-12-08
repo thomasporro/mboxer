@@ -67,7 +67,8 @@ final class AppModel {
     private(set) var bodyIndexProgress: Double?      // non-nil while the body index builds
     private(set) var attachmentIndexProgress: Double?   // then the attachment-text index (S-074)
     private(set) var imageTextProgress: Double?   // then text recognised in photos and scans (S-099)
-    nonisolated static let imageTextKey = "recognizeImageText"   // Settings › Privacy, on by default, only with the gallery
+    nonisolated static let imageTextKey = "recognizeImageText"   // Settings › Privacy, photos, on by default, only with the gallery
+    nonisolated static let scanTextKey = "recognizeScans"   // and scanned PDFs, a switch of their own
     nonisolated static let galleryKey = "showAttachmentsGallery"   // Settings › Privacy, off by default (S-112)
     nonisolated static var galleryOn: Bool { UserDefaults.standard.bool(forKey: galleryKey) }
     var exportProgress: (done: Int, total: Int)?   // set by the model only (AppModel+Actions)
@@ -717,7 +718,9 @@ final class AppModel {
         }
     }
 
-    private static var imageTextOn: Bool { galleryOn && UserDefaults.standard.object(forKey: imageTextKey) as? Bool ?? true }
+    private static var photosOn: Bool { UserDefaults.standard.object(forKey: imageTextKey) as? Bool ?? true }
+    private static var scansOn: Bool { UserDefaults.standard.object(forKey: scanTextKey) as? Bool ?? true }
+    private static var imageTextOn: Bool { galleryOn && (photosOn || scansOn) }
 
     /// Reads words in photos and scans once the text indexes are ready, at most half the cores: at open, or as soon as
     /// Settings turns the gallery or image text on (S-120). A saved result loads instead of reading again.
@@ -727,13 +730,13 @@ final class AppModel {
         guard let f = file, attachmentIndex != nil, Self.imageTextOn else { if let chain { finishImageText(nil, chain) }; return }
         let flag = chain ?? CancelFlag()
         bodyIndexFlag = flag   // close() and stopImageText() cancel it
-        let metas = byID
+        let metas = byID, photos = Self.photosOn, scans = Self.scansOn
         Task.detached(priority: .utility) { [weak self] in
             var images = BodyIndex.load(for: f, expectedCount: metas.count, kind: .images)
             if images == nil {
                 await self?.setImageTextProgress(0, flag)
                 var shown = -1
-                images = try? BodyIndex.build(f, metas, kind: .images, progress: { p in
+                images = try? BodyIndex.build(f, metas, kind: .images, photos: photos, scans: scans, progress: { p in
                     guard Int(p * 100) != shown else { return }
                     shown = Int(p * 100)
                     Task { @MainActor in self?.setImageTextProgress(p, flag) }

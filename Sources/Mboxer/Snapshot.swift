@@ -65,6 +65,7 @@ enum Snapshot {
                 if page.hasPrefix("gallery") {
                     model.page = .attachments
                     UserDefaults.standard.set(true, forKey: AppModel.imageTextKey)   // the default; an earlier run may have left it off
+                    UserDefaults.standard.set(true, forKey: AppModel.scanTextKey)
                     model.galleryChanged(AppModel.galleryOn)
                     for _ in 0 ..< 100 where model.galleryItems == nil && AppModel.galleryOn { try? await Task.sleep(for: .milliseconds(100)) }
                     model.gallerySelection = model.galleryShown.first.map { [$0.id] } ?? []

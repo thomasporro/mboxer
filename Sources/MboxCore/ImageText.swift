@@ -11,13 +11,15 @@ extension MimePart {
     /// A scanned PDF is read up to this page; long scans are rare and slow.
     static let maxScannedPages = 20
 
+    var isPDF: Bool { mimeType.lowercased() == "application/pdf" || (displayName as NSString).pathExtension.lowercased() == "pdf" }
+
     /// Text recognised in a photo or a scanned (image-only) PDF, for search (S-099). nil for anything else.
     public var recognizedText: String? {
         let type = mimeType.lowercased()
         let ext = (displayName as NSString).pathExtension.lowercased()
         let data = decodedData()
         guard !data.isEmpty, data.count <= Self.maxTextBytes else { return nil }
-        if type == "application/pdf" || ext == "pdf" {
+        if isPDF {
             // Has text: S-074 reads it. Page by page, stopping at the first with text: the whole document's text of a
             // 17 MB PDF took 250 MB at once (S-148).
             guard let pdf = PDFDocument(data: data), !pdf.isLocked, !(0 ..< pdf.pageCount).contains(where: { i in
@@ -78,5 +80,11 @@ extension MimePart {
 
 extension ParsedMessage {
     /// Text recognised in every photo and scanned PDF, forwarded emails' attachments included.
-    public var recognizedText: String { allAttachments.compactMap(\.recognizedText).joined(separator: "\n") }
+    public var recognizedText: String { recognizedText() }
+
+    /// Only photos, or only scanned PDFs: Settings turns each on and off (S-148).
+    public func recognizedText(photos: Bool = true, scans: Bool = true) -> String {
+        allAttachments.filter { $0.isPDF ? scans : photos }
+            .compactMap(\.recognizedText).joined(separator: "\n")
+    }
 }
