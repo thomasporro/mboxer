@@ -58,10 +58,10 @@ private struct PeopleList: NSViewRepresentable {
         table.registerForDraggedTypes([Coordinator.dragType])
         table.setDraggingSourceOperationMask(.move, forLocal: true)
         let menu = NSMenu()
-        menu.addItem(withTitle: "Show Messages", action: #selector(Coordinator.showMessages), keyEquivalent: "").target = context.coordinator
+        menu.addItem(withTitle: String(localized: "Show Messages"), action: #selector(Coordinator.showMessages), keyEquivalent: "").target = context.coordinator
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Split into Own Person", action: #selector(Coordinator.split), keyEquivalent: "").target = context.coordinator
-        menu.addItem(withTitle: "Merge People", action: #selector(Coordinator.merge), keyEquivalent: "").target = context.coordinator
+        menu.addItem(withTitle: String(localized: "Split into Own Person"), action: #selector(Coordinator.split), keyEquivalent: "").target = context.coordinator
+        menu.addItem(withTitle: String(localized: "Merge People"), action: #selector(Coordinator.merge), keyEquivalent: "").target = context.coordinator
         table.menu = menu
         context.coordinator.table = table
         let scroll = NSScrollView()
@@ -91,9 +91,9 @@ private struct PeopleList: NSViewRepresentable {
 
         struct Column { let sort: People.Sort, title: String; var number = false }
         static let columns = [
-            Column(sort: .name, title: "Name"), Column(sort: .messages, title: "Messages", number: true),   // the count stays in view
-            Column(sort: .address, title: "Address"), Column(sort: .sent, title: "From Them", number: true),
-            Column(sort: .received, title: "To Them", number: true), Column(sort: .last, title: "Last Message"),
+            Column(sort: .name, title: String(localized: "Name")), Column(sort: .messages, title: String(localized: "Messages"), number: true),   // the count stays in view
+            Column(sort: .address, title: String(localized: "Address")), Column(sort: .sent, title: String(localized: "From Them"), number: true),
+            Column(sort: .received, title: String(localized: "To Them"), number: true), Column(sort: .last, title: String(localized: "Last Message")),
         ]
 
         weak var table: NSOutlineView?
@@ -217,7 +217,7 @@ private struct PeopleList: NSViewRepresentable {
             switch item.action {
             case #selector(split): return nodes.count == 1 && table?.parent(forItem: nodes[0]) != nil
             case #selector(merge):
-                item.title = nodes.count > 1 ? "Merge \(nodes.count) People" : "Merge People"
+                item.title = nodes.count > 1 ? String(localized: "Merge \(nodes.count) People") : String(localized: "Merge People")
                 return nodes.count > 1
             default: return true
             }

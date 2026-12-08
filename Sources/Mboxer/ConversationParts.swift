@@ -8,7 +8,7 @@ extension ConversationHTML {
     static func bodyHTML(_ msg: ParsedMessage, id: String, forward: Bool, options: Options) -> (html: String, simple: Bool) {
         if msg.security == .encrypted {
             return ("""
-            <div class="mbv-enc">\(lockIcon)<p>This email is encrypted. Mboxer can't read it. Export it as an email file (.eml) and open it in Mail with your key.</p></div>
+            <div class="mbv-enc">\(lockIcon)<p>\(String(localized: "This email is encrypted. Mboxer can't read it. Export it as an email file (.eml) and open it in Mail with your key."))</p></div>
             """, true)
         }
         var body: String
@@ -20,7 +20,7 @@ extension ConversationHTML {
         } else {
             let t = msg.plainText ?? ""
             if !forward, let q = Quote.textStart(t) {
-                body = "<pre>\(esc(String(t[..<q])))</pre><details class=\"mbv-q\"><summary class=\"mbv-l\" aria-label=\"Show or hide quoted text\">•••</summary><pre>\(esc(String(t[q...])))</pre></details>"
+                body = "<pre>\(esc(String(t[..<q])))</pre><details class=\"mbv-q\"><summary class=\"mbv-l\" aria-label=\"\(String(localized: "Show or hide quoted text"))\">•••</summary><pre>\(esc(String(t[q...])))</pre></details>"
             } else {
                 body = "<pre>\(esc(t))</pre>"
             }
@@ -37,7 +37,7 @@ extension ConversationHTML {
         }.map { j, p in
             let size = ByteCountFormatter.string(fromByteCount: Int64(p.approximateSize), countStyle: .file)
             let label = esc(p.isTNEF ? "winmail.dat (Outlook formatting)" : p.displayName)
-            let openTitle = p.isTNEF ? "Outlook formatting only, no files inside" : "Preview \(label)"
+            let openTitle = p.isTNEF ? String(localized: "Outlook formatting only, no files inside") : String(localized: "Preview \(label)")
             let saveName = esc(p.displayName)
             return "<span class=\"mbv-att\"><a class=\"mbv-open\" href=\"mboxer-open:\(k)/\(offset + j)\" title=\"\(openTitle)\" aria-label=\"Preview \(label), \(size)\">"
                 + "<span aria-hidden=\"true\">📎</span><span class=\"mbv-name\">\(label)</span><span class=\"mbv-size\">\(size)</span></a>"
@@ -51,21 +51,21 @@ extension ConversationHTML {
         var offset = start ?? msg.attachments.count
         var out = ""
         for fw in msg.forwarded {
-            let sender = MIME.displayNames(fw.header("From") ?? "").first ?? "unknown sender"
+            let sender = MIME.displayNames(fw.header("From") ?? "").first ?? String(localized: "unknown sender")
             let date = (fw.root.header("Date").flatMap(MIME.parseDate)).map { Fmt.medium.string(from: $0) }
-            let rows = [("From", fw.header("From")), ("Date", date), ("To", fw.header("To")), ("Cc", fw.header("Cc")),
-                        ("Subject", fw.header("Subject"))]
+            let rows = [(String(localized: "From"), fw.header("From")), (String(localized: "Date"), date), (String(localized: "To"), fw.header("To")),
+                        (String(localized: "Cc"), fw.header("Cc")), (String(localized: "Subject"), fw.header("Subject"))]
                 .compactMap { label, value in value.flatMap { $0.isEmpty ? nil : "<dt>\(label)</dt><dd>\(esc($0))</dd>" } }
                 .joined()
             let (body, simple) = bodyHTML(fw, id: "\(k)-fw\(offset)", forward: false, options: options)
             let chips = attachmentChips(fw, card: k, offset: offset)
             let nested = forwardedHTML(fw, card: k, options: options, offset: offset + fw.attachments.count)
             out += """
-            <details class="mbv-fw" open aria-label="Forwarded email from \(esc(sender))">
+            <details class="mbv-fw" open aria-label="\(String(localized: "Forwarded email from \(esc(sender))"))">
             <summary class="mbv-fw-head">Forwarded Email\(signedTag(fw))</summary>
             <dl class="mbv-fw-meta">\(rows)</dl>
             <div class="mbv-body mbv-fw-body\(simple ? " mbv-simple" : "")">\(body)</div>
-            \(chips.isEmpty ? "" : "<div class=\"mbv-atts\" role=\"group\" aria-label=\"Attachments\">\(chips)</div>")
+            \(chips.isEmpty ? "" : "<div class=\"mbv-atts\" role=\"group\" aria-label=\"\(String(localized: "Attachments"))\">\(chips)</div>")
             \(nested)
             </details>
             """
@@ -79,16 +79,16 @@ extension ConversationHTML {
         guard let ev else { return "" }
         let kind: String
         switch ev.kind {
-        case .invitation: kind = "Invitation"
-        case .cancellation: kind = "Cancelled"
-        case .reply: kind = "Reply"
+        case .invitation: kind = String(localized: "Invitation")
+        case .cancellation: kind = String(localized: "Cancelled")
+        case .reply: kind = String(localized: "Reply")
         }
-        let title = ev.title.isEmpty ? "(no title)" : ev.title
+        let title = ev.title.isEmpty ? String(localized: "(no title)") : ev.title
         var rows: [(String, String)] = []
-        if ev.kind == .reply, let who = ev.replier, let answer = ev.answer { rows.append(("Answer", "\(who) \(answer)")) }
-        if let w = ev.whenText() { rows.append(("When", w)) }
-        if let l = ev.location { rows.append(("Where", l)) }
-        if let o = ev.organizer { rows.append(("Organizer", o)) }
+        if ev.kind == .reply, let who = ev.replier, let answer = ev.answer { rows.append((String(localized: "Answer"), "\(who) \(answer)")) }
+        if let w = ev.whenText() { rows.append((String(localized: "When"), w)) }
+        if let l = ev.location { rows.append((String(localized: "Where"), l)) }
+        if let o = ev.organizer { rows.append((String(localized: "Organizer"), o)) }
         var tile = ""
         if let start = ev.start {
             let tz = ev.allDay ? TimeZone(identifier: "UTC")! : .current   // all-day dates are calendar days
@@ -125,16 +125,17 @@ extension ConversationHTML {
         let badge: String, title: String, note: String
         switch verdict {
         case .verified(let signer)?:
-            badge = "<label class=\"mbv-badge mbv-ok\" for=\"\(id)\" title=\"Show who signed this email and its route\">\(sealIcon)<span class=\"mbv-bt\">Verified</span></label>"
-            title = "<div class=\"mbv-tp-title mbv-ok\">\(sealIcon)Verified\(signer.isEmpty ? "" : ": signed by \(esc(signer))")</div>"
-            note = "When this email arrived, the receiving server confirmed its signature\(signer.isEmpty ? "" : " from \(esc(signer))"). Mboxer reads that record."
+            badge = "<label class=\"mbv-badge mbv-ok\" for=\"\(id)\" title=\"\(String(localized: "Show who signed this email and its route"))\">\(sealIcon)<span class=\"mbv-bt\">\(String(localized: "Verified"))</span></label>"
+            title = "<div class=\"mbv-tp-title mbv-ok\">\(sealIcon)\(signer.isEmpty ? String(localized: "Verified") : String(localized: "Verified: signed by \(esc(signer))"))</div>"
+            note = signer.isEmpty ? String(localized: "When this email arrived, the receiving server confirmed its signature. Mboxer reads that record.")
+                : String(localized: "When this email arrived, the receiving server confirmed its signature from \(esc(signer)). Mboxer reads that record.")
         case .notVerified(let failed)?:
-            let checks = failed.count > 1 ? failed.dropLast().joined(separator: ", ") + " and " + failed.last! : failed.joined()   // English, like the rest of the UI
-            badge = "<label class=\"mbv-badge mbv-warn\" for=\"\(id)\" title=\"Show why this sender isn't verified\">\(warnIcon)<span class=\"mbv-bt\">Not verified</span></label>"
-            title = "<div class=\"mbv-tp-title mbv-warn\">\(warnIcon)Sender not verified: \(esc(checks)) failed</div>"
-            note = "The sender may not be who it claims to be. When this email arrived, the receiving server's \(esc(checks)) check failed."
+            let checks = failed.formatted(.list(type: .and))
+            badge = "<label class=\"mbv-badge mbv-warn\" for=\"\(id)\" title=\"\(String(localized: "Show why this sender isn't verified"))\">\(warnIcon)<span class=\"mbv-bt\">\(String(localized: "Not verified"))</span></label>"
+            title = "<div class=\"mbv-tp-title mbv-warn\">\(warnIcon)\(String(localized: "Sender not verified: \(esc(checks)) failed"))</div>"
+            note = String(localized: "The sender may not be who it claims to be. When this email arrived, the receiving server's \(esc(checks)) check failed.")
         case nil:
-            badge = "<label class=\"mbv-badge\" for=\"\(id)\" title=\"Show the servers this email passed\">\(routeIcon)<span class=\"mbv-bt\">Delivery</span></label>"
+            badge = "<label class=\"mbv-badge\" for=\"\(id)\" title=\"\(String(localized: "Show the servers this email passed"))\">\(routeIcon)<span class=\"mbv-bt\">\(String(localized: "Delivery"))</span></label>"
             title = ""
             note = ""
         }
@@ -158,12 +159,12 @@ extension ConversationHTML {
             return "<li title=\"\(esc(h.raw))\"><span class=\"mbv-hop\"><span>\(route)</span><span class=\"mbv-hop-meta\">\(meta)</span></span></li>"
         }.joined()
         let route = hops.isEmpty ? "" : """
-            <div class="mbv-tp-sub">Delivery · \(hops.count) \(hops.count == 1 ? "server" : "servers"), oldest first</div>\
+            <div class="mbv-tp-sub">\(String(inflecting: "Delivery · ^[\(hops.count) server](inflect: true), oldest first"))</div>\
             <ol class="mbv-hops">\(items)</ol>
             """
         let panel = """
-            <input type="checkbox" class="mbv-tt" id="\(id)" aria-label="Sender check and delivery"\(Snapshot.openDelivery ? " checked" : "")>\
-            <div class="mbv-tp" role="region" aria-label="Sender check and delivery">\(title)\
+            <input type="checkbox" class="mbv-tt" id="\(id)" aria-label="\(String(localized: "Sender check and delivery"))"\(Snapshot.openDelivery ? " checked" : "")>\
+            <div class="mbv-tp" role="region" aria-label="\(String(localized: "Sender check and delivery"))">\(title)\
             \(note.isEmpty ? "" : "<p class=\"mbv-tp-note\">\(note)</p>")\
             \(checks.isEmpty ? "" : "<div class=\"mbv-tp-checks\">\(checks)</div>")<p class="mbv-online" id="mbv-on\(k)"></p>\(route)</div>
             """
@@ -173,9 +174,10 @@ extension ConversationHTML {
     /// The end of the sender panel (S-124): the online check's outcome, or how to turn it on.
     static func online(_ o: OnlineCheck.Outcome?, on: Bool) -> String {
         guard on else {
-            return "To check this email’s signature again online, turn on <a href=\"mboxer-privacy:onlineCheck\">Check senders online</a> in Settings."
+            let link = "<a href=\"mboxer-privacy:onlineCheck\">\(String(localized: "Check senders online"))</a>"
+            return String(localized: "To check this email’s signature again online, turn on \(link) in Settings.")
         }
-        guard let o else { return "Checking online…" }
+        guard let o else { return String(localized: "Checking online…") }
         return o.tone.isEmpty ? esc(o.text) : "<span class=\"mbv-\(o.tone)\">\(esc(o.text))</span>"
     }
 

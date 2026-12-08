@@ -27,7 +27,8 @@ struct ShortcutsSettings: View {
         let shown = Shortcuts.all.filter { matches($0.title, $0.menu, Shortcuts.text($0.id, custom)) }
         let fixed = Shortcuts.fixed.filter { matches($0.title, $0.place, $0.keys) }
         Form {
-            ForEach(["File", "Edit", "View", "Message", "Window", "Help"], id: \.self) { menu in
+            ForEach([String(localized: "File"), String(localized: "Edit"), String(localized: "View"), String(localized: "Message"),
+                     String(localized: "Window"), String(localized: "Help")], id: \.self) { menu in
                 let rows = shown.filter { $0.menu == menu }
                 if !rows.isEmpty {
                     Section(menu) {
@@ -58,7 +59,7 @@ struct ShortcutsSettings: View {
                 Button("Restore Defaults") { raw = ""; recording = nil }
                     .disabled(custom.isEmpty)
             } footer: {
-                Text(hint ?? "Click a shortcut, then press the new keys with ⌘, ⌥ or ⌃. ⌫ removes it, ⎋ cancels.").settingsFooter()
+                Text(hint ?? String(localized: "Click a shortcut, then press the new keys with ⌘, ⌥ or ⌃. ⌫ removes it, ⎋ cancels.")).settingsFooter()
             }
         }
         .formStyle(.grouped)
@@ -142,7 +143,7 @@ struct ShortcutsSettings: View {
             if let text = Shortcuts.text(of: event) {
                 set(id, text); recording = nil
             } else {
-                hint = "Use ⌘, ⌥ or ⌃ with a key, so typing still works."
+                hint = String(localized: "Use ⌘, ⌥ or ⌃ with a key, so typing still works.")
             }
             return nil
         }

@@ -7,10 +7,10 @@ public enum MailboxSource: String, Sendable, CaseIterable {
     /// Window subtitle: "From Gmail".
     public var subtitle: String {
         switch self {
-        case .gmail: "From Gmail"
-        case .appleMail: "From Apple Mail"
-        case .thunderbird: "From Thunderbird"
-        case .other: "From another mail app"
+        case .gmail: String(localized: "From Gmail")
+        case .appleMail: String(localized: "From Apple Mail")
+        case .thunderbird: String(localized: "From Thunderbird")
+        case .other: String(localized: "From another mail app")
         }
     }
 

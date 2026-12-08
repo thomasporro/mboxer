@@ -270,23 +270,31 @@ enum MessageMenu {
         let metas = ids.sorted().compactMap(model.meta)
         guard let m = metas.first else { return [] }
         let one = metas.count == 1
-        let noun = model.groupThreads ? "Conversation" : "Message"
+        let n = metas.count, threads = model.groupThreads
+        /// One title per case, so each language words it its own way.
+        func pick(_ message: String.LocalizationValue, _ conversation: String.LocalizationValue,
+                  _ messages: String.LocalizationValue, _ conversations: String.LocalizationValue) -> String {
+            one ? String(localized: threads ? conversation : message) : String(inflecting: threads ? conversations : messages)
+        }
         var out: [Item] = []
-        if one { out += [.button("Quick Look") { model.quickLook(m.id) }, .button("Show Original") { model.showOriginal(m.id) }, .divider] }
-        out.append(.button(one ? "Copy Sender Address" : "Copy Sender Addresses") { copyToPasteboard(metas.map { emailAddress($0.from) }) })
-        out.append(.button(one ? "Copy Subject" : "Copy Subjects") { copyToPasteboard(metas.map(\.subject)) })
-        if one { out.append(.button("Search Messages from Sender") { model.searchText = "from:" + emailAddress(m.from) }) }
+        if one { out += [.button(String(localized: "Quick Look")) { model.quickLook(m.id) }, .button(String(localized: "Show Original")) { model.showOriginal(m.id) }, .divider] }
+        out.append(.button(one ? String(localized: "Copy Sender Address") : String(localized: "Copy Sender Addresses")) { copyToPasteboard(metas.map { emailAddress($0.from) }) })
+        out.append(.button(one ? String(localized: "Copy Subject") : String(localized: "Copy Subjects")) { copyToPasteboard(metas.map(\.subject)) })
+        if one { out.append(.button(String(localized: "Search Messages from Sender")) { model.searchText = "from:" + emailAddress(m.from) }) }
         out.append(.divider)
-        out.append(.button("Save Attachments…", enabled: !(metas.allSatisfy { $0.attachments.isEmpty } && !model.groupThreads)) {
+        out.append(.button(String(localized: "Save Attachments…"), enabled: !(metas.allSatisfy { $0.attachments.isEmpty } && !model.groupThreads)) {
             model.saveAttachments(of: ids)
         })
-        out.append(.button(one ? "Export \(noun) as Email File…" : "Export \(metas.count) \(noun)s as Email Files…", enabled: model.exportProgress == nil) {
+        out.append(.button(pick("Export Message as Email File…", "Export Conversation as Email File…",
+                                "Export ^[\(n) Message](inflect: true) as Email Files…", "Export ^[\(n) Conversation](inflect: true) as Email Files…"), enabled: model.exportProgress == nil) {
             model.exportSelected(ids)
         })
-        out.append(.button(one ? "Export \(noun) as Mailbox (.mbox)…" : "Export \(metas.count) \(noun)s as Mailbox (.mbox)…", enabled: model.exportProgress == nil) {
+        out.append(.button(pick("Export Message as Mailbox (.mbox)…", "Export Conversation as Mailbox (.mbox)…",
+                                "Export ^[\(n) Message](inflect: true) as Mailbox (.mbox)…", "Export ^[\(n) Conversation](inflect: true) as Mailbox (.mbox)…"), enabled: model.exportProgress == nil) {
             model.exportMailbox(ids)
         })
-        out.append(.button(one ? "Export \(noun) as Spreadsheet (.csv)…" : "Export \(metas.count) \(noun)s as Spreadsheet (.csv)…", enabled: model.exportProgress == nil) {
+        out.append(.button(pick("Export Message as Spreadsheet (.csv)…", "Export Conversation as Spreadsheet (.csv)…",
+                                "Export ^[\(n) Message](inflect: true) as Spreadsheet (.csv)…", "Export ^[\(n) Conversation](inflect: true) as Spreadsheet (.csv)…"), enabled: model.exportProgress == nil) {
             model.exportSpreadsheet(ids)
         })
         return out

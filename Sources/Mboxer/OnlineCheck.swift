@@ -34,9 +34,9 @@ enum OnlineCheck {
             if policy == nil, org != fromDomain {
                 policy = DKIM.dmarcPolicy(await DNS.txt("_dmarc." + org)?.first { $0.lowercased().hasPrefix("v=dmarc1") })
             }
-            dmarc = policy.map { " \(fromDomain)’s DMARC policy: \($0)." } ?? " \(fromDomain) publishes no DMARC policy."
+            dmarc = policy.map { String(localized: " \(fromDomain)’s DMARC policy: \($0).") } ?? String(localized: " \(fromDomain) publishes no DMARC policy.")
         }
-        guard !sigs.isEmpty else { return Outcome(text: "Checked online: this email has no DKIM signature to check again." + dmarc, tone: "") }
+        guard !sigs.isEmpty else { return Outcome(text: String(localized: "Checked online: this email has no DKIM signature to check again.") + dmarc, tone: "") }
         // the signature of the From domain first: it is the one that says who sent it
         let ordered = sigs.sorted { a, _ in a.domain == fromDomain || fromDomain.hasSuffix("." + a.domain) }
         var first: (DKIM.Signature, DKIM.Result?)?
@@ -49,14 +49,14 @@ enum OnlineCheck {
             if r == .valid { first = (sig, r); break }
             if first == nil || first?.1 == nil { first = (sig, r) }
         }
-        guard let (sig, result) = first else { return Outcome(text: "Couldn't check online." + dmarc, tone: "") }
+        guard let (sig, result) = first else { return Outcome(text: String(localized: "Couldn't check online.") + dmarc, tone: "") }
         switch result {
-        case .valid?: return Outcome(text: "Checked again online: signature valid (key from \(sig.domain))." + dmarc, tone: "ok")
-        case .keyRetired?: return Outcome(text: "Signature no longer checkable: \(sig.domain) retired its key." + dmarc, tone: "")
-        case .bodyChanged?: return Outcome(text: "Signature doesn’t match: the text changed after \(sig.domain) signed it." + dmarc, tone: "warn")
-        case .signatureMismatch?: return Outcome(text: "Signature doesn’t match \(sig.domain)’s key." + dmarc, tone: "warn")
-        case .unsupported(let a)?: return Outcome(text: "Can’t check a \(a) signature." + dmarc, tone: "")
-        case nil: return Outcome(text: "Couldn’t check online: no answer from \(sig.domain) in time." + dmarc, tone: "")
+        case .valid?: return Outcome(text: String(localized: "Checked again online: signature valid (key from \(sig.domain)).") + dmarc, tone: "ok")
+        case .keyRetired?: return Outcome(text: String(localized: "Signature no longer checkable: \(sig.domain) retired its key.") + dmarc, tone: "")
+        case .bodyChanged?: return Outcome(text: String(localized: "Signature doesn’t match: the text changed after \(sig.domain) signed it.") + dmarc, tone: "warn")
+        case .signatureMismatch?: return Outcome(text: String(localized: "Signature doesn’t match \(sig.domain)’s key.") + dmarc, tone: "warn")
+        case .unsupported(let a)?: return Outcome(text: String(localized: "Can’t check a \(a) signature.") + dmarc, tone: "")
+        case nil: return Outcome(text: String(localized: "Couldn’t check online: no answer from \(sig.domain) in time.") + dmarc, tone: "")
         }
     }
 }

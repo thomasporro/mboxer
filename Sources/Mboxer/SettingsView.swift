@@ -24,10 +24,20 @@ private struct SettingsPage: Identifiable {
     let color: Color
     let settings: [Setting]
 
+    init(id: String, title: String.LocalizationValue, symbol: String, color: Color, settings: [Setting]) {
+        (self.id, self.title, self.symbol, self.color, self.settings) = (id, String(localized: title), symbol, color, settings)
+    }
+
     struct Setting: Identifiable {
         let id: String
         let title: String
         var also: [String] = []   // other words people search for
+
+        init(id: String, title: String.LocalizationValue, also: [String] = []) {
+            (self.id, self.title, self.also) = (id, String(localized: title), also)
+        }
+
+        init(id: String, verbatim title: String, also: [String]) { (self.id, self.title, self.also) = (id, title, also) }
 
         func matches(_ query: String) -> Bool { ([title] + also).contains { $0.localizedCaseInsensitiveContains(query) } }
     }
@@ -41,6 +51,7 @@ private struct SettingsPage: Identifiable {
             Setting(id: "groupThreads", title: "Show messages or conversations", also: ["Threads", "Group"]),
             Setting(id: "twoLineRows", title: "Message list rows", also: ["Compact", "Preview"]),
             Setting(id: "readerOnRight", title: "Reader position", also: ["Below", "Right", "Layout", "Split"]),
+            Setting(id: "language", title: "Language", also: ["Language", "Translation", "Italian", "Italiano", "English", "Lingua"]),
             Setting(id: "appleIntelligence", title: "Use Apple Intelligence", also: ["AI", "Summarise", "Ask", "Quick Find"]),
         ]),
         SettingsPage(id: "reading", title: "Reading", symbol: "envelope.open.fill", color: .blue, settings: [
@@ -58,7 +69,7 @@ private struct SettingsPage: Identifiable {
             Setting(id: "pictureCache", title: "Sender pictures", also: ["Cache", "Clear", "Storage"]),
         ]),
         SettingsPage(id: "shortcuts", title: "Shortcuts", symbol: "keyboard.fill", color: .teal, settings:   // S-135
-            Shortcuts.all.map { Setting(id: "shortcut.\($0.id)", title: $0.title, also: [$0.menu, "Shortcut", "Keyboard", "Keys"]) }),
+            Shortcuts.all.map { Setting(id: "shortcut.\($0.id)", verbatim: $0.title, also: [$0.menu, "Shortcut", "Keyboard", "Keys"]) }),
         SettingsPage(id: "about", title: "About", symbol: "info", color: .gray, settings: [
             Setting(id: "version", title: "Version", also: ["Info", "Mboxer"]),
             Setting(id: "build", title: "Build", also: ["Commit", "Date"]),
@@ -86,7 +97,7 @@ struct SettingsView: View {
         NavigationSplitView {
             List(selection: Binding(get: { query.isEmpty ? request.tab : request.highlight }, set: { open($0) })) {
                 if query.isEmpty {
-                    ForEach(SettingsPage.all) { SettingLabel($0.title, $0.symbol, $0.color).tag($0.id) }
+                    ForEach(SettingsPage.all) { SettingLabel(verbatim: $0.title, $0.symbol, $0.color).tag($0.id) }
                 } else {
                     ForEach(found, id: \.0.id) { p, settings in
                         Section(p.title) {
@@ -143,6 +154,8 @@ private struct GeneralSettings: View {
     @AppStorage(AppAppearance.key) private var appearance = ""
     @AppStorage(AppIcon.key) private var appIcon = AppIcon.standard
     @Bindable private var theme = ThemeStore.shared
+    @State private var language = AppLanguage.chosen
+    @State private var launchLanguage = AppLanguage.chosen
     @AppStorage(TextSize.key) private var textStep = 0
     @AppStorage(Summarise.key) private var useAI = true
 
@@ -231,6 +244,18 @@ private struct GeneralSettings: View {
                     Text("Adds Summarise and Ask to conversations, and answers questions in Quick Find (⌘K). It runs on this Mac; your mail never leaves it.")
                         .settingsFooter()
                 }
+            }
+            Section {
+                Picker(selection: $language) {
+                    Text("System (\(AppLanguage.name(AppLanguage.system)))").tag("")
+                    ForEach(AppLanguage.available, id: \.self) { Text(verbatim: AppLanguage.name($0)).tag($0) }
+                } label: { SettingLabel("Language", "globe", .blue) }
+                .onChange(of: language) { _, v in AppLanguage.chosen = v }
+                .settingHighlight("language")
+            } footer: {
+                Text(language == launchLanguage ? "Missing a language? CONTRIBUTING.md on GitHub says how to add one."
+                                                : "Mboxer uses the new language the next time it opens.")
+                    .settingsFooter()
             }
         }
         .formStyle(.grouped)
@@ -325,7 +350,7 @@ private struct PrivacySettings: View {
                 LabeledContent {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([IndexStore.directory]) }
                 } label: {
-                    SettingLabel("Mailbox indexes", "internaldrive", .gray, detail: size(indexSize) + " · rebuilt when needed")
+                    SettingLabel("Mailbox indexes", "internaldrive", .gray, detail: String(localized: "\(size(indexSize)) · rebuilt when needed"))
                 }
                 .settingHighlight("indexes")
                 ForEach(stored) { s in   // one row per mailbox, so space can be freed one at a time (S-130)
@@ -363,7 +388,7 @@ private struct PrivacySettings: View {
         .onAppear(perform: refresh)
     }
 
-    func size(_ n: Int64) -> String { n == 0 ? "Empty" : ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
+    func size(_ n: Int64) -> String { n == 0 ? String(localized: "Empty") : ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
 
     func refresh() {
         indexSize = Self.folderSize(IndexStore.directory)
@@ -408,13 +433,13 @@ private struct AboutSettings: View {
     /// "2026-12-08 · 596a789" from build.sh; a development build has neither.
     var build: String {
         let parts = [info["MBVBuildDate"], info["MBVCommit"]].compactMap { $0 as? String }
-        return parts.isEmpty ? "Development build" : parts.joined(separator: " · ")
+        return parts.isEmpty ? String(localized: "Development build") : parts.joined(separator: " · ")
     }
 
     /// "Version 1.1 (2)", or without the build when the bundle has none.
     var version: String {
         let short = info["CFBundleShortVersionString"] as? String ?? "–"
-        return (info["CFBundleVersion"] as? String).map { "Version \(short) (\($0))" } ?? "Version \(short)"
+        return (info["CFBundleVersion"] as? String).map { String(localized: "Version \(short) (\($0))") } ?? String(localized: "Version \(short)")
     }
 
     var body: some View {
@@ -446,7 +471,7 @@ private struct AboutSettings: View {
                         if let stars {
                             Label("\(stars)", systemImage: "star.fill").imageScale(.small)
                                 .foregroundStyle(.secondary)
-                                .accessibilityLabel("\(stars) star\(stars == 1 ? "" : "s") on GitHub")
+                                .accessibilityLabel(String(inflecting: "^[\(stars) star](inflect: true) on GitHub"))
                         }
                         Link("GitHub", destination: Self.repo).help(Self.repo.absoluteString)
                     }
@@ -472,8 +497,12 @@ private struct SettingLabel: View {
     let color: Color
     var detail: String?
 
-    init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil) {
-        (self.title, self.symbol, self.color, self.detail) = (title, symbol, color, detail)
+    init(_ title: String.LocalizationValue, _ symbol: String, _ color: Color, detail: String? = nil) {
+        (self.title, self.symbol, self.color, self.detail) = (String(localized: title), symbol, color, detail)
+    }
+
+    init(verbatim title: String, _ symbol: String, _ color: Color) {
+        (self.title, self.symbol, self.color) = (title, symbol, color)
     }
 
     var body: some View {
@@ -496,7 +525,7 @@ private struct SettingLabel: View {
 
 /// System, Light or Dark as a small picture of a window, as in System Settings › Appearance.
 private struct AppearanceTile: View {
-    let name: String
+    let name: LocalizedStringKey
     let value: String
     @Binding var selection: String
 

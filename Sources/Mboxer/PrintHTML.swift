@@ -20,12 +20,12 @@ enum PrintHTML {
 
     static func subject(_ items: [ConversationItem]) -> String {
         let s = items.last?.msg.header("Subject")?.trimmingCharacters(in: .whitespaces) ?? ""
-        return s.isEmpty ? "(no subject)" : s
+        return s.isEmpty ? String(localized: "(no subject)") : s
     }
 
     static func build(_ items: [ConversationItem], mailbox: String, exported: Date = Date()) -> String {
         let title = subject(items)
-        let kind = items.count > 1 ? "Conversation · \(items.count) messages" : "Message"
+        let kind = items.count > 1 ? String(inflecting: "Conversation · ^[\(items.count) message](inflect: true)") : String(localized: "Message")
         var out = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:\">"
         out += css
         out += """
@@ -41,17 +41,19 @@ enum PrintHTML {
     static func message(_ it: ConversationItem, docSubject: String) -> String {
         let root = it.msg.root
         var rows: [(String, String)] = []
-        rows.append(("From", people(root.header("From") ?? it.meta.from)))
-        for h in ["To", "Cc", "Bcc"] { if let raw = root.header(h), !raw.isEmpty { rows.append((h, people(raw))) } }
-        rows.append(("Date", esc(it.meta.date.map { dateFormat.string(from: $0) } ?? "Unknown")))
+        rows.append((String(localized: "From"), people(root.header("From") ?? it.meta.from)))
+        for (h, label) in [("To", String(localized: "To")), ("Cc", String(localized: "Cc")), ("Bcc", String(localized: "Bcc"))] {
+            if let raw = root.header(h), !raw.isEmpty { rows.append((label, people(raw))) }
+        }
+        rows.append((String(localized: "Date"), esc(it.meta.date.map { dateFormat.string(from: $0) } ?? String(localized: "Unknown"))))
         let subject = it.msg.header("Subject") ?? ""
-        if !subject.isEmpty && subject != docSubject { rows.append(("Subject", esc(subject))) }
+        if !subject.isEmpty && subject != docSubject { rows.append((String(localized: "Subject"), esc(subject))) }
         let atts = it.msg.attachments.filter { p in
             !(p.contentID.map { !$0.isEmpty && (it.msg.html ?? "").contains("cid:\($0)") } ?? false)
         }
         if !atts.isEmpty {
-            rows.append(("Attachments", atts.map { p in
-                "\(esc(p.isTNEF ? "winmail.dat (Outlook formatting)" : p.displayName)) <span class=\"p-dim\">(\(ByteCountFormatter.string(fromByteCount: Int64(p.approximateSize), countStyle: .file)))</span>"
+            rows.append((String(localized: "Attachments"), atts.map { p in
+                "\(esc(p.isTNEF ? String(localized: "winmail.dat (Outlook formatting)") : p.displayName)) <span class=\"p-dim\">(\(ByteCountFormatter.string(fromByteCount: Int64(p.approximateSize), countStyle: .file)))</span>"
             }.joined(separator: "<br>")))
         }
         let meta = rows.map { "<tr><th>\($0.0)</th><td>\($0.1)</td></tr>" }.joined()
@@ -61,7 +63,7 @@ enum PrintHTML {
 
     static func body(_ msg: ParsedMessage) -> String {
         if msg.security == .encrypted {
-            return "<p class=\"p-dim\">This email is encrypted. Mboxer can't read it. Export it as an email file (.eml) and open it in Mail with your key.</p>"
+            return "<p class=\"p-dim\">\(String(localized: "This email is encrypted. Mboxer can't read it. Export it as an email file (.eml) and open it in Mail with your key."))</p>"
         } else if let h = msg.displayHTML, !h.isEmpty {
             return HTMLBalance.balance(h)   // stays inside its own article (S-064)
         } else if let t = msg.plainText, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -74,12 +76,12 @@ enum PrintHTML {
     static func forwarded(_ msg: ParsedMessage) -> String {
         msg.forwarded.map { fw in
             var rows: [(String, String)] = [("From", people(fw.header("From") ?? ""))]
-            if let d = fw.root.header("Date").flatMap(MIME.parseDate) { rows.append(("Date", esc(dateFormat.string(from: d)))) }
-            for h in ["To", "Cc"] { if let raw = fw.header(h), !raw.isEmpty { rows.append((h, people(raw))) } }
-            if let s = fw.header("Subject"), !s.isEmpty { rows.append(("Subject", esc(s))) }
-            if !fw.attachments.isEmpty { rows.append(("Attachments", fw.attachments.map { esc($0.displayName) }.joined(separator: "<br>"))) }
+            if let d = fw.root.header("Date").flatMap(MIME.parseDate) { rows.append((String(localized: "Date"), esc(dateFormat.string(from: d)))) }
+            for (h, label) in [("To", String(localized: "To")), ("Cc", String(localized: "Cc"))] { if let raw = fw.header(h), !raw.isEmpty { rows.append((label, people(raw))) } }
+            if let s = fw.header("Subject"), !s.isEmpty { rows.append((String(localized: "Subject"), esc(s))) }
+            if !fw.attachments.isEmpty { rows.append((String(localized: "Attachments"), fw.attachments.map { esc($0.displayName) }.joined(separator: "<br>"))) }
             let meta = rows.map { "<tr><th>\($0.0)</th><td>\($0.1)</td></tr>" }.joined()
-            return "<section class=\"p-fw\"><div class=\"p-fw-head\">Forwarded Email</div><table class=\"p-head\">\(meta)</table>"
+            return "<section class=\"p-fw\"><div class=\"p-fw-head\">\(String(localized: "Forwarded Email"))</div><table class=\"p-head\">\(meta)</table>"
                 + "\(ConversationHTML.eventHTML(fw.event))<div class=\"p-body\">\(body(fw))</div>\(forwarded(fw))</section>"
         }.joined()
     }

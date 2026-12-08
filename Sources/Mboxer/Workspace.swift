@@ -23,7 +23,7 @@ final class Workspace {
 
     func openPanel() {
         let panel = NSOpenPanel()
-        panel.message = "Choose an mbox file, a Google Takeout .zip or .tgz, a mailbox exported from Apple Mail, or a folder of mailboxes"
+        panel.message = String(localized: "Choose an mbox file, a Google Takeout .zip or .tgz, a mailbox exported from Apple Mail, or a folder of mailboxes")
         panel.canChooseDirectories = true   // Apple Mail exports a Name.mbox folder
         panel.allowsMultipleSelection = true
         if panel.runModal() == .OK, !panel.urls.isEmpty { open(panel.urls) }
@@ -75,11 +75,10 @@ final class Workspace {
         let urls = m.folder?.mailboxes ?? m.openedURL.map { [$0] } ?? []
         let size = ByteCountFormatter.string(fromByteCount: IndexStore.size(of: urls), countStyle: .file)
         let alert = NSAlert()
-        alert.messageText = "Delete the index of “\(m.displayName)”?"
-        alert.informativeText = "The mailbox closes and its index (\(size)) is removed from this Mac. "
-            + "The mailbox itself isn’t touched; opening it again rebuilds the index."
-        alert.addButton(withTitle: "Delete Index").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Delete the index of “\(m.displayName)”?")
+        alert.informativeText = String(localized: "The mailbox closes and its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
+        alert.addButton(withTitle: String(localized: "Delete Index")).hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         close(m)   // first, so no index task writes the files again
         IndexStore.delete(of: urls)
@@ -90,10 +89,10 @@ final class Workspace {
     func deleteIndex(path: String, name: String, size: String) {
         if let m = models.first(where: { $0.file?.url.path == path }) { return deleteIndex(of: m) }
         let alert = NSAlert()
-        alert.messageText = "Delete the index of “\(name)”?"
-        alert.informativeText = "Its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index."
-        alert.addButton(withTitle: "Delete Index").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Delete the index of “\(name)”?")
+        alert.informativeText = String(localized: "Its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
+        alert.addButton(withTitle: String(localized: "Delete Index")).hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         IndexStore.delete(path: path)
     }

@@ -42,7 +42,7 @@ struct ConversationAskPanel: View {
                         ForEach(cited, id: \.self) { n in
                             let s = ask.sources[n - 1]
                             Button { onSource(s.id) } label: {
-                                Text("[\(n)] ").monospacedDigit().foregroundStyle(.secondary)
+                                Text(verbatim: "[\(n)] ").monospacedDigit().foregroundStyle(.secondary)
                                     + Text(s.from) + Text(" · " + Fmt.smart(s.date)).foregroundStyle(.secondary)
                             }
                             .buttonStyle(.link)

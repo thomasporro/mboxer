@@ -1,0 +1,72 @@
+# Contributing to Mboxer
+
+Thanks for helping. Mboxer is a native macOS app in Swift and SwiftUI, built as a Swift package: there is no Xcode
+project, and everything builds from the command line.
+
+## Build and run
+
+```sh
+swift build                 # debug build
+swift test                  # unit tests (MboxCore and the mbox CLI)
+./build.sh                  # dist/Mboxer.app and dist/Mboxer.dmg (release, universal, ad-hoc signed)
+scripts/snap.sh             # light and dark snapshots of every page in /tmp/Mboxer-shots
+tools/grid-lint.sh          # spacing on the 4 pt grid
+```
+
+Requirements: Xcode 26 or later (the macOS 26 SDK, Swift 6). The app itself runs on macOS 14 and later.
+
+Before opening a pull request:
+
+- `swift test` passes and `tools/grid-lint.sh` prints PASS.
+- After a UI change, run `scripts/snap.sh` and look at the light and dark PNGs.
+- Follow `design/DESIGN-SYSTEM.md`: spacing from `Space`, motion from `Motion`, colours from `Palette`.
+- Every string people see goes through localization (below).
+- Never commit a real mailbox. Test fixtures in `Tests/Fixtures` are made up.
+
+## Translating
+
+Each language is one file: `Resources/Localization/<language>.lproj/Localizable.strings`.
+English is the source: `en.lproj` is generated from the code and must not be edited by hand.
+
+### Add a language
+
+1. Copy `Resources/Localization/it.lproj` to `Resources/Localization/<code>.lproj`, where `<code>` is the language's
+   ISO code (`de`, `fr`, `es`, `pt-BR`, `zh-Hans`, …).
+2. In `Localizable.strings`, replace each right-hand side with your translation:
+
+   ```
+   "Open Mailbox…" = "Postfach öffnen…";
+   ```
+
+   - Keep every placeholder: `%@` (a word or name), `%lld` (a number), `%%` (a percent sign).
+   - Keep `^[…](inflect: true)` around a number and its noun: macOS picks the singular or plural form
+     (`^[%lld message](inflect: true)` reads "1 message", "3 messages"). Translate the words inside the brackets.
+   - Keep `…` (one character), keyboard symbols (⌘ ⌥ ⇧ ⌃) and `“ ”` quotes as your language writes them.
+3. Check it: `tools/strings.sh` lists missing, stale and mismatched strings, and prints `PASS <code>.lproj` when the
+   file is complete.
+4. Build and look at it: `MBOXER_LANGUAGE=<code> scripts/snap.sh` writes snapshots in your language to
+   `/tmp/Mboxer-shots`. Long words can overflow buttons; prefer a shorter word over a cut-off one.
+5. Open a pull request with the new folder.
+
+Mboxer follows the Mac's language order (System Settings › General › Language & Region). People can also pick a
+language for Mboxer alone in Settings › General › Language.
+
+### Update a language
+
+When the code changes, `tools/strings.sh` regenerates `en.lproj` and lists what each language is missing. Add the
+new lines to your file; delete the ones it reports as no longer used.
+
+### For developers: making a string translatable
+
+- SwiftUI literals are translatable as they are: `Text("Open")`, `Button("Save")`, `.help("…")`, `Label("…", …)`.
+- A `String` that reaches the screen is made with `String(localized: "…")`, or arrives through a parameter typed
+  `String.LocalizationValue` (as `Shortcut`, `Theme`, and `SettingLabel` do).
+- Counts use `String(inflecting: "^[\(n) file](inflect: true)")`, never `n == 1 ? "" : "s"`.
+- Whole sentences only: never build a sentence from translated pieces, since word order differs between languages.
+- Text that is data (mail headers, label names from Gmail, file names) and prompts sent to Apple Intelligence
+  stay as they are.
+
+## Releases
+
+A tag `v<version>` runs `.github/workflows/release.yml`, which builds the unsigned (ad-hoc signed) `Mboxer.dmg` and
+attaches it to a GitHub release. `packaging/homebrew/README.md` says how to update the Homebrew cask.

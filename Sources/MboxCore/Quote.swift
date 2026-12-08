@@ -25,7 +25,7 @@ public enum Quote {
     public static func collapse(_ html: String, id: String) -> String {
         guard let i = htmlStart(html) else { return html }
         let toggle = "<input type=\"checkbox\" id=\"mbvq\(id)\" class=\"mbv-t\" hidden>"
-            + "<label for=\"mbvq\(id)\" class=\"mbv-l\" title=\"Show or hide quoted text\" aria-label=\"Show or hide quoted text\" tabindex=\"0\">•••</label>"
+            + "<label for=\"mbvq\(id)\" class=\"mbv-l\" title=\"\(String(localized: "Show or hide quoted text"))\" aria-label=\"\(String(localized: "Show or hide quoted text"))\" tabindex=\"0\">•••</label>"
         return String(html[..<i]) + toggle + String(html[i...])
     }
 

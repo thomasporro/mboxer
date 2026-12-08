@@ -69,7 +69,7 @@ extension AppModel {
             self[keyPath: out].query = query
             self[keyPath: out].sources = sources
             guard !sources.isEmpty else {
-                self[keyPath: out].answer = "No emails match. Try other words, or search by hand."
+                self[keyPath: out].answer = String(localized: "No emails match. Try other words, or search by hand.")
                 self[keyPath: out].busy = false
                 return
             }
@@ -88,7 +88,7 @@ extension AppModel {
         } catch is CancellationError {
         } catch {
             guard self[keyPath: out].question == question else { return }
-            self[keyPath: out].error = Summariser.message(for: error, refused: "This question can't be answered.")
+            self[keyPath: out].error = Summariser.message(for: error, refused: String(localized: "This question can't be answered."))
             self[keyPath: out].busy = false
         }
     }

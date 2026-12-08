@@ -18,17 +18,18 @@ enum Summarise {
         switch SystemLanguageModel.default.availability {
         case .available: return (true, nil)
         case .unavailable(.deviceNotEligible): return nil
-        case .unavailable(.appleIntelligenceNotEnabled): return (false, "turn on Apple Intelligence in System Settings")
-        case .unavailable(.modelNotReady): return (false, "Apple Intelligence is still downloading")
-        case .unavailable: return (false, "Apple Intelligence isn't available")
+        case .unavailable(.appleIntelligenceNotEnabled): return (false, String(localized: "turn on Apple Intelligence in System Settings"))
+        case .unavailable(.modelNotReady): return (false, String(localized: "Apple Intelligence is still downloading"))
+        case .unavailable: return (false, String(localized: "Apple Intelligence isn't available"))
         }
     }
 
-    @MainActor static func title(_ name: String) -> String? {
-        state.map { s in s.why.map { "\(name) (\($0))" } ?? name }
+    @MainActor static func title(_ name: String.LocalizationValue) -> String? {
+        let name = String(localized: name)
+        return state.map { s in s.why.map { "\(name) (\($0))" } ?? name }
     }
 
-    static let refused = "This conversation can't be summarised."
+    static let refused = String(localized: "This conversation can't be summarised.")
 }
 
 @available(macOS 26, *)
@@ -86,7 +87,7 @@ enum Summariser {
     static func message(for error: Error, refused: String = Summarise.refused) -> String {
         if case LanguageModelSession.GenerationError.guardrailViolation = error { return refused }
         if case LanguageModelSession.GenerationError.refusal = error { return refused }
-        return "Couldn't summarise: \(error.localizedDescription)"
+        return String(localized: "Couldn't summarise: \(error.localizedDescription)")
     }
 }
 

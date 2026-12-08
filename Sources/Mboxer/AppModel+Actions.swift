@@ -38,7 +38,7 @@ extension AppModel {
                                                     attributes: [.posixPermissions: 0o700])
             previewURL = try Exporter.export(file, [m], to: dir).first
         } catch {
-            errorTitle = "Couldn't Preview Message"
+            errorTitle = String(localized: "Couldn't Preview Message")
             errorMessage = error.localizedDescription
         }
     }
@@ -75,16 +75,16 @@ extension AppModel {
         }
     }
 
-    private func changeFixes(_ name: String, _ undo: UndoManager?, _ change: (inout PeopleFixes) -> Void) {
+    private func changeFixes(_ name: String.LocalizationValue, _ undo: UndoManager?, _ change: (inout PeopleFixes) -> Void) {
         let old = PeopleFixes.load()
         var new = old
         change(&new)
-        if new != old { setFixes(new, undoing: old, name: name, undo) }
+        if new != old { setFixes(new, undoing: old, name: String(localized: name), undo) }
     }
 
     private func setFixes(_ fixes: PeopleFixes, undoing old: PeopleFixes, name: String, _ undo: UndoManager?) {
         do { try fixes.save() } catch {
-            errorTitle = "Couldn't Save the Change"
+            errorTitle = String(localized: "Couldn't Save the Change")
             errorMessage = error.localizedDescription
             return
         }
@@ -126,7 +126,7 @@ extension AppModel {
     var listName: String {
         if let y = selectedYear { return String(y) }
         let l = selectedLabel
-        return l.isEmpty ? "All Messages" : GmailLabels.isCategory(l) ? GmailLabels.categoryName(l) : l
+        return l.isEmpty ? String(localized: "All Messages") : GmailLabels.isCategory(l) ? GmailLabels.categoryName(l) : l
     }
 
     /// Default export file name: the saved search, the search, or the list ("Inbox", "from bank").
@@ -180,10 +180,10 @@ extension AppModel {
             switch result {
             case .success(true):
                 NSWorkspace.shared.activateFileViewerSelecting([url])
-                info = "Exported \(metas.count.formatted()) message\(metas.count == 1 ? "" : "s")"
-            case .success(false): info = "Export cancelled"
+                info = String(inflecting: "Exported ^[\(metas.count) message](inflect: true)")
+            case .success(false): info = String(localized: "Export cancelled")
             case .failure(let error):
-                errorTitle = "Couldn't Export “\(url.lastPathComponent)”"
+                errorTitle = String(localized: "Couldn't Export “\(url.lastPathComponent)”")
                 errorMessage = error.localizedDescription
             }
         }
@@ -226,9 +226,9 @@ extension AppModel {
             do {
                 try await PDFExport.write(items, mailbox: mailboxName, to: url)
                 NSWorkspace.shared.activateFileViewerSelecting([url])
-                info = "Exported \(url.lastPathComponent)"
+                info = String(localized: "Exported \(url.lastPathComponent)")
             } catch {
-                errorTitle = "Couldn't Export PDF"
+                errorTitle = String(localized: "Couldn't Export PDF")
                 errorMessage = error.localizedDescription
             }
             exportProgress = nil
@@ -275,9 +275,9 @@ extension AppModel {
             switch result {
             case .success(let urls):
                 if urls.count <= 200 { NSWorkspace.shared.activateFileViewerSelecting(urls) } else { NSWorkspace.shared.open(dir) }
-                info = "Saved \(urls.count.formatted()) file\(urls.count == 1 ? "" : "s")"
+                info = String(inflecting: "Saved ^[\(urls.count) file](inflect: true)")
             case .failure(let error):
-                errorTitle = "Couldn't Save the Files"
+                errorTitle = String(localized: "Couldn't Save the Files")
                 errorMessage = error.localizedDescription
             }
         }
@@ -293,15 +293,15 @@ extension AppModel {
         exportProgress = nil
         exportFlag = nil
         if let failure {
-            errorTitle = "Export Stopped"
-            errorMessage = "\(urls.count) messages were exported before an error: \(failure.localizedDescription)"
+            errorTitle = String(localized: "Export Stopped")
+            errorMessage = String(localized: "\(urls.count) messages were exported before an error: \(failure.localizedDescription)")
         }
         if urls.count > 0 && urls.count <= 200 {
             NSWorkspace.shared.activateFileViewerSelecting(urls)
         } else if !urls.isEmpty {
             NSWorkspace.shared.open(dir)
         }
-        info = "Exported \(urls.count) .eml file\(urls.count == 1 ? "" : "s")"
+        info = String(inflecting: "Exported ^[\(urls.count) email file](inflect: true)")
     }
 
     // MARK: attachments
@@ -322,7 +322,7 @@ extension AppModel {
                     return try Exporter.saveAttachments([part], to: dir).first
                 }.value
             } catch {
-                errorTitle = "Couldn't Preview Attachment"
+                errorTitle = String(localized: "Couldn't Preview Attachment")
                 errorMessage = error.localizedDescription
             }
         }
@@ -340,7 +340,7 @@ extension AppModel {
             do {
                 try await Task.detached(priority: .userInitiated) { try part.decodedData().write(to: url, options: .atomic) }.value
             } catch {
-                errorTitle = "Couldn't Save Attachment"
+                errorTitle = String(localized: "Couldn't Save Attachment")
                 errorMessage = error.localizedDescription
             }
         }
@@ -354,7 +354,7 @@ extension AppModel {
                 let urls = try await Task.detached(priority: .userInitiated) { try Exporter.saveAttachments(parts, to: dir) }.value
                 NSWorkspace.shared.activateFileViewerSelecting(urls)
             } catch {
-                errorTitle = "Couldn't Save Attachments"
+                errorTitle = String(localized: "Couldn't Save Attachments")
                 errorMessage = error.localizedDescription
             }
         }
@@ -392,12 +392,12 @@ func runSheet(_ panel: NSSavePanel) async -> URL? {
 }
 
 @MainActor
-func chooseFolder(prompt: String) async -> URL? {
+func chooseFolder(prompt: String.LocalizationValue) async -> URL? {
     let panel = NSOpenPanel()
     panel.canChooseFiles = false
     panel.canChooseDirectories = true
     panel.canCreateDirectories = true
-    panel.prompt = prompt
+    panel.prompt = String(localized: prompt)
     return await runSheet(panel)
 }
 

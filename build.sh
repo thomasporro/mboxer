@@ -29,6 +29,8 @@ if [ ! -f Resources/Assets.car ] || [ -n "$(find Icon/AppIcon.icon -newer Resour
 fi
 # Dock icon colours from Settings (AppIcon.swift).
 cp -X Resources/Assets.car Resources/AppIcon.icns Resources/AppIconVariants/*.heic "$APP/Contents/Resources/"
+# Translations (CONTRIBUTING.md › Translating): one <lang>.lproj per language.
+cp -R Resources/Localization/*.lproj "$APP/Contents/Resources/"
 # Quick Look preview extension (S-061): Space on an .mbox in Finder.
 APPEX="$APP/Contents/PlugIns/MboxQuickLook.appex"
 mkdir -p "$APPEX/Contents/MacOS"
@@ -40,6 +42,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key><string>Mboxer</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleDisplayName</key><string>Mboxer</string>
     <key>CFBundleIdentifier</key><string>local.mboxer</string>
     <key>CFBundleExecutable</key><string>Mboxer</string>

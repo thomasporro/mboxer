@@ -203,7 +203,7 @@ struct QuickFindPanel: View {
     }
 
     private func placeholder(_ aiOn: Bool) -> String {
-        return aiOn ? "Find an email, or ask about your mail" : "Find an email"
+        return aiOn ? String(localized: "Find an email, or ask about your mail") : String(localized: "Find an email")
     }
 
     @ViewBuilder private var answer: some View {
@@ -244,7 +244,7 @@ struct QuickFindPanel: View {
                         .scaledFont(.caption).opacity(0.7).lineLimit(1)
                 }
                 Spacer(minLength: Space.sm)
-                Text(p.map { "\($0.messages) \($0.messages == 1 ? "message" : "messages")" } ?? "").scaledFont(.caption).opacity(0.7)
+                Text(p.map { String(inflecting: "^[\($0.messages) message](inflect: true)") } ?? "").scaledFont(.caption).opacity(0.7)
             case .email(let id), .source(let id):
                 let s = mail.first { $0.id == id }
                 // grouped list: the row stands for its conversation (S-125)
@@ -256,7 +256,7 @@ struct QuickFindPanel: View {
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: Space.xs) {
-                        Text(s?.subject.isEmpty == false ? s!.subject : "(no subject)").lineLimit(1)
+                        Text(s?.subject.isEmpty == false ? s!.subject : String(localized: "(no subject)")).lineLimit(1)
                         ThreadBadge(n: threads)
                     }
                     Text(s?.from ?? "").scaledFont(.caption).opacity(0.7).lineLimit(1)

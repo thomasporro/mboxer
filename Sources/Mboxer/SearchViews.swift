@@ -8,8 +8,8 @@ struct SearchOptions: View {
     @State private var form = SearchForm()
     @State private var label = ""
 
-    static let within: [(String, Int)] = [("Any time", 0), ("1 day", 1), ("3 days", 3), ("1 week", 7), ("2 weeks", 14),
-                                          ("1 month", 30), ("2 months", 61), ("6 months", 183), ("1 year", 365)]
+    static let within: [(String, Int)] = [(String(localized: "Any time"), 0), (String(localized: "1 day"), 1), (String(localized: "3 days"), 3), (String(localized: "1 week"), 7), (String(localized: "2 weeks"), 14),
+                                          (String(localized: "1 month"), 30), (String(localized: "2 months"), 61), (String(localized: "6 months"), 183), (String(localized: "1 year"), 365)]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -92,10 +92,10 @@ struct FilterChips: View {
     @Environment(AppModel.self) var model
 
     static let timeOps: Set<String> = ["after", "before", "older", "newer", "older_than", "newer_than"]
-    static let times: [(String, String)] = [("Last 7 days", "newer_than:7d"), ("Last 30 days", "newer_than:30d"),
-                                            ("Last year", "newer_than:1y"), ("Older than a week", "older_than:7d"),
-                                            ("Older than a month", "older_than:1m"), ("Older than 6 months", "older_than:6m"),
-                                            ("Older than a year", "older_than:1y")]
+    static let times: [(String, String)] = [(String(localized: "Last 7 days"), "newer_than:7d"), (String(localized: "Last 30 days"), "newer_than:30d"),
+                                            (String(localized: "Last year"), "newer_than:1y"), (String(localized: "Older than a week"), "older_than:7d"),
+                                            (String(localized: "Older than a month"), "older_than:1m"), (String(localized: "Older than 6 months"), "older_than:6m"),
+                                            (String(localized: "Older than a year"), "older_than:1y")]
 
     var tokens: [String] { SearchQuery.tokens(model.searchText) }
     func value(_ op: String) -> String? {
@@ -127,7 +127,7 @@ struct FilterChips: View {
 
     var senderChip: some View {
         // person: (from or to, S-104) shows here too: Quick Find turns names into it (S-123)
-        let current = value("from").map { "From: \($0)" } ?? value("person").map { "Person: \($0)" }
+        let current = value("from").map { String(localized: "From: \($0)") } ?? value("person").map { String(localized: "Person: \($0)") }
         return Menu {
             if current != nil {
                 Button("Any Sender") { set(["from", "person"], nil) }
@@ -139,14 +139,14 @@ struct FilterChips: View {
                 }
             }
         } label: {
-            MenuLabel(title: current ?? "From")
+            MenuLabel(title: current ?? String(localized: "From"))
         }
         .chip(active: current != nil)
     }
 
     var timeChip: some View {
         let current = tokens.first { SearchQuery.split($0).op.map(Self.timeOps.contains) ?? false }
-        let name = current.map { c in Self.times.first { $0.1 == c }?.0 ?? "Custom dates" }
+        let name = current.map { c in Self.times.first { $0.1 == c }?.0 ?? String(localized: "Custom dates") }
         return Menu {
             Button("Any Time") { set(Self.timeOps, nil) }
             Divider()
@@ -156,12 +156,13 @@ struct FilterChips: View {
             Divider()
             Button("Custom Range…") { model.showSearchOptions = true }
         } label: {
-            MenuLabel(title: name ?? "Any Time")
+            MenuLabel(title: name ?? String(localized: "Any Time"))
         }
         .chip(active: current != nil)
     }
 
-    func toggle(_ title: String, _ icon: String, _ token: String) -> some View {
+    func toggle(_ title: String.LocalizationValue, _ icon: String, _ token: String) -> some View {
+        let title = String(localized: title)
         let on = SearchQuery.contains(token, in: model.searchText)
         return Button { model.searchText = SearchQuery.toggling(token, in: model.searchText) } label: {
             // On fills the same symbol: no symbol swap to animate, so the chip changes in the click's own frame.
@@ -230,7 +231,7 @@ struct PeopleSuggestions: View {
         if let c = PeopleCompletion(model.searchText) {
             ForEach(model.people.suggest(c.typed, role: c.role, byName: c.byName, grouped: c.grouped)) { p in
                 let n = c.role == .sender ? p.sent : c.role == .recipient ? p.received : p.sent + p.received
-                let detail = "\(n) \(n == 1 ? "message" : "messages")" + (p.addresses.isEmpty ? "" : " · \(p.addresses.count) addresses")
+                let detail = String(inflecting: "^[\(n) message](inflect: true)") + (p.addresses.isEmpty ? "" : " · " + String(inflecting: "^[\(p.addresses.count) address](inflect: true)"))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(p.name.isEmpty ? p.address : p.name).lineLimit(1)
                     Text(p.name.isEmpty ? detail : "\(p.address) · \(detail)").scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -255,9 +256,9 @@ struct SaveSearchSheet: View {
         switch mode {
         case .save:
             let q = SavedSearch.normalizedQuery(model.searchText)
-            return model.selectedLabel.isEmpty ? "Query: \(q)" : "Query: \(q) · in \(model.selectedLabel)"
+            return model.selectedLabel.isEmpty ? String(localized: "Query: \(q)") : String(localized: "Query: \(q) · in \(model.selectedLabel)")
         case .rename(let s):
-            return s.label.isEmpty ? "Query: \(s.query)" : "Query: \(s.query) · in \(s.label)"
+            return s.label.isEmpty ? String(localized: "Query: \(s.query)") : String(localized: "Query: \(s.query) · in \(s.label)")
         }
     }
 

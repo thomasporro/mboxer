@@ -142,7 +142,7 @@ struct ContentView: View {
 
     var listTitle: String {
         if let saved = model.activeSavedSearch { return saved.name }
-        return model.searchText.isEmpty ? mailboxName : "Search results in \(mailboxName)"
+        return model.searchText.isEmpty ? mailboxName : String(localized: "Search results in \(mailboxName)")
     }
 
     @ViewBuilder var detail: some View {
@@ -196,7 +196,7 @@ extension ContentView {
                 let atts = model.shownMessages.flatMap(\.allAttachments)
                 Button { model.saveAll(atts) } label: { Label("Save Attachments…", systemImage: "paperclip") }
                     .disabled(atts.isEmpty)
-                    .help(atts.isEmpty ? "This message has no attachments" : "Save \(atts.count) attachment\(atts.count == 1 ? "" : "s") to a folder")
+                    .help(atts.isEmpty ? String(localized: "This message has no attachments") : String(inflecting: "Save ^[\(atts.count) attachment](inflect: true) to a folder"))
                 Button { model.remoteImagesID = model.newestShownID } label: { Label("Load Remote Images", systemImage: "photo") }
                     .disabled(!model.canLoadRemoteImages(always: alwaysLoadRemoteImages))
                     .help("Load this message's pictures from the internet; the sender can see that you opened it")
@@ -332,7 +332,7 @@ struct Sidebar: View {
                 ForEach(mailboxes) { l in
                     let all = l.name == Self.all, people = l.name == Self.people, files = l.name == Self.attachments
                     let c = people || files ? l.count : count(l)
-                    Label(all ? "All Messages" : people ? "People" : files ? "Attachments" : l.name,
+                    Label(all ? String(localized: "All Messages") : people ? String(localized: "People") : files ? String(localized: "Attachments") : l.name,
                           systemImage: all ? "tray.full" : people ? "person.2" : files ? "photo.on.rectangle" : GmailLabels.icon(l.name))
                         .opacity(sc != nil && c == 0 ? 0.45 : 1)
                         .badge(c).tag(Optional(l.name))
@@ -419,7 +419,8 @@ struct Reader: View {
         } else {
             let n = model.selection.count
             ContentUnavailableView {
-                Label(n == 0 ? "No Message Selected" : "\(n) \(model.groupThreads ? "Conversations" : "Messages") Selected", systemImage: n == 0 ? "envelope" : "envelope.stack")
+                Label(n == 0 ? String(localized: "No Message Selected") : model.groupThreads
+                      ? String(inflecting: "^[\(n) Conversation](inflect: true) Selected") : String(inflecting: "^[\(n) Message](inflect: true) Selected"), systemImage: n == 0 ? "envelope" : "envelope.stack")
                     .contentTransition(.numericText())
                     .animation(Motion.numberRoll, value: n)
             } actions: {

@@ -70,7 +70,7 @@ final class AppModel {
     nonisolated static var galleryOn: Bool { UserDefaults.standard.bool(forKey: galleryKey) }
     var exportProgress: (done: Int, total: Int)?   // set by the model only (AppModel+Actions)
     var errorMessage: String?
-    var errorTitle = "Couldn't Open Mailbox"
+    var errorTitle = String(localized: "Couldn't Open Mailbox")
     var previewURL: URL?
     var sortOrder = [KeyPathComparator(\MessageMeta.sortDate, order: .reverse)] {
         didSet { resort() }
@@ -211,8 +211,8 @@ final class AppModel {
         let found = urls.flatMap(MailboxSource.mailboxes(in:))
         guard let first = found.first, let picked = urls.first else {
             close()
-            errorTitle = "Couldn't Open Mailbox"
-            errorMessage = "No mailboxes in “\(urls.first?.lastPathComponent ?? "")”. Choose an .mbox file or a folder that holds some."
+            errorTitle = String(localized: "Couldn't Open Mailbox")
+            errorMessage = String(localized: "No mailboxes in “\(urls.first?.lastPathComponent ?? "")”. Choose an .mbox file or a folder that holds some.")
             return
         }
         folder = found.count > 1
@@ -320,7 +320,7 @@ final class AppModel {
                 let recorded = RecordedStates(fields)
                 let sorted = idx.messages.sorted(using: order)
                 let secs = Date().timeIntervalSince(t0)
-                await self?.finishOpen(f, idx, opened: url, name: name, source: source, recorded: recorded, sorted: sorted, order: order, fields: fields, info: cached ? "Index loaded from cache" : String(format: "Indexed in %.1f s", secs), flag)
+                await self?.finishOpen(f, idx, opened: url, name: name, source: source, recorded: recorded, sorted: sorted, order: order, fields: fields, info: cached ? String(localized: "Index loaded from cache") : String(localized: "Indexed in \(secs.formatted(.number.precision(.fractionLength(1)))) s"), flag)
             } catch {
                 await self?.fail(error.localizedDescription, flag)
             }
@@ -330,7 +330,7 @@ final class AppModel {
     private func fail(_ msg: String, _ flag: CancelFlag) {
         guard openFlag === flag, !flag.cancelled else { return }   // superseded by a newer open or close
         reset()   // keeps the folder, so another of its mailboxes is one click away
-        errorTitle = "Couldn't Open Mailbox"
+        errorTitle = String(localized: "Couldn't Open Mailbox")
         errorMessage = msg
     }
 
@@ -338,7 +338,7 @@ final class AppModel {
                             fields: [SearchFields], info: String, _ flag: CancelFlag) {
         guard openFlag === flag, !flag.cancelled else { return }   // superseded by a newer open or close
         guard !idx.messages.isEmpty else {
-            return fail("“\(opened.lastPathComponent)” contains no messages. Choose an .mbox file, such as one from Google Takeout.", flag)
+            return fail(String(localized: "“\(opened.lastPathComponent)” contains no messages. Choose an .mbox file, such as one from Google Takeout."), flag)
         }
         openFlag = nil
         byID = idx.messages
@@ -655,11 +655,11 @@ final class AppModel {
     var searchCoverage: String? {
         guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty, !messages.isEmpty else { return nil }
         let all = messages.count
-        var s = "Searched \((all - failedCount).formatted()) of \(all.formatted()) emails"
-        if failedCount > 0 { s += " (\(failedCount.formatted()) could not be read)" }
-        let pending = bodyIndexProgress != nil ? "message text and attachments"   // attachments are indexed after
-            : attachmentIndexProgress != nil ? "attachments" : imageTextProgress != nil ? "text in images" : nil
-        if let pending { s += "; \(pending) not yet included" }
+        var s = String(localized: "Searched \(all - failedCount) of \(all) emails")
+        if failedCount > 0 { s += String(localized: " (\(failedCount) could not be read)") }
+        let pending = bodyIndexProgress != nil ? String(localized: "message text and attachments")   // attachments are indexed after
+            : attachmentIndexProgress != nil ? String(localized: "attachments") : imageTextProgress != nil ? String(localized: "text in images") : nil
+        if let pending { s += String(localized: "; \(pending) not yet included") }
         return s
     }
 
@@ -789,7 +789,7 @@ final class AppModel {
         bodyIndex = idx
         bodyIndexProgress = nil
         if idx == nil { textIndexesDone = true }   // the attachment index never starts
-        if idx == nil { info = "Message text search unavailable" }   // headers still search; no need to interrupt
+        if idx == nil { info = String(localized: "Message text search unavailable") }   // headers still search; no need to interrupt
         scheduleBodySearch()
         refilter()
     }
