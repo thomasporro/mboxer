@@ -291,4 +291,6 @@ Symptom: with a search typed, the Attachments row in the sidebar was dimmed unti
 Cause: during a search the sidebar dims rows with 0 matches. The Attachments count is the gallery's size, 0 until the
 page is first opened and the list loads; People's count is a total too, not a search count.
 Fix: the People and Attachments rows never dim; other rows still dim when the search finds nothing in them.
+Then: the count itself only appeared after a visit. With the gallery on, its list now loads (from cache after the first
+build) when the mailbox opens and when the setting is turned on, so the row shows its number from the start.
 Rule: only rows whose count is a search count dim during a search.

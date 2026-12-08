@@ -386,6 +386,7 @@ final class AppModel {
         if folder?.mailboxes.contains(opened) == true { folder?.counts[opened] = idx.messages.count }
         snippets.file = f
         indexing = false
+        if Self.galleryOn { loadGallery() }   // the sidebar shows the attachment count before the page is opened
         // What the user opened (an Apple Mail folder, not the mbox file inside it), so reopening shows the same name.
         recentPaths = [opened.path] + recentPaths.filter { $0 != opened.path }.prefix(9)
         if Snapshot.dir == nil {   // snapshots use a fixture
@@ -550,9 +551,9 @@ final class AppModel {
         }
     }
 
-    /// Settings turned the gallery on or off (S-112): on fills an open Attachments page; off stops reading images.
+    /// Settings turned the gallery on or off (S-112): on loads the list (page and sidebar count); off stops reading images.
     func galleryChanged(_ on: Bool) {
-        if on { if page == .attachments { loadGallery() }; startImageText() } else { stopImageText() }
+        if on { loadGallery(); startImageText() } else { stopImageText() }
     }
 
     private func updateGalleryShown() {
