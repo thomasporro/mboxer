@@ -239,6 +239,8 @@ struct ConversationView: View {
     @State private var slow = false         // loading for over 150 ms: show the skeleton
     @State private var attachmentHits: [String: String] = [:]   // chips whose attachment text matches the search (S-074)
     @State private var reveal = HTMLView.CardReveal()   // an Ask source clicked (S-122)
+    @AppStorage(OnlineCheck.key) private var checkOnline = false
+    @State private var online: [Int: OnlineCheck.Outcome] = [:]   // card -> Check senders online (S-124)
 
     struct PageKey: Hashable { let ids: [Int]; let preferPlain: Bool; let opaque: Bool; let remote: Bool }
 
@@ -272,7 +274,8 @@ struct ConversationView: View {
                      attachmentHits: attachmentHits,
                      onHoverLink: { hoverLink = $0 },
                      onLoaded: { shownKey = pageKey },
-                     reveal: reveal)
+                     reveal: reveal,
+                     online: Dictionary(uniqueKeysWithValues: items.indices.map { ($0, ConversationHTML.online(online[$0], on: checkOnline)) }))
                 .overlay(alignment: .bottomLeading) {
                     if let hoverLink {
                         Text(hoverLink).scaledFont(.caption).lineLimit(1).truncationMode(.middle)
@@ -303,6 +306,15 @@ struct ConversationView: View {
                 .task(id: [model.searchText] + items.map { String($0.id) }) {
                     let terms = SearchQuery(model.searchText).highlightTerms, items = items
                     attachmentHits = terms.isEmpty ? [:] : await Task.detached(priority: .utility) { Self.attachmentHits(items, terms) }.value
+                }
+                .task(id: items.map(\.id) + [checkOnline ? 1 : 0]) {   // one email after another, newest first
+                    online = [:]
+                    guard checkOnline, let file = model.file else { return }
+                    for k in items.indices.reversed() {
+                        let o = await OnlineCheck.check(items[k].meta, in: file)
+                        if Task.isCancelled { return }
+                        online[k] = o
+                    }
                 }
                 .task(id: loading(key)) {
                     slow = false
@@ -394,7 +406,8 @@ struct ConversationView: View {
     func openLink(_ url: URL) {
         let parts = url.absoluteString.split(separator: ":").last?.split(separator: "/").compactMap { Int($0) } ?? []
         if url.scheme == "mboxviewer-privacy" {
-            SettingsRequest.shared.show("privacy", highlight: "remoteImages")
+            let setting = url.absoluteString.split(separator: ":").last.map(String.init) ?? ""
+            SettingsRequest.shared.show("privacy", highlight: setting.isEmpty ? "remoteImages" : setting)
             openSettings()
             return
         }

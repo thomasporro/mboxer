@@ -31,6 +31,8 @@ struct HTMLView: NSViewRepresentable {
     var onLoaded: (() -> Void)? = nil
     /// Opens and scrolls to one card (an Ask source, S-122) each time `nonce` changes, without reloading.
     var reveal = CardReveal()
+    /// Card index -> HTML for its sender panel's last line (Check senders online, S-124), without reloading.
+    var online: [Int: String] = [:]
     struct CardReveal: Equatable { var card = -1; var nonce = 0 }
 
     /// Runs in WebKit's isolated client world, so it works while the page's own JavaScript stays disabled. Escape closes
@@ -99,6 +101,10 @@ struct HTMLView: NSViewRepresentable {
         if c.highlights != highlights {
             c.highlights = highlights
             c.applyHighlights(view)
+        }
+        if c.online != online {
+            c.online = online
+            c.applyOnline(view)
         }
         if c.revealed != reveal.nonce {
             c.revealed = reveal.nonce
@@ -204,6 +210,13 @@ struct HTMLView: NSViewRepresentable {
 
         // App-side scripts; the page's own JavaScript stays disabled.
         var revealed = 0
+        var online: [Int: String] = [:]
+
+        func applyOnline(_ webView: WKWebView) {
+            let json = (try? JSONSerialization.data(withJSONObject: Dictionary(uniqueKeysWithValues: online.map { (String($0), $1) })))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+            webView.evaluateJavaScript("(function(m){for(var k in m){var e=document.getElementById('mbv-on'+k);if(e)e.innerHTML=m[k];}})(\(json))")
+        }
 
         func reveal(_ webView: WKWebView, card: Int) {
             let how = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? "auto" : "smooth"
@@ -225,6 +238,7 @@ struct HTMLView: NSViewRepresentable {
             applyInset(webView)
             applyHighlights(webView)
             applyAttachmentHits(webView)
+            applyOnline(webView)
             onLoaded?()
             if scrollToOpenCard {
                 webView.evaluateJavaScript("document.querySelector('.mbv-card[open]')?.scrollIntoView()")

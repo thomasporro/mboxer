@@ -115,7 +115,7 @@ extension ConversationHTML {
     /// The sender check as a badge beside the name ("Verified", "Not verified", or "Delivery" when only the route was
     /// recorded) and, toggled by it, a panel: the verdict, each check, then the servers the email passed (S-105, S-106,
     /// S-116). A label for a checkbox, so it opens without page script; Escape closes it (ReaderView). Both read what the
-    /// receiving server recorded; nothing is checked over the network.
+    /// receiving server recorded; Check senders online fills `.mbv-online` afterwards (S-124).
     static func trust(_ msg: ParsedMessage, card k: Int) -> (badge: String, panel: String) {
         let headers = msg.root.headers
         let hops = Trust.route(headers)
@@ -127,7 +127,7 @@ extension ConversationHTML {
         case .verified(let signer)?:
             badge = "<label class=\"mbv-badge mbv-ok\" for=\"\(id)\" title=\"Show who signed this email and its route\">\(sealIcon)<span class=\"mbv-bt\">Verified</span></label>"
             title = "<div class=\"mbv-tp-title mbv-ok\">\(sealIcon)Verified\(signer.isEmpty ? "" : ": signed by \(esc(signer))")</div>"
-            note = "When this email arrived, the receiving server confirmed its signature\(signer.isEmpty ? "" : " from \(esc(signer))"). MboxViewer reads that record; it doesn't check again."
+            note = "When this email arrived, the receiving server confirmed its signature\(signer.isEmpty ? "" : " from \(esc(signer))"). MboxViewer reads that record."
         case .notVerified(let failed)?:
             let checks = failed.count > 1 ? failed.dropLast().joined(separator: ", ") + " and " + failed.last! : failed.joined()   // English, like the rest of the UI
             badge = "<label class=\"mbv-badge mbv-warn\" for=\"\(id)\" title=\"Show why this sender isn't verified\">\(warnIcon)<span class=\"mbv-bt\">Not verified</span></label>"
@@ -165,9 +165,18 @@ extension ConversationHTML {
             <input type="checkbox" class="mbv-tt" id="\(id)" aria-label="Sender check and delivery"\(Snapshot.openDelivery ? " checked" : "")>\
             <div class="mbv-tp" role="region" aria-label="Sender check and delivery">\(title)\
             \(note.isEmpty ? "" : "<p class=\"mbv-tp-note\">\(note)</p>")\
-            \(checks.isEmpty ? "" : "<div class=\"mbv-tp-checks\">\(checks)</div>")\(route)</div>
+            \(checks.isEmpty ? "" : "<div class=\"mbv-tp-checks\">\(checks)</div>")<p class="mbv-online" id="mbv-on\(k)"></p>\(route)</div>
             """
         return (badge, panel)
+    }
+
+    /// The end of the sender panel (S-124): the online check's outcome, or how to turn it on.
+    static func online(_ o: OnlineCheck.Outcome?, on: Bool) -> String {
+        guard on else {
+            return "To check this email’s signature again online, turn on <a href=\"mboxviewer-privacy:onlineCheck\">Check senders online</a> in Settings."
+        }
+        guard let o else { return "Checking online…" }
+        return o.tone.isEmpty ? esc(o.text) : "<span class=\"mbv-\(o.tone)\">\(esc(o.text))</span>"
     }
 
     /// "duzpr83cu001.outbound.protection.outlook.com" → "duzpr83cu001.ou…ion.outlook.com": the ends name the server.
@@ -218,6 +227,7 @@ extension ConversationHTML {
     .mbv-check{padding:0 8px;border-radius:999px;background:var(--hover);color:var(--dim)}
     .mbv-check b{font-weight:600}
     .mbv-tp-sub{font-size:11px;font-weight:600;color:var(--dim)}
+    .mbv-online{margin:0 0 12px;color:var(--dim)}.mbv-online a{color:-apple-system-control-accent;text-decoration:none;font-weight:600}.mbv-online:empty{display:none}   /* filled by HTMLView (S-124) */
     .mbv-hops{margin:4px 0 0;padding-left:20px;color:var(--dim)}
     .mbv-hops li{padding:2px 0}
     .mbv-hop{display:flex;flex-wrap:wrap;column-gap:12px;min-width:0}   /* narrow: time and delay wrap under the servers */
