@@ -22,7 +22,13 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/MboxViewer"
 # The `mbox` command line for agents (README, Command line); scripts/install-cli.sh puts it on PATH.
 cp "$CLI" "$APP/Contents/Helpers/mbox"
-cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# The icon: Icon/AppIcon.icon -> Resources/Assets.car (Liquid Glass) + AppIcon.icns + colour variants, rebuilt when it changed.
+if [ ! -f Resources/Assets.car ] || [ -n "$(find Icon/AppIcon.icon -newer Resources/Assets.car | head -1)" ]; then
+  tools/make_icon.sh
+  tools/icon_variants.sh
+fi
+# Dock icon colours from Settings (AppIcon.swift).
+cp -X Resources/Assets.car Resources/AppIcon.icns Resources/AppIconVariants/*.heic "$APP/Contents/Resources/"
 # Quick Look preview extension (S-061): Space on an .mbox in Finder.
 APPEX="$APP/Contents/PlugIns/MboxQuickLook.appex"
 mkdir -p "$APPEX/Contents/MacOS"
@@ -38,6 +44,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key><string>local.mboxviewer</string>
     <key>CFBundleExecutable</key><string>MboxViewer</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundleIconName</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.1</string>
     <key>CFBundleVersion</key><string>2</string>

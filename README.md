@@ -67,4 +67,4 @@ swift run -c release mboxcheck <file.mbox> --labels   # CLI check: counts only, 
 swift run -c release mbox --box <file.mbox> help       # the agent CLI without installing
 ```
 
-Icon: `swift scripts/make-icon.swift <dir>.iconset && iconutil -c icns <dir>.iconset -o Resources/AppIcon.icns`.
+Icon: `Icon/AppIcon.icon` (Icon Composer file, SVG layers). `tools/make_icon.sh` compiles it to `Resources/Assets.car` and `Resources/AppIcon.icns` (`build.sh` runs it when the icon changed); `tools/icon_review.sh` renders every look into one contact sheet. `tools/icon_variants.sh` renders the Dock colours picked in Settings › General into `Resources/AppIconVariants`.

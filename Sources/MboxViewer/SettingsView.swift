@@ -35,6 +35,7 @@ private struct SettingsPage: Identifiable {
     static let all = [
         SettingsPage(id: "general", title: "General", symbol: "gearshape.fill", color: .gray, settings: [
             Setting(id: "appearance", title: "Appearance", also: ["Light", "Dark", "System", "Theme"]),
+            Setting(id: "appIcon", title: "App icon", also: ["Dock", "Icon", "Color", "Colour"]),
             Setting(id: "textSize", title: "Text size", also: ["Font", "Bigger", "Smaller", "Zoom"]),
             Setting(id: "groupThreads", title: "Show messages or conversations", also: ["Threads", "Group"]),
             Setting(id: "twoLineRows", title: "Message list rows", also: ["Compact", "Preview"]),
@@ -139,6 +140,7 @@ private struct GeneralSettings: View {
     @AppStorage("twoLineRows") private var twoLineRows = false
     @AppStorage("readerOnRight") private var readerOnRight = false
     @AppStorage(AppAppearance.key) private var appearance = ""
+    @AppStorage(AppIcon.key) private var appIcon = AppIcon.standard
     @AppStorage(TextSize.key) private var textStep = 0
     @AppStorage(Summarise.key) private var useAI = true
 
@@ -155,6 +157,17 @@ private struct GeneralSettings: View {
                 .padding(.vertical, Space.xs)
                 .onChange(of: appearance) { _, v in AppAppearance.apply(v) }
                 .settingHighlight("appearance")
+                VStack(alignment: .leading, spacing: Space.md) {   // the tiles get the row's full width
+                    SettingLabel("App icon", "app.badge", .purple)
+                    HStack(spacing: Space.md) {
+                        Spacer(minLength: 0)
+                        ForEach(AppIcon.all, id: \.id) { AppIconTile(id: $0.id, name: $0.name, selection: $appIcon) }
+                        Spacer(minLength: 0)
+                    }
+                }
+                .padding(.vertical, Space.xs)
+                .onChange(of: appIcon) { _, v in AppIcon.apply(v) }
+                .settingHighlight("appIcon")
                 LabeledContent {
                     HStack(spacing: Space.sm) {
                         Image(systemName: "textformat.size.smaller").foregroundStyle(.secondary).accessibilityHidden(true)
@@ -171,7 +184,7 @@ private struct GeneralSettings: View {
             } header: {
                 Text("Appearance")
             } footer: {
-                Text("Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too.").settingsFooter()
+                Text("The app icon colour shows in the Dock and in Finder. Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too.").settingsFooter()
             }
             Section {
                 Picker(selection: $groupThreads) {
@@ -508,6 +521,33 @@ private struct AppearanceTile: View {
             RoundedRectangle(cornerRadius: 2).fill(Color.accentColor).frame(width: 18, height: 4)   // grid: ok thumbnail detail
                 .padding(.top, Space.md).padding(.leading, Space.md)
         }
+    }
+}
+
+/// One Dock icon colour: its picture, ringed when chosen.
+private struct AppIconTile: View {
+    let id: String
+    let name: String
+    @Binding var selection: String
+
+    var body: some View {
+        let on = selection == id
+        Button { selection = id } label: {
+            Group {
+                // Scaled past the picture's transparent Dock margin (412 of 512 px), so the icon fills its 48 pt box.
+                if let image = AppIcon.image(id) { Image(nsImage: image).resizable().scaleEffect(512 / 412) } else { Color.clear }
+            }
+            .frame(width: 48, height: 48)   // grid: ok icon thumbnail
+            .padding(Space.xs)
+            // Concentric with the icon's corner (about 11 pt at 48 pt) plus the 4 pt gap.
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(on ? Color.accentColor : Color.clear, lineWidth: 2))   // grid: ok selection ring
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(name)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) { model.reloadSavedSearches() }
 
+    func applicationWillFinishLaunching(_ notification: Notification) { AppIcon.apply() }   // before the Dock tile shows
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppAppearance.apply()   // snapshot mode sets its own light and dark later
         if Snapshot.dir == nil {   // once per launch, after the launch open has touched its index
