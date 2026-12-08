@@ -276,6 +276,7 @@
 "Address" = "Address";
 "From Them" = "From Them";
 "Last Message" = "Last Message";
+"Me" = "Me";
 "Merge %lld People" = "Merge %lld People";
 "Messages" = "Messages";
 "Name" = "Name";
