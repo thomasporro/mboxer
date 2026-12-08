@@ -18,6 +18,14 @@ final class QuickFind {
     private(set) var searching = false
     /// What Search runs for `text`: its words as filters (S-123).
     private(set) var query = ""
+    /// The list row an email was opened on, and the words to mark in the reader while it stays selected (S-126).
+    var opened: (row: Int, query: String)?
+
+    /// Words to highlight in the reader for this selection, as a query (`highlightTerms` keeps only the plain words).
+    func marks(for selection: Set<Int>) -> String {
+        guard let opened, selection == [opened.row] else { return "" }
+        return opened.query
+    }
     @ObservationIgnored private var task: Task<Void, Never>?
 
     /// Mailbox-wide only: a conversation asks in its own header (S-122).
@@ -69,8 +77,10 @@ final class QuickFind {
 
 extension AppModel {
     /// Opens one email in the reader. The list keeps its search unless the email isn't in it; then it shows All Messages.
-    func openEmail(_ id: Int) {
+    /// `mark`: the words searched, highlighted in the reader while this email stays selected (S-126).
+    func openEmail(_ id: Int, mark: String = "") {
         quickFind.close()
+        quickFind.opened = nil
         page = .mail
         if !(selectedLabel.isEmpty && searchText.isEmpty && selectedYear == nil), !filtered.contains(where: { $0.id == id || groupThreads && $0.thread == meta(id)?.thread }) {
             selectedLabel = ""
@@ -79,9 +89,11 @@ extension AppModel {
             Task {
                 await filtersSettled()
                 selection = [listRow(for: id)]
+                if !mark.isEmpty { quickFind.opened = (selection.first!, mark) }
             }
         } else {
             selection = [listRow(for: id)]
+            if !mark.isEmpty { quickFind.opened = (selection.first!, mark) }
         }
     }
 
@@ -94,7 +106,8 @@ extension AppModel {
     func run(_ row: QuickFind.Row) {
         let q = quickFind.text.trimmingCharacters(in: .whitespaces)
         switch row {
-        case .email(let id), .source(let id): openEmail(id)
+        case .email(let id): openEmail(id, mark: quickFind.query.isEmpty ? q : quickFind.query)
+        case .source(let id): openEmail(id)
         case .search:
             quickFind.close()
             page = .mail

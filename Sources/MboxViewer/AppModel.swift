@@ -81,7 +81,12 @@ final class AppModel {
     var selectedYear: Int? { didSet { if selectedYear != nil { page = .mail }; if selectedYear != nil, !selectedLabel.isEmpty { selectedLabel = "" }; if selectedYear != oldValue { refilter() } } }
     /// Messages per year, newest first (sidebar Years section).
     private(set) var yearCounts: [(year: Int, count: Int)] = []
-    var searchText = "" { didSet { if !searchText.isEmpty, showPeople { showPeople = false }; scheduleBodySearch(); refilter(debounce: true) } }
+    var searchText = "" {
+        didSet {
+            if !searchText.isEmpty { quickFind.opened = nil; if showPeople { showPeople = false } }   // a search marks its own words
+            scheduleBodySearch(); refilter(debounce: true)
+        }
+    }
     /// What the list pane shows: messages, People (S-075) or the attachments gallery (S-100). A label or year goes back
     /// to messages; a search goes back from People but filters the gallery (`from:`, `after:` pick a person or year).
     enum Page { case mail, people, attachments }
