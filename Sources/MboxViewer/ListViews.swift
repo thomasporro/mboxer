@@ -52,6 +52,15 @@ struct MessageList: View {
             .onChange(of: model.selection) { _, sel in
                 if sel.count == 1, let id = sel.first { proxy.scrollTo(id) }
             }
+            // Opened from Quick Find: center the row, clear of the header. Rows far off screen have estimated heights,
+            // so the first scroll can land short; scroll again once they are laid out (S-134).
+            .task(id: model.listReveal) {
+                guard let id = model.listReveal else { return }
+                proxy.scrollTo(id, anchor: .center)
+                try? await Task.sleep(for: .milliseconds(100))   // after the rows around it lay out
+                proxy.scrollTo(id, anchor: .center)
+                model.listReveal = nil
+            }
         }
     }
 }

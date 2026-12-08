@@ -1648,6 +1648,15 @@ Acceptance:
   count is hidden and the link stays. The footer says the page asks GitHub.
 Status: done
 
+### S-134 Quick Find centers the email it opens in the list
+As the user, I pick an email or conversation in Quick Find and the list scrolls it to the middle, fully in view.
+Screens: quick-find-open
+Acceptance:
+- [self] On the 3.9 GB mailbox, opening the email two thirds down puts its row in the middle of the list (0.54 of the
+  visible list; 0.96, at the bottom edge, before), with conversations grouped or not.
+- [manual] Clicking a row or moving with the arrow keys doesn't recenter the list.
+Status: done
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).

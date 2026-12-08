@@ -76,6 +76,8 @@ final class AppModel {
         didSet { resort() }
     }
     var selection = Set<Int>() { didSet { if selection != oldValue { loadReader() } } }
+    /// The row of an email opened from outside the list (Quick Find, a source); the list centers it, then clears this (S-134).
+    var listReveal: Int?
     var selectedLabel = "" { didSet { page = .mail; if !selectedLabel.isEmpty { selectedYear = nil }; refilter() } }   // "" = all messages
     /// A year picked in the sidebar's Years section: all of that year's mail, instead of a label (S-058).
     var selectedYear: Int? { didSet { if selectedYear != nil { page = .mail }; if selectedYear != nil, !selectedLabel.isEmpty { selectedLabel = "" }; if selectedYear != oldValue { refilter() } } }
