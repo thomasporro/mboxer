@@ -64,6 +64,7 @@ private struct SettingsPage: Identifiable {
             Setting(id: "onlineCheck", title: "Check senders online", also: ["DKIM", "DMARC", "Signature", "Verified", "DNS"]),
             Setting(id: "gallery", title: "Show attachments gallery", also: ["Attachments", "Photos", "Documents", "Files"]),
             Setting(id: "imageText", title: "Find words in photos and scans", also: ["OCR", "Recognize", "Text", "Images", "Scanned", "PDF"]),
+            Setting(id: "everyLanguage", title: "Read every language", also: ["OCR", "Alphabet", "Chinese", "Japanese", "Arabic", "Cyrillic", "Greek"]),
             Setting(id: "spotlight", title: "Show emails in Spotlight", also: ["Search", "Index"]),
             Setting(id: "indexes", title: "Mailbox indexes", also: ["Storage", "Disk", "Show in Finder"]),
             Setting(id: "pictureCache", title: "Sender pictures", also: ["Cache", "Clear", "Storage"]),

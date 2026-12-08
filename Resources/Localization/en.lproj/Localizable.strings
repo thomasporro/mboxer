@@ -429,6 +429,7 @@
 "Mailbox indexes" = "Mailbox indexes";
 "Plain Text When Available" = "Plain Text When Available";
 "Plain text skips the sender's layout, colours and images. In Dark Mode, emails that are mostly text are shown light-on-dark; designed newsletters keep their own colours." = "Plain text skips the sender's layout, colours and images. In Dark Mode, emails that are mostly text are shown light-on-dark; designed newsletters keep their own colours.";
+"Read every language" = "Read every language";
 "Sender pictures" = "Sender pictures";
 "Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos. Checking senders online looks up each sender’s signing key and DMARC policy in DNS, so their domain can see the lookup." = "Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos. Checking senders online looks up each sender’s signing key and DMARC policy in DNS, so their domain can see the lookup.";
 "Show attachments gallery" = "Show attachments gallery";
@@ -436,7 +437,8 @@
 "Show emails in Spotlight" = "Show emails in Spotlight";
 "Stored on This Mac" = "Stored on This Mac";
 "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added." = "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added.";
-"Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans." = "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans.";
+"Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Every language and alphabet is read, which uses about 300 MB more memory while reading." = "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Every language and alphabet is read, which uses about 300 MB more memory while reading.";
+"Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read; turn on Read every language for other alphabets, which reads photos again." = "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read; turn on Read every language for other alphabets, which reads photos again.";
 "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Words in photos and scans need it." = "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Words in photos and scans need it.";
 "Turning this on adds each mailbox to Spotlight the next time you open it." = "Turning this on adds each mailbox to Spotlight the next time you open it.";
 "Turning this on reads photos and scans in the background, then keeps their text on this Mac." = "Turning this on reads photos and scans in the background, then keeps their text on this Mac.";

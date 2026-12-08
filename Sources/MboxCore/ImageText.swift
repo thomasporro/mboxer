@@ -49,7 +49,10 @@ extension MimePart {
 
     /// The Mac's preferred languages that Vision reads, then English. Detecting the language instead loaded a model
     /// for each one it met: 2,500 messages peaked 150–300 MB higher, and ran slower (S-148). Empty: detect.
-    // shortcut: mail in a language the Mac doesn't list reads with these models (fine for Latin scripts); detect if people ask.
+    /// Settings › Privacy › Read every language: detect instead, for mail in alphabets the Mac doesn't list.
+    public static let everyLanguageKey = "readEveryLanguage"
+    /// Read from the app's preferences, so `mbox` (another process) reads photos the same way.
+    static var everyLanguage: Bool { CFPreferencesCopyAppValue(everyLanguageKey as CFString, "local.mboxer" as CFString) as? Bool ?? false }
     static let languages: [String] = {
         let supported = (try? VNRecognizeTextRequest().supportedRecognitionLanguages()) ?? []
         var out: [String] = []
@@ -66,7 +69,7 @@ extension MimePart {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
-        if languages.isEmpty { request.automaticallyDetectsLanguage = true } else { request.recognitionLanguages = languages }
+        if everyLanguage || languages.isEmpty { request.automaticallyDetectsLanguage = true } else { request.recognitionLanguages = languages }
         guard (try? VNImageRequestHandler(cgImage: image).perform([request])) != nil else { return nil }
         let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
         return lines.isEmpty ? nil : lines.joined(separator: " ")

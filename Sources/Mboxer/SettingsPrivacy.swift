@@ -33,6 +33,7 @@ struct PrivacySettings: View {
     @AppStorage(OnlineCheck.key) private var checkOnline = false
     @AppStorage(SpotlightIndexer.enabledKey) private var showInSpotlight = true
     @AppStorage(AppModel.imageTextKey) private var imageText = true
+    @AppStorage(MimePart.everyLanguageKey) private var everyLanguage = false
     @AppStorage(AppModel.galleryKey) private var gallery = false
     @State private var indexSize: Int64 = 0
     @State private var stored: [IndexStore.Stored] = []
@@ -66,13 +67,25 @@ struct PrivacySettings: View {
                         refresh()
                     }
                     .settingHighlight("imageText")
+                Toggle(isOn: $everyLanguage) { SettingLabel("Read every language", "character.bubble", .orange) }
+                    .disabled(!gallery || !imageText)
+                    .onChange(of: everyLanguage) { _, on in
+                        guard on, imageText else { return }   // text read so far stays; only turning on finds more
+                        Workspace.shared.models.forEach { $0.stopImageText() }
+                        IndexStore.deleteImageText()
+                        Workspace.shared.models.forEach { $0.startImageText() }
+                        refresh()
+                    }
+                    .settingHighlight("everyLanguage")
             } header: {
                 Text("Attachments")
             } footer: {
                 Text(!gallery
                      ? "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Words in photos and scans need it."
                      : imageText
-                     ? "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans."
+                     ? everyLanguage
+                       ? "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Every language and alphabet is read, which uses about 300 MB more memory while reading."
+                       : "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read; turn on Read every language for other alphabets, which reads photos again."
                      : "Turning this on reads photos and scans in the background, then keeps their text on this Mac.")
                     .settingsFooter()
             }
