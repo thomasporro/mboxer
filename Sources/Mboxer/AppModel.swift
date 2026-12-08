@@ -720,6 +720,11 @@ final class AppModel {
 
     private static var photosOn: Bool { UserDefaults.standard.object(forKey: imageTextKey) as? Bool ?? true }
     private static var scansOn: Bool { UserDefaults.standard.object(forKey: scanTextKey) as? Bool ?? true }
+    /// `mbox` in the app bundle reads photos in its own process; nil in builds without it.
+    nonisolated static let imageTextHelper: URL? = {
+        let url = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/mbox")
+        return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil
+    }()
     private static var imageTextOn: Bool { galleryOn && (photosOn || scansOn) }
 
     /// Reads words in photos and scans once the text indexes are ready, at most half the cores: at open, or as soon as
@@ -735,12 +740,20 @@ final class AppModel {
             var images = BodyIndex.load(for: f, expectedCount: metas.count, kind: .images)
             if images == nil {
                 await self?.setImageTextProgress(0, flag)
-                var shown = -1
-                images = try? BodyIndex.build(f, metas, kind: .images, photos: photos, scans: scans, progress: { p in
-                    guard Int(p * 100) != shown else { return }
-                    shown = Int(p * 100)
-                    Task { @MainActor in self?.setImageTextProgress(p, flag) }
-                }, isCancelled: { flag.cancelled })
+                let report: @Sendable (Double) -> Void = { [weak self] p in Task { @MainActor in self?.setImageTextProgress(p, flag) } }
+                // In the helper, Vision's models leave memory when it quits (S-148); without one (snapshot builds), here.
+                if let helper = Self.imageTextHelper {
+                    if ImageTextHelper.run(helper, f, photos: photos, scans: scans, progress: report, isCancelled: { flag.cancelled }) {
+                        images = BodyIndex.load(for: f, expectedCount: metas.count, kind: .images)
+                    }
+                } else {
+                    var shown = -1
+                    images = try? BodyIndex.build(f, metas, kind: .images, photos: photos, scans: scans, progress: { p in
+                        guard Int(p * 100) != shown else { return }
+                        shown = Int(p * 100)
+                        report(p)
+                    }, isCancelled: { flag.cancelled })
+                }
             }
             await self?.finishImageText(images, flag)
         }

@@ -227,3 +227,17 @@ taking `pdf.string` (a 17 MB PDF spiked the footprint to 701 MB); each scanned p
 Tried: 1 worker instead of 3 (same peak, 14 % slower: Vision runs on the Neural Engine anyway).
 What's left is Vision's own models, 230–350 MB resident once loaded, with no public call to free them. Meeting +300 MB
 needs the recognition in a helper process that quits after each run.
+
+### Helper process (same day, `--bench-ocr 2500 --helper .build/release/mbox`)
+Both at utility priority, as the app runs it (the bench's in-process default runs higher: 124 s, peak 438 MB, 240 MB after).
+| Measure | In the app's process | In `mbox _read-images` | Budget |
+| --- | --- | --- | --- |
+| App's peak footprint (start 32 MB) | 528 MB | 33 MB | start + 300 MB: met |
+| App's footprint after | 375 MB | 33 MB | — |
+| Reader's peak footprint | 528 MB | 445–517 MB, freed at exit | Vision's floor |
+| Time | 131.5 s | 132.5 s | within 10 % of M20 (144.7 s): met |
+| Text recognised (.ocr size) | 1,231,923 B | 1,231,850 B | same |
+
+The helper's first Vision call compiles the text model for the Neural Engine (`e5rt_e5_compiler_compile`): 0–27 s per
+run depending on the system cache; in the app that was paid once per launch. Seen once: two readers at once (a test and
+this bench) hung Vision on a semaphore; the app restarts a helper silent for 5 minutes, resuming where it stopped.

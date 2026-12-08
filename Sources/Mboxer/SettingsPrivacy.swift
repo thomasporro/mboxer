@@ -96,8 +96,8 @@ struct PrivacySettings: View {
                      : !reading
                      ? "Off: photos and scans are not read and use no memory. Turning one on reads them in the background and keeps their text on this Mac."
                      : everyLanguage
-                     ? "Text is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Reading every language and alphabet uses up to about 700 MB of memory, and about 350 MB stays in use until Mboxer quits."
-                     : "Text is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read: up to about 450 MB of memory while reading, and about 300 MB stays in use until Mboxer quits.")
+                     ? "Text is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Reading every language and alphabet uses up to about 700 MB of memory while reading, freed when reading ends."
+                     : "Text is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read, using up to about 500 MB of memory while reading, freed when reading ends.")
                     .settingsFooter()
             }
             Section {

@@ -33,6 +33,10 @@ struct ImageTextTests {
     }
 
     static func message(_ parts: [(name: String, type: String, data: Data)]) -> ParsedMessage {
+        ParsedMessage(data: Data(raw(parts).utf8), forDisplay: false)
+    }
+
+    static func raw(_ parts: [(name: String, type: String, data: Data)]) -> String {
         var s = "From a@b Mon Jan 1 00:00:00 2024\r\nFrom: a@b\r\nSubject: scans\r\nMIME-Version: 1.0\r\n"
         s += "Content-Type: multipart/mixed; boundary=XX\r\n\r\n--XX\r\nContent-Type: text/plain\r\n\r\nsee attached\r\n"
         for p in parts {
@@ -40,7 +44,30 @@ struct ImageTextTests {
             s += "Content-Transfer-Encoding: base64\r\n\r\n\(p.data.base64EncodedString(options: .lineLength76Characters))\r\n"
         }
         s += "--XX--\r\n"
-        return ParsedMessage(data: Data(s.utf8), forDisplay: false)
+        return s
+    }
+
+    /// The app reads photos in `mbox _read-images` so Vision's models go when it quits (S-148): the helper writes the
+    /// index the app then loads, reading only what Settings asks for. Needs `swift build` to have built `mbox`.
+    @Test func helperProcessWritesTheIndex() throws {
+        let mbox = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../.build/debug/mbox").standardized
+        guard FileManager.default.isExecutableFile(atPath: mbox.path) else { return }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("helper-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("photos.mbox")
+        try Data((Self.raw([("receipt.png", "image/png", Self.png(Self.picture("IKEA RECEIPT 4521")))])
+                  + Self.raw([("scan.pdf", "application/pdf", Self.scannedPDF("PLUMBER QUOTE"))])).utf8).write(to: url)
+        let f = try MboxFile(url: url)
+        defer { IndexStore.delete(of: [url]) }
+        let (idx, _) = try IndexStore.loadOrBuild(f)
+        #expect(idx.messages.count == 2)
+        let seen = Flag()
+        #expect(ImageTextHelper.run(mbox, f, photos: true, scans: false, progress: { _ in seen.set() }, isCancelled: { false }))
+        let images = try #require(BodyIndex.load(for: f, expectedCount: 2, kind: .images))
+        #expect(images.matches("ikea").contains(0))
+        #expect(images.matches("plumber").isEmpty)   // scans were off
+        #expect(seen.isSet)
     }
 
     @Test func photoAndScanAreReadLogoIsSkipped() {
