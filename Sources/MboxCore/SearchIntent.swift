@@ -6,7 +6,8 @@ public enum SearchIntent {
     /// The query to run for `text`. Text that already uses operators or quotes is returned as is.
     public static func parse(_ text: String, people: People?, now: Date = Date(), calendar: Calendar = .current) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
-        if trimmed.contains(":") || trimmed.contains("\"") || trimmed.contains(" OR ") { return trimmed }
+        if trimmed.contains(":") || trimmed.contains("\"") || trimmed.contains(" OR ")
+            || trimmed.split(separator: " ").contains(where: { $0.hasPrefix("@") || $0.hasPrefix("-") }) { return trimmed }
         let typed = trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
         let toks = typed.map(MboxSearch.normalize)
         var persons: [String] = [], words: [String] = [], attachment = false

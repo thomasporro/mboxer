@@ -27,7 +27,7 @@ enum Snapshot {
         (v as? NSTableView).map { [$0] } ?? v.subviews.flatMap { tables(in: $0) }
     }
 
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "trust", "trust-online", "trust-warn", "summary", "conversation-ask", "quick-find", "quick-find-threads", "quick-find-highlight", "quick-find-search", "quick-find-open", "quick-find-ask"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "trust", "trust-online", "trust-warn", "summary", "conversation-ask", "quick-find", "quick-find-threads", "quick-find-people", "quick-find-highlight", "quick-find-search", "quick-find-open", "quick-find-ask"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
     nonisolated(unsafe) static var openDelivery = false   // "trust": the reader's Delivery section starts open
@@ -110,6 +110,16 @@ enum Snapshot {
                     for _ in 0 ..< 30 where model.quickFind.searching { try? await Task.sleep(for: .milliseconds(100)) }
                     let rows = model.quickFind.emails.compactMap { model.meta($0.id) }
                     log("SNAPSHOT quick-find-threads: \(rows.count) rows, \(Set(rows.map(\.thread)).count) conversations, counts \(rows.map(model.threadCount))")
+                case "quick-find-people":   // "@an": people to pick, as under the Search field; picking fills the name in (S-127)
+                    model.selection = []
+                    model.quickFind.show()
+                    model.quickFind.text = "@an"
+                    model.quickFind.textChanged(model)
+                    for _ in 0 ..< 30 where model.quickFind.searching { try? await Task.sleep(for: .milliseconds(100)) }
+                    let people = model.quickFind.rows(ask: model.ask, aiOn: false, people: model.people).filter { if case .person = $0 { true } else { false } }
+                    if let first = people.first, case .person(_, let filled) = first {
+                        log("SNAPSHOT quick-find-people: \(people.count) people, picking fills \"\(filled)\"")
+                    } else { log("SNAPSHOT quick-find-people: no people") }
                 case "quick-find-highlight":   // Return on an email: the reader marks the words, the list keeps its search (S-126)
                     model.selection = []
                     model.quickFind.show()
