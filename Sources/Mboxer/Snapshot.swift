@@ -61,7 +61,7 @@ enum Snapshot {
                 model.findText = page == "find" ? "sabato" : ""
                 await model.filtersSettled()
                 model.showPeople = page == "people"
-                UserDefaults.standard.set(page.hasPrefix("gallery") && page != "gallery-off" || page == "settings" && SettingsRequest.shared.tab == "privacy", forKey: AppModel.galleryKey)   // privacy: the attachment toggles live
+                UserDefaults.standard.set(page.hasPrefix("gallery") && page != "gallery-off" || page == "settings" && SettingsRequest.shared.tab == "attachments", forKey: AppModel.galleryKey)   // attachments: the attachment toggles live
                 if page.hasPrefix("gallery") {
                     model.page = .attachments
                     model.galleryKind = page == "gallery-documents" ? .document : nil

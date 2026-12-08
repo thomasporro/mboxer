@@ -566,4 +566,5 @@
 "Delete the index of “%@”?" = "Eliminare l’indice di “%@”?";
 "Its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "Il suo indice (%@) viene rimosso da questo Mac. La casella non viene toccata; riaprendola l’indice verrà ricreato.";
 "The mailbox closes and its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "La casella si chiude e il suo indice (%@) viene rimosso da questo Mac. La casella non viene toccata; riaprendola l’indice verrà ricreato.";
-
+"Storage" = "Spazio di archiviazione";
+"Emails" = "Email";

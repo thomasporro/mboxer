@@ -278,3 +278,10 @@ from before Show Messages, or one not yet redrawn) shows that one.
 Fix: Show Messages reads the selected person from the model when pressed. The `people` snapshot clicks, presses ↓ and
 Return with real key events and checks the search names the selected person.
 Rule: a default or shortcut button acts on the model's current state at press time, never on values captured in body.
+
+## Settings › Appearance opened with a row ringed
+Symptom: choosing Appearance in the Settings sidebar ringed the System/Light/Dark row, with nothing searched.
+Cause: S-151 named the new page `appearance`, the id the System/Light/Dark setting already had. `SettingsView.open`
+looks the id up among settings first, so the sidebar click opened the page as a search result and rang that row.
+Fix: the setting's id is now `lightDark`; no page id equals a setting id.
+Rule: a Settings page id is never also a setting id (the sidebar and search share one selection).

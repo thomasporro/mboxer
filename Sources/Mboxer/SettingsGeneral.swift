@@ -1,19 +1,60 @@
 import MboxCore
 import SwiftUI
 
-// Settings › General: appearance, theme, app icon, text size, the message list, Apple Intelligence, language.
+// Settings › General (language, Apple Intelligence, Spotlight) and Settings › Appearance.
 
 struct GeneralSettings: View {
-    @AppStorage("groupThreads") private var groupThreads = false
-    @AppStorage("twoLineRows") private var twoLineRows = false
-    @AppStorage("readerOnRight") private var readerOnRight = false
+    @State private var language = AppLanguage.chosen
+    @State private var launchLanguage = AppLanguage.chosen
+    @AppStorage(Summarise.key) private var useAI = true
+    @AppStorage(SpotlightIndexer.enabledKey) private var showInSpotlight = true
+
+    var body: some View {
+        Form {
+            Section {
+                Picker(selection: $language) {
+                    Text("System (\(AppLanguage.name(AppLanguage.system)))").tag("")
+                    ForEach(AppLanguage.available, id: \.self) { Text(verbatim: AppLanguage.name($0)).tag($0) }
+                } label: { SettingLabel("Language", "globe", .blue) }
+                .onChange(of: language) { _, v in AppLanguage.chosen = v }
+                .settingHighlight("language")
+            } footer: {
+                Text(language == launchLanguage ? "Missing a language? CONTRIBUTING.md on GitHub says how to add one."
+                                                : "Mboxer uses the new language the next time it opens.")
+                    .settingsFooter()
+            }
+            if Summarise.device != nil {   // absent where the Mac can't run it
+                Section {
+                    Toggle(isOn: $useAI) { SettingLabel("Use Apple Intelligence", "apple.intelligence", .purple) }
+                        .settingHighlight("appleIntelligence")
+                } header: {
+                    Text("Apple Intelligence")
+                } footer: {
+                    Text("Adds Summarise and Ask to conversations, and answers questions in Quick Find (⌘K). It runs on this Mac; your mail never leaves it.")
+                        .settingsFooter()
+                }
+            }
+            Section {
+                Toggle(isOn: $showInSpotlight) { SettingLabel("Show emails in Spotlight", "magnifyingglass", .gray) }
+                    .onChange(of: showInSpotlight) { _, on in if !on { SpotlightIndexer.removeAll() } }
+                    .settingHighlight("spotlight")
+            } footer: {
+                Text(showInSpotlight
+                     ? "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added."
+                     : "Turning this on adds each mailbox to Spotlight the next time you open it.")
+                    .settingsFooter()
+            }
+        }
+        .formStyle(.grouped)
+        .toggleStyle(.switch)
+    }
+}
+
+struct AppearanceSettings: View {
     @AppStorage(AppAppearance.key) private var appearance = ""
     @AppStorage(AppIcon.key) private var appIcon = AppIcon.standard
     @Bindable private var theme = ThemeStore.shared
-    @State private var language = AppLanguage.chosen
-    @State private var launchLanguage = AppLanguage.chosen
     @AppStorage(TextSize.key) private var textStep = 0
-    @AppStorage(Summarise.key) private var useAI = true
 
     var body: some View {
         Form {
@@ -27,7 +68,7 @@ struct GeneralSettings: View {
                 }
                 .padding(.vertical, Space.xs)
                 .onChange(of: appearance) { _, v in AppAppearance.apply(v) }
-                .settingHighlight("appearance")
+                .settingHighlight("lightDark")   // not "appearance": that is the page id, and open() would ring this row on every visit
                 VStack(alignment: .leading, spacing: Space.md) {
                     SettingLabel("Theme", "paintpalette.fill", .orange)
                     HStack(spacing: Space.sm) {
@@ -62,56 +103,8 @@ struct GeneralSettings: View {
                     SettingLabel("Text size", "textformat.size", .blue)
                 }
                 .settingHighlight("textSize")
-            } header: {
-                Text("Appearance")
             } footer: {
                 Text("A theme colours the window and the accent, in light and dark. The app icon colour shows in the Dock and in Finder. Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too.").settingsFooter()
-            }
-            Section {
-                Picker(selection: $groupThreads) {
-                    Text("Messages").tag(false)
-                    Text("Conversations").tag(true)
-                } label: { SettingLabel("Show", "bubble.left.and.bubble.right", .green) }
-                .settingHighlight("groupThreads")
-                Picker(selection: $twoLineRows) {
-                    Text("Compact").tag(false)
-                    Text("With Preview").tag(true)
-                } label: { SettingLabel("Rows", "list.bullet.rectangle", .orange) }
-                .settingHighlight("twoLineRows")
-                Picker(selection: $readerOnRight) {
-                    Label("Below the List", systemImage: "rectangle.split.1x2").tag(false)
-                    Label("Right of the List", systemImage: "rectangle.split.2x1").tag(true)
-                } label: { SettingLabel("Reader", "rectangle.split.2x1", .indigo) }
-                .settingHighlight("readerOnRight")
-            } header: {
-                Text("Message List")
-            } footer: {
-                Text(groupThreads ? "One row per conversation; selecting it shows every email in the thread."
-                                  : "One row per email. Drag the divider between the list and the reader to resize them.")
-                    .settingsFooter()
-            }
-            if Summarise.device != nil {   // absent where the Mac can't run it
-                Section {
-                    Toggle(isOn: $useAI) { SettingLabel("Use Apple Intelligence", "apple.intelligence", .purple) }
-                        .settingHighlight("appleIntelligence")
-                } header: {
-                    Text("Apple Intelligence")
-                } footer: {
-                    Text("Adds Summarise and Ask to conversations, and answers questions in Quick Find (⌘K). It runs on this Mac; your mail never leaves it.")
-                        .settingsFooter()
-                }
-            }
-            Section {
-                Picker(selection: $language) {
-                    Text("System (\(AppLanguage.name(AppLanguage.system)))").tag("")
-                    ForEach(AppLanguage.available, id: \.self) { Text(verbatim: AppLanguage.name($0)).tag($0) }
-                } label: { SettingLabel("Language", "globe", .blue) }
-                .onChange(of: language) { _, v in AppLanguage.chosen = v }
-                .settingHighlight("language")
-            } footer: {
-                Text(language == launchLanguage ? "Missing a language? CONTRIBUTING.md on GitHub says how to add one."
-                                                : "Mboxer uses the new language the next time it opens.")
-                    .settingsFooter()
             }
         }
         .formStyle(.grouped)
