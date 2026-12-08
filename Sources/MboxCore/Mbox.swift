@@ -379,7 +379,7 @@ public enum Exporter {
     }
 
     /// Writes the messages as one new mbox file (S-071): each message's stored bytes (">From " escapes kept) after its own
-    /// "From " line, so Mail, Thunderbird and MboxViewer read it with labels and flags. Never overwrites. `progress` gets
+    /// "From " line, so Mail, Thunderbird and Mboxer read it with labels and flags. Never overwrites. `progress` gets
     /// the count written; when `cancelled` returns true the partial file is removed and the result is false.
     @discardableResult
     public static func writeMbox(_ f: MboxFile, _ metas: [MessageMeta], to url: URL,

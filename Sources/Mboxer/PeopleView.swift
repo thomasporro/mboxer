@@ -79,7 +79,7 @@ private struct PeopleList: NSViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuItemValidation {
-        static let dragType = NSPasteboard.PasteboardType("local.mboxviewer.person")
+        static let dragType = NSPasteboard.PasteboardType("local.mboxer.person")
 
         /// An outline item: AppKit tracks rows by object identity.
         final class Node {

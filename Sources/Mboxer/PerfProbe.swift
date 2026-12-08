@@ -3,7 +3,7 @@ import Quartz
 import MboxCore
 import os
 
-/// `MBOXVIEWER_TYPE_TEST=<query> MboxViewer <file.mbox>`: types the query one key every 120 ms, then deletes it,
+/// `MBOXER_TYPE_TEST=<query> Mboxer <file.mbox>`: types the query one key every 120 ms, then deletes it,
 /// and prints how long the main thread stalled and how soon results settled. Timings only, never message content.
 @MainActor
 enum PerfProbe {
@@ -11,7 +11,7 @@ enum PerfProbe {
         let watch = StallWatch()
         try? await Task.sleep(for: .seconds(1))
         while model.bodyIndexProgress != nil { try? await Task.sleep(for: .milliseconds(200)) }   // body index ready
-        let loops = Int(ProcessInfo.processInfo.environment["MBOXVIEWER_TYPE_LOOPS"] ?? "") ?? 1   // more loops: time to attach `sample`
+        let loops = Int(ProcessInfo.processInfo.environment["MBOXER_TYPE_LOOPS"] ?? "") ?? 1   // more loops: time to attach `sample`
         for grouped in Array(repeating: [false, true], count: loops).joined() {
             model.groupThreads = grouped
             await model.filtersSettled()
@@ -46,7 +46,7 @@ enum PerfProbe {
         exit(0)
     }
 
-    /// `MBOXVIEWER_PEOPLE_TEST=1`: opens People, then selects rows, sorts and scrolls, printing main-thread stalls (S-090).
+    /// `MBOXER_PEOPLE_TEST=1`: opens People, then selects rows, sorts and scrolls, printing main-thread stalls (S-090).
     static func peopleTest(_ model: AppModel) async {
         let watch = StallWatch()
         while model.people.all.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
@@ -105,9 +105,9 @@ enum PerfProbe {
         exit(0)
     }
 
-    /// `MBOXVIEWER_PERF=open|scroll` (scripts/perf.sh, S-097). `open`: time to the list, to the message-text and
+    /// `MBOXER_PERF=open|scroll` (scripts/perf.sh, S-097). `open`: time to the list, to the message-text and
     /// attachment-text indexes, their sizes, memory and the worst stall. `scroll`: then scrolls the list and People.
-    nonisolated static let mode = ProcessInfo.processInfo.environment["MBOXVIEWER_PERF"]
+    nonisolated static let mode = ProcessInfo.processInfo.environment["MBOXER_PERF"]
     nonisolated(unsafe) static var openStarted = Date()   // set once per open on the main thread; perf runs only read it
 
     static func run(_ model: AppModel, mode: String, opened info: String) async {
@@ -266,7 +266,7 @@ enum PerfProbe {
                    saved, Date().timeIntervalSince(t), s.max * 1000, before, most))
     }
 
-    /// `MBOXVIEWER_PERF=summary` (S-108): summarises 10 conversations of 3 to 40 emails, spread over their sizes, and logs
+    /// `MBOXER_PERF=summary` (S-108): summarises 10 conversations of 3 to 40 emails, spread over their sizes, and logs
     /// only numbers (never text: the mailbox is private). Then checks that changing the selection stops a summary.
     static func summaries(_ model: AppModel, _ watch: StallWatch) async {
         guard Summarise.state?.enabled == true else { return log("summary: Apple Intelligence unavailable") }
@@ -310,7 +310,7 @@ enum PerfProbe {
         }
     }
 
-    /// `MBOXVIEWER_PERF=ask` (S-109): 10 generic questions. Logs times, the search each became (built from the question,
+    /// `MBOXER_PERF=ask` (S-109): 10 generic questions. Logs times, the search each became (built from the question,
     /// not the mail) and how many emails it found; never the answer or the emails.
     /// Quick Find (S-117): the 8 newest matches for common words, as typed into ⌘K. Times only.
     static func quickFinds(_ model: AppModel, _ watch: StallWatch) async {
@@ -322,7 +322,7 @@ enum PerfProbe {
         for w in ["fattura", "riunione", "invoice", "password", "ordine", "contratto", "volo", "pagamento", "meeting", "preventivo"] {
             watch.reset()
             let t = Date()
-            let found = await model.search(forAsk: w, limit: 8, threads: ProcessInfo.processInfo.environment["MBOXVIEWER_THREADS"] != nil)
+            let found = await model.search(forAsk: w, limit: 8, threads: ProcessInfo.processInfo.environment["MBOXER_THREADS"] != nil)
             times.append(Date().timeIntervalSince(t) * 1000)
             log(String(format: "quick find: %d results in %.0f ms, stall %.0f ms", found.count, times.last!, watch.summary().max * 1000))
         }

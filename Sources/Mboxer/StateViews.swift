@@ -42,7 +42,7 @@ struct IndexingView: View {
             Text(model.unpacking ? "\(Int(model.progress * 100))% unpacked" : "\(model.indexingFound.formatted()) messages found").monospacedDigit().foregroundStyle(.secondary)
                 .contentTransition(.numericText(value: Double(model.indexingFound)))
                 .animation(Motion.numberRoll, value: model.indexingFound)
-            Text(model.unpacking ? "MboxViewer keeps an unpacked copy, so this is only needed once. The archive isn't changed."
+            Text(model.unpacking ? "Mboxer keeps an unpacked copy, so this is only needed once. The archive isn't changed."
                                  : "Only needed the first time. Next time this mailbox opens instantly.")
                 .scaledFont(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button("Cancel") { model.close() }.keyboardShortcut(.cancelAction)
@@ -60,7 +60,7 @@ struct EmptyWindow: View {
         ContentUnavailableView {
             Label("No Mailbox Open", systemImage: "tray")
         } description: {
-            Text("Open a mailbox from Gmail, Apple Mail or Thunderbird, or drop one here. MboxViewer only reads it and never changes it.")
+            Text("Open a mailbox from Gmail, Apple Mail or Thunderbird, or drop one here. Mboxer only reads it and never changes it.")
         } actions: {
             VStack(spacing: 16) {
                 Button("Open Mailbox…") { Workspace.shared.openPanel() }

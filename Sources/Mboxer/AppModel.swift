@@ -348,7 +348,7 @@ final class AppModel {
         Task { [weak self] in   // ~0.3 s on 21k messages: after the list shows, so opening doesn't wait for it
             let people = await Task.detached(priority: .utility) { () -> People in
                 let t = Date(), people = People(all, fixes: PeopleFixes.load())
-                if PerfProbe.mode != nil || ProcessInfo.processInfo.environment["MBOXVIEWER_PEOPLE_TEST"] != nil {
+                if PerfProbe.mode != nil || ProcessInfo.processInfo.environment["MBOXER_PEOPLE_TEST"] != nil {
                     let g = Date()
                     _ = People.grouped(people.all)
                     PerfProbe.log(String(format: "people index %.0f ms, of which grouping %.0f ms (%d addresses, %d people)",
@@ -386,12 +386,12 @@ final class AppModel {
         refilter()
         startBodyIndex(f, idx.messages)
         SpotlightIndexer.index(opened: opened, mailbox: name, file: f, idx.messages)
-        // Test hook: MBOXVIEWER_SELECT=<row> selects that row after opening.
-        if let s = ProcessInfo.processInfo.environment["MBOXVIEWER_SELECT"], let i = Int(s) {
+        // Test hook: MBOXER_SELECT=<row> selects that row after opening.
+        if let s = ProcessInfo.processInfo.environment["MBOXER_SELECT"], let i = Int(s) {
             Task { await filtersSettled(); if filtered.indices.contains(i) { selection = [filtered[i].id] } }
         }
-        // Test hook: MBOXVIEWER_EXPORT_PDF=<file.pdf> saves the longest conversation (or first email) as a PDF, then quits.
-        if let path = ProcessInfo.processInfo.environment["MBOXVIEWER_EXPORT_PDF"] {
+        // Test hook: MBOXER_EXPORT_PDF=<file.pdf> saves the longest conversation (or first email) as a PDF, then quits.
+        if let path = ProcessInfo.processInfo.environment["MBOXER_EXPORT_PDF"] {
             Task {
                 try? await Task.sleep(for: .seconds(1))
                 await filtersSettled()
@@ -404,14 +404,14 @@ final class AppModel {
                 NSApp.terminate(nil)
             }
         }
-        // Test hook: MBOXVIEWER_LABEL=<label> shows that mailbox or label at launch.
-        if let l = ProcessInfo.processInfo.environment["MBOXVIEWER_LABEL"] { selectedLabel = l }
-        // Test hook: MBOXVIEWER_SEARCH=<query> searches at launch.
-        if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH"] { searchText = q }
-        if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_TYPE_TEST"] { Task { await PerfProbe.typeTest(self, query: q) } }
-        if ProcessInfo.processInfo.environment["MBOXVIEWER_PEOPLE_TEST"] != nil { Task { await PerfProbe.peopleTest(self) } }
+        // Test hook: MBOXER_LABEL=<label> shows that mailbox or label at launch.
+        if let l = ProcessInfo.processInfo.environment["MBOXER_LABEL"] { selectedLabel = l }
+        // Test hook: MBOXER_SEARCH=<query> searches at launch.
+        if let q = ProcessInfo.processInfo.environment["MBOXER_SEARCH"] { searchText = q }
+        if let q = ProcessInfo.processInfo.environment["MBOXER_TYPE_TEST"] { Task { await PerfProbe.typeTest(self, query: q) } }
+        if ProcessInfo.processInfo.environment["MBOXER_PEOPLE_TEST"] != nil { Task { await PerfProbe.peopleTest(self) } }
         if let mode = PerfProbe.mode { Task { await PerfProbe.run(self, mode: mode, opened: info) } }
-        if ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH_OPTIONS"] != nil {
+        if ProcessInfo.processInfo.environment["MBOXER_SEARCH_OPTIONS"] != nil {
             Task { try? await Task.sleep(for: .seconds(1)); showSearchOptions = true }
         }
     }

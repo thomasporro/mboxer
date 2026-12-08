@@ -54,7 +54,7 @@ enum ConversationHTML {
         <span class="mbv-av" data-addr="\(esc(addr.lowercased()))" aria-hidden="true" style="background:\(bg)">\(esc(initials))</span>
         <span class="mbv-who"><b>\(esc(m.sender))</b>\(trust.badge) <span class="mbv-addr">\(esc(addr == m.sender ? "" : addr))</span>\(signedTag(it.msg))</span>
         <span class="mbv-date">\(esc(m.date.map { Fmt.medium.string(from: $0) } ?? ""))</span>
-        \(exportButton ? "<a class=\"mbv-exp\" href=\"mboxviewer-export:\(k)\" title=\"Export this message as a PDF or email file\" aria-label=\"Export message from \(esc(m.sender))\">\(exportIcon)</a>" : "")
+        \(exportButton ? "<a class=\"mbv-exp\" href=\"mboxer-export:\(k)\" title=\"Export this message as a PDF or email file\" aria-label=\"Export message from \(esc(m.sender))\">\(exportIcon)</a>" : "")
         <span class="mbv-snip">\(esc(snippet(it.msg)))</span>
         </summary>
         \(rcpts.isEmpty ? "" : "<div class=\"mbv-rcpts\">\(rcpts)</div>")
@@ -73,8 +73,8 @@ enum ConversationHTML {
     static func remoteNote(_ msg: ParsedMessage, _ options: Options) -> String {
         guard msg.hasRemoteImages, !options.remoteLoaded, !(options.preferPlain && msg.plainText != nil) else { return "" }
         return """
-        <div class="mbv-remote" role="note"><a href="mboxviewer-privacy:" title="Choose whether emails load remote images">\(shieldIcon)Remote images blocked</a>\
-        <a class="mbv-remote-load" href="mboxviewer-loadremote:" title="Fetches the images from the internet for this email; the sender can see that you opened it">Load Once</a></div>
+        <div class="mbv-remote" role="note"><a href="mboxer-privacy:" title="Choose whether emails load remote images">\(shieldIcon)Remote images blocked</a>\
+        <a class="mbv-remote-load" href="mboxer-loadremote:" title="Fetches the images from the internet for this email; the sender can see that you opened it">Load Once</a></div>
         """
     }
 
@@ -402,17 +402,17 @@ struct ConversationView: View {
         return names.joined(separator: ", ")
     }
 
-    /// mboxviewer-open:<card>/<attachment> previews, mboxviewer-save:… saves.
+    /// mboxer-open:<card>/<attachment> previews, mboxer-save:… saves.
     func openLink(_ url: URL) {
         let parts = url.absoluteString.split(separator: ":").last?.split(separator: "/").compactMap { Int($0) } ?? []
-        if url.scheme == "mboxviewer-privacy" {
+        if url.scheme == "mboxer-privacy" {
             let setting = url.absoluteString.split(separator: ":").last.map(String.init) ?? ""
             SettingsRequest.shared.show("privacy", highlight: setting.isEmpty ? "remoteImages" : setting)
             openSettings()
             return
         }
-        if url.scheme == "mboxviewer-loadremote" { model.remoteImagesID = newestID; return }
-        if url.scheme == "mboxviewer-export", let k = parts.first, items.indices.contains(k) {
+        if url.scheme == "mboxer-loadremote" { model.remoteImagesID = newestID; return }
+        if url.scheme == "mboxer-export", let k = parts.first, items.indices.contains(k) {
             let id = items[k].id
             ActionMenu.popUp([("Export as PDF…", { model.exportMessage(id, pdf: true) }),
                               ("Export as Email File (.eml)…", { model.exportMessage(id, pdf: false) })],
@@ -423,7 +423,7 @@ struct ConversationView: View {
         guard parts.count == 2, items.indices.contains(parts[0]),
               items[parts[0]].msg.allAttachments.indices.contains(parts[1]) else { return }
         let part = items[parts[0]].msg.allAttachments[parts[1]]
-        if url.scheme == "mboxviewer-save" { model.save(part) } else { model.preview(part) }
+        if url.scheme == "mboxer-save" { model.save(part) } else { model.preview(part) }
     }
 
 }

@@ -201,7 +201,7 @@ import Testing
     #expect(a.title == "Quote" && a.authorNames == ["Anna"] && a.authorEmailAddresses == ["anna@x.it"] && a.recipientNames == ["Bo"])
     #expect(items[0].domainIdentifier == "/m/My mail.mbox")
     let link = URLComponents(string: items[0].uniqueIdentifier)!
-    #expect(link.scheme == "mboxviewer" && link.host == "open")
+    #expect(link.scheme == "mboxer" && link.host == "open")
     #expect(link.queryItems == [URLQueryItem(name: "path", value: "/m/My mail.mbox"), URLQueryItem(name: "id", value: "0")])
 }
 

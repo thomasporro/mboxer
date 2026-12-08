@@ -7,18 +7,18 @@
 set -eu
 cd "$(dirname "$0")/.."
 CONFIG="${CONFIG:-debug}"
-swift build -c "$CONFIG" --product MboxViewer >/dev/null
-BIN="$(swift build -c "$CONFIG" --show-bin-path)/MboxViewer"
-APP=.build/snap-$CONFIG/MboxViewer.app
+swift build -c "$CONFIG" --product Mboxer >/dev/null
+BIN="$(swift build -c "$CONFIG" --show-bin-path)/Mboxer"
+APP=.build/snap-$CONFIG/Mboxer.app
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-vtool -set-build-version macos 14.0 "$(xcrun --sdk macosx --show-sdk-version)" -replace -output "$APP/Contents/MacOS/MboxViewer" "$BIN"
+vtool -set-build-version macos 14.0 "$(xcrun --sdk macosx --show-sdk-version)" -replace -output "$APP/Contents/MacOS/Mboxer" "$BIN"
 cp Resources/Assets.car Resources/AppIcon.icns Resources/AppIconVariants/*.heic "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>MboxViewer</string>
-<key>CFBundleIdentifier</key><string>local.mboxviewer.snapshot</string>
-<key>CFBundleExecutable</key><string>MboxViewer</string>
+<key>CFBundleName</key><string>Mboxer</string>
+<key>CFBundleIdentifier</key><string>local.mboxer.snapshot</string>
+<key>CFBundleExecutable</key><string>Mboxer</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleIconName</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
@@ -28,4 +28,4 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 codesign --force --sign - "$APP" 2>/dev/null
-echo "$PWD/$APP/Contents/MacOS/MboxViewer"
+echo "$PWD/$APP/Contents/MacOS/Mboxer"

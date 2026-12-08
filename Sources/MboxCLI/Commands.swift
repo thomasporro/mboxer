@@ -60,7 +60,7 @@ enum Commands {
                 example: "mbox people anna", run: runPeople),
         Command(name: "info", summary: "Summary of the mailbox: name, path, source, counts, dates, size.",
                 params: [], example: "mbox info", run: runInfo),
-        Command(name: "boxes", summary: "List mailboxes opened in MboxViewer (use a name with --box); * is the default.",
+        Command(name: "boxes", summary: "List mailboxes opened in Mboxer (use a name with --box); * is the default.",
                 params: [], example: "mbox boxes", run: runBoxes),
     ]
 

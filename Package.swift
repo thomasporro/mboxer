@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "MboxViewer",
+    name: "Mboxer",
     platforms: [.macOS(.v14)],
     targets: [
         .target(name: "MboxCore"),
         // FoundationModels (S-108) exists from macOS 26: weak, so the app still launches on 14 and 15.
-        .executableTarget(name: "MboxViewer", dependencies: ["MboxCore"],
+        .executableTarget(name: "Mboxer", dependencies: ["MboxCore"],
                           linkerSettings: [.unsafeFlags(["-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"])]),
         .executableTarget(name: "mboxcheck", dependencies: ["MboxCore"]),
         // `mbox`: the command line for agents (docs/STORIES.md M8).

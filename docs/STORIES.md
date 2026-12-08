@@ -1700,6 +1700,17 @@ Acceptance:
   app launches (the bundle gets it as a custom icon). Indigo puts the system icon back.
 Status: done
 
+### S-139 The app is called Mboxer
+As the user, I find the app as Mboxer (a name no other app uses), and my indexes, settings, recent mailboxes and
+saved searches carry over from MboxViewer. Why the name: docs/BRIEF.md.
+Screens: welcome, empty, settings (About)
+Acceptance:
+- [snap] Window title, Welcome, empty state and About say Mboxer, light and dark.
+- [self] Bundle `local.mboxer`, `Mboxer.app` and `Mboxer.dmg`, `mboxer://` links, `MBOXER_*` test hooks; the `mbox` CLI keeps its name.
+- [test] The first run (app or `mbox`) moves Application Support/MboxViewer to Mboxer and copies the `local.mboxviewer`
+  settings once, without Spotlight's done list, so Spotlight items are added again under the new app.
+Status: done
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).

@@ -67,16 +67,16 @@ struct Args {
     }
 }
 
-/// Where preferences come from: the app's (`local.mboxviewer`) or, in tests, memory.
+/// Where preferences come from: the app's (`local.mboxer`) or, in tests, memory.
 public protocol Prefs: AnyObject {
     func value(_ key: String) -> Any?
     func set(_ key: String, _ value: Any?)
 }
 
-/// MboxViewer's preferences, read and written like `defaults` does, so the CLI sees the app's recent mailboxes and saved
+/// Mboxer's preferences, read and written like `defaults` does, so the CLI sees the app's recent mailboxes and saved
 /// searches (and works whether or not it runs from inside the app bundle).
 public final class AppPrefs: Prefs {
-    let app = "local.mboxviewer" as CFString
+    let app = "local.mboxer" as CFString
     public init() {}
     public func value(_ key: String) -> Any? { CFPreferencesCopyAppValue(key as CFString, app) }
     public func set(_ key: String, _ value: Any?) {
@@ -142,7 +142,7 @@ final class Context {
         }
         if let p = env["MBOX"], !p.isEmpty { return URL(fileURLWithPath: (p as NSString).expandingTildeInPath) }
         if let p = prefs.lastPath, fm.fileExists(atPath: p) { return URL(fileURLWithPath: p) }
-        throw CLIError.usage("no mailbox. Pass --box <file.mbox>, set MBOX, or open one in MboxViewer")
+        throw CLIError.usage("no mailbox. Pass --box <file.mbox>, set MBOX, or open one in Mboxer")
     }
 }
 

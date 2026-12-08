@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key><string>MboxQuickLook</string>
-    <key>CFBundleDisplayName</key><string>MboxViewer Preview</string>
-    <key>CFBundleIdentifier</key><string>local.mboxviewer.quicklook</string>
+    <key>CFBundleDisplayName</key><string>Mboxer Preview</string>
+    <key>CFBundleIdentifier</key><string>local.mboxer.quicklook</string>
     <key>CFBundleExecutable</key><string>MboxQuickLook</string>
     <key>CFBundlePackageType</key><string>XPC!</string>
     <key>CFBundleShortVersionString</key><string>1.1</string>
@@ -19,7 +19,7 @@
             <key>QLIsDataBasedPreview</key><true/>
             <key>QLSupportsSearchableItems</key><false/>
             <key>QLSupportedContentTypes</key>
-            <array><string>local.mboxviewer.mbox</string><string>com.apple.mail.mbox</string></array>
+            <array><string>local.mboxer.mbox</string><string>com.apple.mail.mbox</string></array>
         </dict>
     </dict>
 </dict>

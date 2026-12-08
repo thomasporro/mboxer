@@ -8,7 +8,7 @@ extension ConversationHTML {
     static func bodyHTML(_ msg: ParsedMessage, id: String, forward: Bool, options: Options) -> (html: String, simple: Bool) {
         if msg.security == .encrypted {
             return ("""
-            <div class="mbv-enc">\(lockIcon)<p>This email is encrypted. MboxViewer can't read it. Export it as an email file (.eml) and open it in Mail with your key.</p></div>
+            <div class="mbv-enc">\(lockIcon)<p>This email is encrypted. Mboxer can't read it. Export it as an email file (.eml) and open it in Mail with your key.</p></div>
             """, true)
         }
         var body: String
@@ -39,9 +39,9 @@ extension ConversationHTML {
             let label = esc(p.isTNEF ? "winmail.dat (Outlook formatting)" : p.displayName)
             let openTitle = p.isTNEF ? "Outlook formatting only, no files inside" : "Preview \(label)"
             let saveName = esc(p.displayName)
-            return "<span class=\"mbv-att\"><a class=\"mbv-open\" href=\"mboxviewer-open:\(k)/\(offset + j)\" title=\"\(openTitle)\" aria-label=\"Preview \(label), \(size)\">"
+            return "<span class=\"mbv-att\"><a class=\"mbv-open\" href=\"mboxer-open:\(k)/\(offset + j)\" title=\"\(openTitle)\" aria-label=\"Preview \(label), \(size)\">"
                 + "<span aria-hidden=\"true\">📎</span><span class=\"mbv-name\">\(label)</span><span class=\"mbv-size\">\(size)</span></a>"
-                + "<a class=\"mbv-dl\" href=\"mboxviewer-save:\(k)/\(offset + j)\" title=\"Save \(saveName)…\" aria-label=\"Save \(saveName)\">↓</a></span>"
+                + "<a class=\"mbv-dl\" href=\"mboxer-save:\(k)/\(offset + j)\" title=\"Save \(saveName)…\" aria-label=\"Save \(saveName)\">↓</a></span>"
         }.joined()
     }
 
@@ -105,10 +105,10 @@ extension ConversationHTML {
         """
     }
 
-    /// "Signed" tag beside the sender (S-049); hover explains that MboxViewer doesn't check the signature.
+    /// "Signed" tag beside the sender (S-049); hover explains that Mboxer doesn't check the signature.
     static func signedTag(_ msg: ParsedMessage) -> String {
         guard msg.security == .signed else { return "" }
-        let help = "The sender signed this email. MboxViewer doesn't check signatures; open it in Mail to verify."
+        let help = "The sender signed this email. Mboxer doesn't check signatures; open it in Mail to verify."
         return " <span class=\"mbv-sig\" title=\"\(esc(help))\">\(sealIcon)Signed</span>"
     }
 
@@ -127,7 +127,7 @@ extension ConversationHTML {
         case .verified(let signer)?:
             badge = "<label class=\"mbv-badge mbv-ok\" for=\"\(id)\" title=\"Show who signed this email and its route\">\(sealIcon)<span class=\"mbv-bt\">Verified</span></label>"
             title = "<div class=\"mbv-tp-title mbv-ok\">\(sealIcon)Verified\(signer.isEmpty ? "" : ": signed by \(esc(signer))")</div>"
-            note = "When this email arrived, the receiving server confirmed its signature\(signer.isEmpty ? "" : " from \(esc(signer))"). MboxViewer reads that record."
+            note = "When this email arrived, the receiving server confirmed its signature\(signer.isEmpty ? "" : " from \(esc(signer))"). Mboxer reads that record."
         case .notVerified(let failed)?:
             let checks = failed.count > 1 ? failed.dropLast().joined(separator: ", ") + " and " + failed.last! : failed.joined()   // English, like the rest of the UI
             badge = "<label class=\"mbv-badge mbv-warn\" for=\"\(id)\" title=\"Show why this sender isn't verified\">\(warnIcon)<span class=\"mbv-bt\">Not verified</span></label>"
@@ -173,7 +173,7 @@ extension ConversationHTML {
     /// The end of the sender panel (S-124): the online check's outcome, or how to turn it on.
     static func online(_ o: OnlineCheck.Outcome?, on: Bool) -> String {
         guard on else {
-            return "To check this email’s signature again online, turn on <a href=\"mboxviewer-privacy:onlineCheck\">Check senders online</a> in Settings."
+            return "To check this email’s signature again online, turn on <a href=\"mboxer-privacy:onlineCheck\">Check senders online</a> in Settings."
         }
         guard let o else { return "Checking online…" }
         return o.tone.isEmpty ? esc(o.text) : "<span class=\"mbv-\(o.tone)\">\(esc(o.text))</span>"

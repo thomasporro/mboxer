@@ -1,6 +1,6 @@
 ---
 name: mbox
-description: Read the user's email archives (.mbox, Gmail Takeout, Apple Mail, Thunderbird) from the shell with `mbox`, the MboxViewer command line: search, read messages and threads, attachment text, counts, people, invitations, export, saved searches. Use when the user asks about old mail or names MboxViewer.
+description: Read the user's email archives (.mbox, Gmail Takeout, Apple Mail, Thunderbird) from the shell with `mbox`, the Mboxer command line: search, read messages and threads, attachment text, counts, people, invitations, export, saved searches. Use when the user asks about old mail or names Mboxer.
 ---
 
 # mbox
@@ -10,7 +10,7 @@ quoted history and signatures cut, long links as `[n host]`. A note in `[ ]` say
 
 ## Rules
 
-- Mailbox: the one last opened in MboxViewer, else `$MBOX`; another with `--box <path|name>` (names: `mbox boxes`).
+- Mailbox: the one last opened in Mboxer, else `$MBOX`; another with `--box <path|name>` (names: `mbox boxes`).
 - Ids are numbers from `search`. They stay valid while the file is unchanged.
 - Read the least: `search` or `count` first, `show` only the ids you need (several at once: `mbox show 12 15`).
 - Exit 0 ok, 1 error, 2 usage, 3 not found; the message says what to run next.
@@ -30,7 +30,7 @@ quoted history and signatures cut, long links as `[n host]`. A note in `[ ]` say
 | `mbox people <name>` / `mbox labels` / `mbox info` / `mbox events <query>` | Who, labels, summary, invitations |
 | `mbox save <id> --to DIR` / `mbox export <ids>\|--query Q --to DIR\|file.mbox` | Write files (never overwrites) |
 | `mbox saved list\|add\|rename\|rm\|run` | The app's saved searches |
-| `mbox open <id> [--query Q]` | Show it to the user in the MboxViewer window |
+| `mbox open <id> [--query Q]` | Show it to the user in the Mboxer window |
 
 Query (Gmail syntax): words, `"phrase"`, `-word`, `OR`, `from:` `to:` `subject:` `label:` `in:sent` `is:unread`
 `has:attachment` `filename:pdf` `larger:5M` `after:2024/01/31` `before:` `newer_than:7d` `older_than:1y`

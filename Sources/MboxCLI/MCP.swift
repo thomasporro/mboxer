@@ -2,7 +2,7 @@ import Foundation
 
 /// The `mbox` commands as an MCP server over stdin and stdout (JSON-RPC, one message per line), for clients without a
 /// shell (Claude Desktop). Tools are the commands with `_` for spaces (`saved_add`) and return the same short text.
-///   claude mcp add --scope user mbox -- /Applications/MboxViewer.app/Contents/Helpers/mbox mcp
+///   claude mcp add --scope user mbox -- /Applications/Mboxer.app/Contents/Helpers/mbox mcp
 enum MCP {
     static func serve(prefs: Prefs) {
         while let line = readLine(strippingNewline: true) {

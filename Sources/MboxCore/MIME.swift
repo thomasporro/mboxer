@@ -137,7 +137,7 @@ public struct ParsedMessage: @unchecked Sendable {
     }
 
     /// This email's attachments, then those of the emails it carries (depth first): what Save All saves,
-    /// and what reader links index (`mboxviewer-open:<card>/<index>`).
+    /// and what reader links index (`mboxer-open:<card>/<index>`).
     public var allAttachments: [MimePart] { attachments + forwarded.flatMap(\.allAttachments) }
 
     public func header(_ name: String) -> String? { root.header(name).map(MIME.decodeWords) }

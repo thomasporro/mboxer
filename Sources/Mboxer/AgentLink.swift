@@ -1,7 +1,7 @@
 import AppKit
 import MboxCore
 
-/// `mboxviewer://open?path=<mailbox>&id=<message>&q=<query>&label=<label>`, sent by `mbox open` (S-055): shows an agent's
+/// `mboxer://open?path=<mailbox>&id=<message>&q=<query>&label=<label>`, sent by `mbox open` (S-055): shows an agent's
 /// result to the user. Opens the mailbox if it is not the one shown, runs the search, then selects the message.
 extension AppModel {
     func reveal(_ url: URL) {

@@ -1,18 +1,18 @@
 import AppKit
 import MboxCore
 
-/// Snapshot mode: `MBOXVIEWER_SNAPSHOT=<dir> MboxViewer <fixture.mbox>` saves one PNG per page in light and dark, then quits.
-/// `MBOXVIEWER_SNAPSHOT_PAGES=list,reader` limits the pages; `MBOXVIEWER_READER=<subject words>` picks the reader's email; `MBOXVIEWER_SEARCH=<query>` the search pages' query. Never point it at a private mailbox.
+/// Snapshot mode: `MBOXER_SNAPSHOT=<dir> Mboxer <fixture.mbox>` saves one PNG per page in light and dark, then quits.
+/// `MBOXER_SNAPSHOT_PAGES=list,reader` limits the pages; `MBOXER_READER=<subject words>` picks the reader's email; `MBOXER_SEARCH=<query>` the search pages' query. Never point it at a private mailbox.
 @MainActor
 enum Snapshot {
-    static let dir = ProcessInfo.processInfo.environment["MBOXVIEWER_SNAPSHOT"]
+    static let dir = ProcessInfo.processInfo.environment["MBOXER_SNAPSHOT"]
     /// Without Screen Recording, snapshots fall back to drawing the view tree, which loses content inside Liquid Glass
     /// (icons vanish, text dims). Draw the pre-macOS 26 material look instead, so the PNGs show what is really there.
     /// The app itself may lack the permission while `screencapture`, run from a terminal that has it, still works.
     static let flatGlass = dir != nil && !CGPreflightScreenCaptureAccess() && !canScreencapture
 
     private static var canScreencapture: Bool {
-        let path = NSTemporaryDirectory() + "mboxviewer-capture-probe.png"
+        let path = NSTemporaryDirectory() + "mboxer-capture-probe.png"
         try? FileManager.default.removeItem(atPath: path)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -21,8 +21,8 @@ enum Snapshot {
         p.waitUntilExit()
         return FileManager.default.fileExists(atPath: path)
     }
-    static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
-    static let openWelcome = Notification.Name("MboxViewerSnapshotOpenWelcome")
+    static let openSettings = Notification.Name("MboxerSnapshotOpenSettings")
+    static let openWelcome = Notification.Name("MboxerSnapshotOpenWelcome")
     static func tables(in v: NSView) -> [NSTableView] {
         (v as? NSTableView).map { [$0] } ?? v.subviews.flatMap { tables(in: $0) }
     }
@@ -34,11 +34,11 @@ enum Snapshot {
 
     static func run(_ model: AppModel, dir: String, fixture: URL?) async {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        let wanted = ProcessInfo.processInfo.environment["MBOXVIEWER_SNAPSHOT_PAGES"].flatMap { $0.isEmpty ? nil : $0 }?.split(separator: ",").map(String.init) ?? allPages
+        let wanted = ProcessInfo.processInfo.environment["MBOXER_SNAPSHOT_PAGES"].flatMap { $0.isEmpty ? nil : $0 }?.split(separator: ",").map(String.init) ?? allPages
         let savedGroup = model.groupThreads   // restored at the end: snapshots must not change the user's settings
         for _ in 0 ..< 100 where model.file == nil && fixture != nil { try? await Task.sleep(for: .milliseconds(100)) }   // launch open
-        // MBOXVIEWER_WINDOW=900x520 snapshots a smaller window (cramped panes).
-        let size = ProcessInfo.processInfo.environment["MBOXVIEWER_WINDOW"]?.split(separator: "x").compactMap { Double($0) }
+        // MBOXER_WINDOW=900x520 snapshots a smaller window (cramped panes).
+        let size = ProcessInfo.processInfo.environment["MBOXER_WINDOW"]?.split(separator: "x").compactMap { Double($0) }
         mainWindow?.setContentSize(size?.count == 2 ? NSSize(width: size![0], height: size![1]) : NSSize(width: 1300, height: 860))
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
@@ -54,7 +54,7 @@ enum Snapshot {
                 model.savedSearches = (page == "search" || page == "save-search")
                     ? [SavedSearch(name: "Invoices", query: "fattura has:attachment")]
                     : []
-                model.searchText = page == "search-none" ? "zzqx-no-match" : (page == "search" || page == "save-search") ? (ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH"] ?? "cucina") : ""
+                model.searchText = page == "search-none" ? "zzqx-no-match" : (page == "search" || page == "save-search") ? (ProcessInfo.processInfo.environment["MBOXER_SEARCH"] ?? "cucina") : ""
                 model.selectedYear = page == "years" ? model.yearCounts.dropFirst().first?.year : nil
                 model.showFind = page == "find"
                 forceLoading = page == "loading"
@@ -142,7 +142,7 @@ enum Snapshot {
                     log("SNAPSHOT quick-find-search: runs \(runs), field \(model.searchText == runs), \(model.filtered.count) emails")
                 case "quick-find-open":   // an email far below the fold: openEmail must center it in the list (S-119, S-134)
                     model.selection = []
-                    if ProcessInfo.processInfo.environment["MBOXVIEWER_THREADS"] == "1" { model.groupThreads = true }
+                    if ProcessInfo.processInfo.environment["MBOXER_THREADS"] == "1" { model.groupThreads = true }
                     if !ids.isEmpty { model.openEmail(ids[ids.count * 2 / 3]) }
                     try? await Task.sleep(for: .milliseconds(500))
                     let table = mainWindow?.contentView.flatMap { Self.tables(in: $0) }?.first { $0.selectedRow >= 0 }
@@ -166,8 +166,8 @@ enum Snapshot {
                     if let first = model.shownItems.first?.id {
                         model.showCannedSummary("Anna sends the updated quote for the kitchen and signs off; no reply is needed yet.", key: first)
                     }
-                case "reader", "original":   // MBOXVIEWER_READER=<subject words> picks that email; else the first with attachments (To, Cc, chips)
-                    let want = ProcessInfo.processInfo.environment["MBOXVIEWER_READER"]
+                case "reader", "original":   // MBOXER_READER=<subject words> picks that email; else the first with attachments (To, Cc, chips)
+                    let want = ProcessInfo.processInfo.environment["MBOXER_READER"]
                     model.selection = Set(model.filtered.first { want.map($0.subject.contains) ?? !$0.attachments.isEmpty }.map { [$0.id] } ?? [])
                 case "search", "save-search": model.selection = Set(ids.last.map { [$0] } ?? [])   // oldest match ("Preventivo cucina") has the word in its body
                 case "loading": model.selection = Set(ids.prefix(1))

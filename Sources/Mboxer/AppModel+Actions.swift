@@ -307,7 +307,7 @@ extension AppModel {
     // MARK: attachments
 
     private static var previewDir: URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("MboxViewer-Preview", isDirectory: true)
+        FileManager.default.temporaryDirectory.appendingPathComponent("Mboxer-Preview", isDirectory: true)
     }
 
     /// Quick Look needs a file: decode (off the main thread) into a private temp folder, cleared on next preview and at quit.

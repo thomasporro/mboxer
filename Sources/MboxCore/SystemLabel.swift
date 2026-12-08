@@ -7,7 +7,7 @@ public struct SystemLabel: Sendable {
     public enum Role: Sendable { case location, state }
     /// The name used after in: / is:.
     public let key: String
-    /// As Takeout writes it (English, Italian), or as MboxViewer names a mail app's flag.
+    /// As Takeout writes it (English, Italian), or as Mboxer names a mail app's flag.
     public let names: [String]
     public let icon: String
     public let role: Role

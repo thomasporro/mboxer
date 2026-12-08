@@ -3,11 +3,11 @@ import Foundation
 import UniformTypeIdentifiers
 
 /// Spotlight entries for a mailbox's emails (S-062): subject, sender, recipients and date, never the message text.
-/// Each item's identifier is the `mboxviewer://open` link that shows it, so opening a result needs no lookup.
+/// Each item's identifier is the `mboxer://open` link that shows it, so opening a result needs no lookup.
 public enum SpotlightItems {
     public static func link(path: String, id: Int) -> URL {
         var c = URLComponents()
-        c.scheme = "mboxviewer"; c.host = "open"
+        c.scheme = "mboxer"; c.host = "open"
         c.queryItems = [URLQueryItem(name: "path", value: path), URLQueryItem(name: "id", value: String(id))]
         return c.url!
     }
