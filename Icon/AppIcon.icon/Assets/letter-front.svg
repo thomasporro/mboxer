@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Front letter, tilted left: the flap and the body as two shapes with a V-shaped gap between them. -->
+  <g fill="#fff" transform="rotate(-9 512 440)">
+    <path d="M312 322 L512 458 L712 322 V320 A40 40 0 0 0 672 280 H352 A40 40 0 0 0 312 320 Z"/>
+    <path d="M312 366 L512 502 L712 366 V600 H312 Z"/>
+  </g>
+</svg>

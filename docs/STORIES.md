@@ -1688,6 +1688,18 @@ Acceptance:
   change buttons and the keys outside the menus; VoiceOver reads the shortcut as one label.
 Status: done
 
+### S-138 A Liquid Glass app icon in a colour of my choice
+As the user, I see a glass icon that looks like an archive of mail, and I pick its colour in Settings.
+Screens: settings (General)
+Acceptance:
+- [snap] Icon/AppIcon.icon: a tray with two envelopes as glass layers on indigo, with no SF Symbol; it reads in Default,
+  Dark (still indigo), Tinted and Clear, and at 16 pt.
+- [snap] Settings › General › App icon shows eight 48 pt colour tiles in their own row; the chosen one has a 2 pt
+  accent ring 4 pt out, light and dark.
+- [manual] Picking a colour changes the Dock icon at once; the Dock and Finder keep it after quitting and while the
+  app launches (the bundle gets it as a custom icon). Indigo puts the system icon back.
+Status: done
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
