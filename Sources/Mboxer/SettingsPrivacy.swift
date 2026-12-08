@@ -58,6 +58,13 @@ struct PrivacySettings: View {
                 Toggle(isOn: $gallery) { SettingLabel("Show attachments gallery", "photo.on.rectangle.angled", .blue) }
                     .onChange(of: gallery) { _, on in Workspace.shared.models.forEach { $0.galleryChanged(on) } }
                     .settingHighlight("gallery")
+            } header: {
+                Text("Attachments")
+            } footer: {
+                Text("The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Finding words in photos and scans needs it.")
+                    .settingsFooter()
+            }
+            Section {   // one master switch, its option indented under it (S-148: the user picks the memory cost)
                 Toggle(isOn: $imageText) { SettingLabel("Find words in photos and scans", "text.viewfinder", .orange) }
                     .disabled(!gallery)
                     .onChange(of: imageText) { _, on in
@@ -67,7 +74,7 @@ struct PrivacySettings: View {
                         refresh()
                     }
                     .settingHighlight("imageText")
-                Toggle(isOn: $everyLanguage) { SettingLabel("Read every language", "character.bubble", .orange) }
+                Toggle(isOn: $everyLanguage) { SettingLabel(option: "Read every language") }
                     .disabled(!gallery || !imageText)
                     .onChange(of: everyLanguage) { _, on in
                         guard on, imageText else { return }   // text read so far stays; only turning on finds more
@@ -78,15 +85,15 @@ struct PrivacySettings: View {
                     }
                     .settingHighlight("everyLanguage")
             } header: {
-                Text("Attachments")
+                Text("Photos and Scans")
             } footer: {
                 Text(!gallery
-                     ? "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Words in photos and scans need it."
-                     : imageText
-                     ? everyLanguage
-                       ? "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Every language and alphabet is read, which uses about 300 MB more memory while reading."
-                       : "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read; turn on Read every language for other alphabets, which reads photos again."
-                     : "Turning this on reads photos and scans in the background, then keeps their text on this Mac.")
+                     ? "Needs the attachments gallery. Until then, photos and scans are not read and use no memory."
+                     : !imageText
+                     ? "Off: photos and scans are not read and use no memory. Turning this on reads them in the background and keeps their text on this Mac."
+                     : everyLanguage
+                     ? "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Reading every language and alphabet uses up to about 700 MB of memory, and about 350 MB stays in use until Mboxer quits."
+                     : "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read: up to about 450 MB of memory while reading, and about 300 MB stays in use until Mboxer quits.")
                     .settingsFooter()
             }
             Section {

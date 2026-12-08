@@ -1801,7 +1801,8 @@ Acceptance:
 Status: todo (peak 702 → 484 MB and 14 % faster, same text; +300 MB still missed: Vision keeps 230–350 MB of models loaded with no public call to free them. Next: a helper process that quits after each run. See PERF.md S-148)
 UX (2026-12-08, the language trade-off made a choice):
 - Flow: Settings › Privacy › Attachments › Read every language (off) -> on: photos and scans are read again in every language and alphabet
-- Surface: inline toggle under Find words in photos and scans (changes one value on screen); disabled while that is off
+- Surface: Settings › Privacy › Photos and Scans: master switch Find words in photos and scans (off: nothing read, no memory), with Read every language indented under it as its option (no tile, title aligned to the parent's), disabled while the master is off
+- Memory, in the footer: Mac languages up to ~450 MB while reading, ~300 MB kept until quit; every language up to ~700 MB, ~350 MB kept (PERF.md S-148)
 - Words: "Read every language"; footer says off reads your Mac's languages and English, on costs about 300 MB more while reading
 - Access: a standard Toggle, found by Settings search as OCR, Alphabet, Chinese, Japanese, Arabic, Cyrillic, Greek
 

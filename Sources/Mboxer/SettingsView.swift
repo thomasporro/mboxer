@@ -163,11 +163,17 @@ struct SettingLabel: View {
         (self.title, self.symbol, self.color) = (title, symbol, color)
     }
 
+    /// An option of the row above: no tile, its title lines up with the parent's title.
+    init(option title: String.LocalizationValue) {
+        (self.title, self.symbol, self.color) = (String(localized: title), "", .clear)
+    }
+
     var body: some View {
         Label {
             Text(title)
             if let detail { Text(detail) }
         } icon: {
+            if symbol.isEmpty { Color.clear.frame(width: 20, height: 20) } else {   // grid: ok System Settings tile
             // Resizable at a fixed size: a sidebar List scales symbol fonts up until they fill the tile.
             Image(systemName: symbol)
                 .resizable()
@@ -177,6 +183,7 @@ struct SettingLabel: View {
                 .frame(width: 20, height: 20)   // grid: ok System Settings tile
                 .background(color.gradient, in: RoundedRectangle(cornerRadius: 5, style: .continuous))   // grid: ok System Settings icon radius
                 .accessibilityHidden(true)
+            }
         }
     }
 }
