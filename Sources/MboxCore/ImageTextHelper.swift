@@ -24,6 +24,22 @@ public enum ImageTextHelper {
         return built == nil ? 1 : 0
     }
 
+    /// The `.images` index for `f`, read now: in the helper at `helper`, whose memory goes when it quits (S-148), or in
+    /// this process when there is none (snapshot builds, tests). nil when cancelled or the reading failed.
+    public static func read(_ f: MboxFile, _ metas: [MessageMeta], photos: Bool, scans: Bool, helper: URL?,
+                            progress: @escaping @Sendable (Double) -> Void, isCancelled: @escaping @Sendable () -> Bool) -> BodyIndex? {
+        if let helper {
+            guard run(helper, f, photos: photos, scans: scans, progress: progress, isCancelled: isCancelled) else { return nil }
+            return BodyIndex.load(for: f, expectedCount: metas.count, kind: .images)
+        }
+        var shown = -1
+        return try? BodyIndex.build(f, metas, kind: .images, photos: photos, scans: scans, progress: { p in
+            guard Int(p * 100) != shown else { return }
+            shown = Int(p * 100)
+            progress(p)
+        }, isCancelled: isCancelled)
+    }
+
     /// A helper silent this long is stuck: Vision once hung on a semaphore with two readers running at once.
     static let stall: TimeInterval = 300
 

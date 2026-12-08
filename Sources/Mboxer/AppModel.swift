@@ -740,20 +740,9 @@ final class AppModel {
             var images = BodyIndex.load(for: f, expectedCount: metas.count, kind: .images)
             if images == nil {
                 await self?.setImageTextProgress(0, flag)
-                let report: @Sendable (Double) -> Void = { [weak self] p in Task { @MainActor in self?.setImageTextProgress(p, flag) } }
-                // In the helper, Vision's models leave memory when it quits (S-148); without one (snapshot builds), here.
-                if let helper = Self.imageTextHelper {
-                    if ImageTextHelper.run(helper, f, photos: photos, scans: scans, progress: report, isCancelled: { flag.cancelled }) {
-                        images = BodyIndex.load(for: f, expectedCount: metas.count, kind: .images)
-                    }
-                } else {
-                    var shown = -1
-                    images = try? BodyIndex.build(f, metas, kind: .images, photos: photos, scans: scans, progress: { p in
-                        guard Int(p * 100) != shown else { return }
-                        shown = Int(p * 100)
-                        report(p)
-                    }, isCancelled: { flag.cancelled })
-                }
+                images = ImageTextHelper.read(f, metas, photos: photos, scans: scans, helper: Self.imageTextHelper, progress: { [weak self] p in
+                    Task { @MainActor in self?.setImageTextProgress(p, flag) }
+                }, isCancelled: { flag.cancelled })
             }
             await self?.finishImageText(images, flag)
         }
