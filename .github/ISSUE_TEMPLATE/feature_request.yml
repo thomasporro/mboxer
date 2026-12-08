@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest an improvement to Mboxer or the mbox CLI
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Mboxer is intentionally **read-only and offline-first** (no live IMAP accounts, sending, or modifying `.mbox` files).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the workflow or problem you're trying to solve.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed idea
+      description: Optional — how do you picture this working in Mboxer?
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Message list & reader
+        - Search & Quick Find
+        - People & Attachments gallery
+        - Themes, shortcuts & localization
+        - mbox CLI & MCP server
+        - Export & macOS integrations
+        - Other

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Contributing & Translation Guide
+    url: https://github.com/thomasporro/mboxer/blob/main/CONTRIBUTING.md
+    about: Build, test, snapshot, and localization instructions.
+  - name: Architecture Overview
+    url: https://github.com/thomasporro/mboxer/blob/main/ARCHITECTURE.md
+    about: How MboxCore, Mboxer, MboxCLI, and MboxQuickLook fit together.

@@ -1,94 +1,250 @@
+<div align="center">
+
+<img src="docs/assets/icon.png" alt="Mboxer app icon" width="112" height="112" />
+
 # Mboxer
 
-Read-only viewer for large mbox files: Gmail Takeout, Apple Mail exports, Thunderbird folders and other mail apps.
-macOS 14 or later, Apple silicon and Intel. Free and open source (MIT).
+**A fast, read-only native macOS viewer and agent CLI for large email archives.**  
+Gmail Takeout · Apple Mail · Thunderbird · Standard `.mbox`
+
+[![CI](https://github.com/thomasporro/mboxer/actions/workflows/ci.yml/badge.svg)](https://github.com/thomasporro/mboxer/actions/workflows/ci.yml)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B%20(Apple%20Silicon%20%26%20Intel)-5856D6?logo=apple&logoColor=white)
+![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-34C759.svg)](LICENSE)
+
+[Install](#install) · [Tour](#tour) · [Features](#features) · [Agent CLI & MCP](#command-line-for-agents-mbox) · [Building](#building) · [Contributing](#contributing)
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.webp" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.webp" />
+  <img src="docs/assets/hero-light.webp" alt="Mboxer main window showing sidebar, left-column message list, and threaded conversation cards" width="100%" />
+</picture>
+
+</div>
+
+<br />
+
+Mboxer opens multi-gigabyte email archives straight from disk without importing them into Apple Mail or Thunderbird. It never modifies your archive, works offline, and ships with a token-efficient CLI and MCP server for AI agents.
+
+- **Read-only & offline by default** — Your archives stay untouched. HTML scripts and remote images are blocked unless you choose to load them.
+- **Built for gigabytes** — Memory-mapped scanning and an on-disk index open a cached 3.9 GB (21,000+ messages) Gmail Takeout in ~0.34 s.
+- **Native macOS experience** — Built with SwiftUI and AppKit for macOS 14+, with Liquid Glass on macOS 26, Finder Quick Look previews, Spotlight indexing, and on-device Apple Intelligence.
+- **Ready for AI agents** — The bundled `mbox` CLI and MCP server let Claude Code, Claude Desktop, Codex, and scripts search and read mail using minimal tokens.
+
+---
 
 ## Install
+
+### Homebrew (recommended)
 
 ```sh
 brew install --cask thomasporro/tap/mboxer
 ```
 
-This installs `Mboxer.app` and links the `mbox` command line. Or download `Mboxer.dmg` from
-[Releases](https://github.com/thomasporro/mboxer/releases) and drag the app to Applications.
+This installs `Mboxer.app` into `/Applications`, links the `mbox` command line into your `PATH`, and clears macOS download quarantine automatically.
 
-Mboxer is not signed with an Apple Developer ID or notarized. The Homebrew cask clears the download quarantine for you.
-From the dmg, the first double-click is refused: **right-click the app, choose Open, then Open again**, or run
-`xattr -dr com.apple.quarantine /Applications/Mboxer.app`. If macOS still blocks it, open System Settings ›
-Privacy & Security and click **Open Anyway**.
+### Direct download
 
-## What it does
+Download `Mboxer.dmg` from [Releases](https://github.com/thomasporro/mboxer/releases) and drag `Mboxer.app` to Applications.
 
-- Open an `.mbox` by double-clicking it in Finder, with **File › Open…** (⌘O), or by dragging it onto the window.
-  An Apple Mail export (a `Name.mbox` folder) opens the same way, or with Finder's Open With; a Thunderbird folder file
-  (`Inbox`, no extension) opens with File › Open. The window subtitle says where the mailbox came from ("From Gmail").
-  The file is never modified. The last mailbox reopens at launch.
-- The first open scans the file once and saves an index in
-  `~/Library/Application Support/Mboxer/Indexes`; later opens of the same unchanged file are instant.
-  A body-search index (about 100 MB for a 4 GB mailbox) is built in the background the first time.
-- Sidebar: Gmail labels (`X-Gmail-Labels`) or Thunderbird tags with counts; read, starred and deleted state from Thunderbird
-  (`X-Mozilla-Status`) and other mail apps (`Status:`). Messages deleted there but not compacted are under Deleted, not All Messages.
-- Search (centre of the title bar, ⌘F) works like Gmail: words match sender, recipients, subject, attachment names and
-  message text; `"exact phrase"`, `-exclude`, `OR`, and `from:` `to:` `cc:` `subject:` `label:` `category:` `in:inbox|sent|trash…`
-  `is:unread|read|starred|important` `has:attachment` `filename:pdf` `larger:5M` `smaller:` `after:2024/01/31` `before:`
-  `older_than:1y` `newer_than:7d`. The ⚙︎ button opens Gmail's search options form; quick filter chips above the list
-  (From, time, Has attachment, Unread, Starred, Important) edit the same query. While searching, sidebar badges show
-  match counts per label, matched words highlight in the reader body, and **Save Search…** (⌘S) saves frequent queries
-  under **Saved Searches** in the sidebar.
-- Sort with the menu above the list (or click a column header in the table). Sender names and short dates (time today, weekday
-  this week) keep the list readable; Gmail's built-in labels are hidden from rows, your own labels show as coloured tags.
-- Sidebar: Mailboxes (Inbox, Sent, Starred…), Categories and your Labels, each with counts.
-- **Settings** (⌘,): show emails formatted (HTML) or as plain text, two-line rows with a text preview, reader beside the list instead of below,
-  dark background for simple emails in Dark Mode, always load remote images, load sender pictures (Gravatar, else the company logo published via BIMI; off by default, cached in ~/Library/Caches/Mboxer/Avatars).
-- **Settings › List shows: One row per conversation** shows one row per Gmail thread with its message count; selecting
-  one shows every email as its own card (newest on top and open; click a card to open or close it).
-  Quoted history inside each email is folded behind •••. Single emails use the same glass card.
-  To/Cc/Bcc show names ("and 12 others"); click the line to see every recipient with their address. Export takes the whole conversation.
-- Reader shows headers (recipient names; hover for full addresses), HTML (scripts blocked; remote images
-  blocked until you click **Load Remote Images** for that message, or turn on **Settings › Always load remote images**) or plain text, pictures (including animated GIFs, inline or attached), forwarded emails (`message/rfc822`) as inline inset cards, calendar invitations (`.ics`) as event cards, Outlook `winmail.dat` files unpacked as ordinary attachments, digital signature badges (S/MIME and PGP), encrypted-email notices, and attachments: click one for Quick Look, use its arrow to save, or **Save All…**.
-- Use the export button in the reader header for the open message or conversation, or select messages and use **Export Selected** (⇧⌘E) to save one .eml per message; large exports run in the
-  background with progress and a Cancel button.
-- The status bar shows how many messages failed to parse.
-- **Settings › General › Theme**: System, Paper, Midnight, Nord, Solarized, Forest or Rose, each in light and dark.
-- **Settings › General › Language**: English or Italian (Italiano), or follow the system. More translations are welcome:
-  see [CONTRIBUTING.md](CONTRIBUTING.md).
+> [!NOTE]
+> **First launch from DMG (unsigned app):** Mboxer is free, open source, and not signed with an Apple Developer ID or notarized. The Homebrew cask clears download quarantine for you. If you installed from `Mboxer.dmg`, macOS will block the first double-click — **right-click `Mboxer.app`, choose Open, then click Open**, or run:
+> ```sh
+> xattr -dr com.apple.quarantine /Applications/Mboxer.app
+> ```
+> If macOS still blocks it, open **System Settings › Privacy & Security** and click **Open Anyway**.
+
+---
+
+## Tour
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/quick-find-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/assets/quick-find-light.webp" />
+        <img src="docs/assets/quick-find-light.webp" alt="Quick Find overlay (⌘K)" />
+      </picture>
+      <br />
+      <strong>Quick Find (⌘K)</strong><br />
+      <sub>Instant search across messages, threads, and people — or ask Apple Intelligence on macOS 26.</sub>
+    </td>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/search-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/assets/search-light.webp" />
+        <img src="docs/assets/search-light.webp" alt="Gmail-style search with filter chips, sidebar counts, and reader highlights" />
+      </picture>
+      <br />
+      <strong>Gmail-Style Search &amp; Saved Searches</strong><br />
+      <sub>Filter chips, per-label match badges, saved searches in the sidebar, and body highlights.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/trust-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/assets/trust-light.webp" />
+        <img src="docs/assets/trust-light.webp" alt="Sender verification badges (SPF, DKIM, DMARC) and delivery route hops" />
+      </picture>
+      <br />
+      <strong>Sender Verification &amp; Delivery Route</strong><br />
+      <sub>Inspect SPF, DKIM, and DMARC verdicts, every <code>Received</code> server hop, and optional online DNS re-checks.</sub>
+    </td>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/gallery-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/assets/gallery-light.webp" />
+        <img src="docs/assets/gallery-light.webp" alt="Attachments gallery grid with instant message preview" />
+      </picture>
+      <br />
+      <strong>Attachments Gallery &amp; On-Device OCR</strong><br />
+      <sub>Browse photos, PDFs, and files in one deduplicated grid with Quick Look, batch save, and searchable image text.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Features
+
+### Supported Archives
+
+| Source | How to open | Metadata preserved |
+| :--- | :--- | :--- |
+| **Gmail Takeout (`.mbox`, `.zip`, `.tgz`)** | Double-click, drag onto the window, or **File › Open…** (`⌘O`) | `X-Gmail-Labels` (Mailboxes, Categories, coloured Labels), threads |
+| **Apple Mail (`Name.mbox` folder)** | Double-click, Finder **Open With**, or drag onto the window | Source detection, read/flagged status, folders of mailboxes |
+| **Thunderbird (`Inbox`, no extension)** | **File › Open…** (`⌘O`) or open a folder of mailboxes | `X-Mozilla-Status` (read, starred, deleted), Thunderbird tags |
+| **Standard `.mbox` & other mail apps** | Double-click, drag, or **File › Open…** (`⌘O`) | `Status:` headers; uncompacted deleted mail stays under **Deleted** |
+
+- The first open scans the file once and saves a binary index in `~/Library/Application Support/Mboxer/Indexes`; subsequent opens of the unchanged file are near-instant.
+- A background body-search index (~100 MB for a 4 GB mailbox) and attachment-text index make full-text queries instant across tens of thousands of messages.
+- The last opened mailbox reopens automatically at launch, and the status bar reports any messages that failed to parse.
+
+### Search, Quick Find & OCR
+
+- **Search (`⌘F`)** matches sender, recipients, subject, attachment filenames, message bodies, document text (PDF, Word, RTF, CSV, plain text), and text inside photos and scanned PDFs via on-device **Vision OCR**.
+- **Quick Find (`⌘K`)** turns plain words into filters, lets you pick people with `@name`, jumps straight to messages or conversations, and highlights matched terms in the reader.
+- **Filter chips & Search Options** — Click the quick filter chips above the list (*From*, *Any Time*, *Has attachment*, *Unread*, *Starred*, *Important*) or the `⚙︎` button for Gmail's search form.
+- **Saved Searches (`⌘S`)** — Save frequent queries to the sidebar with live counts.
+
+<details>
+<summary><strong>Supported Gmail-style search operators</strong></summary>
+
+<br />
+
+| Operator | Example | Matches |
+| :--- | :--- | :--- |
+| `from:` `to:` `cc:` | `from:anna to:team` | Sender or recipient name / address |
+| `person:` | `person:anna` | Every address grouped under that person |
+| `subject:` | `subject:invoice` | Subject line |
+| `label:` `category:` | `label:Work category:updates` | Gmail label or category |
+| `in:` | `in:inbox` `in:sent` `in:trash` | Mailbox / folder |
+| `is:` | `is:unread` `is:starred` `is:important` | Read, starred, or important state |
+| `has:attachment` | `has:attachment` | Messages with attachments |
+| `filename:` | `filename:pdf` | Attachment name or extension |
+| `larger:` `smaller:` | `larger:5M smaller:50M` | Message size |
+| `after:` `before:` | `after:2024/01/31 before:2025/01/01` | Date range |
+| `older_than:` `newer_than:` | `older_than:1y newer_than:7d` | Relative date (`d`, `m`, `y`) |
+| `"…"` `-word` `OR` | `"kitchen quote" -draft OR final` | Exact phrase, exclusion, boolean OR |
+
+</details>
+
+### Reader, Conversations & Trust
+
+- **Conversations** (**Settings › List shows: One row per conversation**) groups Gmail threads with a message count and displays every email as an expandable glass card, with quoted history neatly folded behind `•••`.
+- **Rich email rendering** — Toggle HTML or plain text, dark backgrounds for simple emails in Dark Mode, two-line list previews, and side-by-side or stacked reader layouts (`⌘,`).
+- **Complex mail handled natively** — Inline images and animated GIFs, forwarded messages (`message/rfc822`) as inset cards, calendar invitations (`.ics`) as event cards, Outlook `winmail.dat` (TNEF) unpacked as normal attachments, S/MIME and PGP signature badges, and encrypted-email notices.
+- **Sender verification & route** — Click a sender's status badge to inspect `SPF`, `DKIM`, and `DMARC` results recorded on arrival, trace every `Received` hop with delays and TLS indicators, or optionally enable **Check senders online** (off by default) to re-verify DKIM keys and DMARC policies via DNS.
+- **Privacy controls** — Remote images are blocked until you click **Load Remote Images** (or opt in globally in Settings). Optional sender pictures (Gravatar / BIMI logos) are off by default and cached locally in `~/Library/Caches/Mboxer/Avatars`.
+
+### People, Attachments & Export
+
+- **People** — Lists everyone in the mailbox with sent/received counts and a per-year activity chart. Multiple email addresses for the same person are grouped automatically, with split, merge, and undo support.
+- **Attachments Gallery** — A deduplicated visual grid of photos, documents, and other files across the mailbox. Navigate with arrow keys, preview with **Quick Look** (`Space`), and save one or all files.
+- **Export (`⇧⌘E`)** — Export single messages, full conversations, or multi-selections as `.eml`, `.mbox`, or paginated `.pdf` files. Large exports run in the background with progress and cancel support.
+
+### On-Device Intelligence & Native macOS
+
+- **Apple Intelligence (macOS 26)** — Summarise long conversations or ask questions across your archive or a single thread with inline citations, running 100% on-device via `FoundationModels` (can be turned off in **Settings › General**).
+- **System integrations** — Finder **Quick Look** preview extension for `.mbox` files, **Spotlight** indexing, and custom `mboxer://` deep links.
+- **Themes, Dock icon & shortcuts** — Choose from 7 themes (*System*, *Paper*, *Midnight*, *Nord*, *Solarized*, *Forest*, *Rose*) in light and dark mode, pick a Dock icon colour, and remap keyboard shortcuts in **Settings › Shortcuts**.
+- **Languages** — English and Italian (*Italiano*), following your Mac's language settings or overridden per-app in **Settings › General › Language**. More translations are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md#translating).
+
+---
 
 ## Command line for agents (`mbox`)
 
-`mbox` lets Claude Code, Codex or a script read your mailboxes with few tokens: search with the same Gmail-style queries,
-read messages and conversations without quoted history, read attachment text (PDF, Word, text, and photos or scans via
-OCR), list every attachment (`files`), check whether a sender is genuine (`trust`), count, list people and invitations,
-export, manage saved searches, and list or delete the app's indexes (`indexes`). It never changes a mailbox and uses the
-app's indexes. It also opens Takeout `.zip`/`.tgz` archives directly.
+`mbox` lets Claude Code, Claude Desktop, Codex, or shell scripts query your mailboxes in very few tokens. It shares Mboxer's cached indexes, never modifies a mailbox, and opens Gmail Takeout `.zip`/`.tgz` archives directly.
 
 ```sh
-scripts/install-cli.sh          # links ~/.local/bin/mbox (Homebrew already links it)
-mbox help                       # every command, one line each
-mbox search from:anna has:attachment --limit 5
-mbox show 1832                  # short headers + text; quoted history and long links cut
-mbox open 1832                  # show that message in the app
+scripts/install-cli.sh                              # links ~/.local/bin/mbox (Homebrew already links it)
+mbox help                                           # every command, one line each
+mbox search from:anna has:attachment --limit 5      # Gmail-style search, compact TSV output
+mbox show 1832                                      # headers + clean body (quotes & long links trimmed)
+mbox thread 1832                                    # full conversation, oldest first
+mbox files invoice --kind document                  # list attachments across the archive
+mbox att 1832 1                                     # extract text from PDF, Word, text, or OCR photos
+mbox trust 1832                                     # SPF/DKIM/DMARC verdict and delivery hops
+mbox open 1832                                      # jump straight to that message in Mboxer.app
 ```
 
-It reads the mailbox last opened in the app unless you pass `--box <path or name>` or set `MBOX`. Agents learn it from
-`.agents/skills/mbox/SKILL.md` (copy it to `~/.claude/skills/mbox/` to use it from any folder). For Claude Desktop:
-`claude mcp add --scope user mbox -- /Applications/Mboxer.app/Contents/Helpers/mbox mcp`.
+By default, `mbox` reads the mailbox last opened in the app; pass `--box <path or name>` or set `MBOX` to target another archive.
+
+### MCP server & agent skill
+
+- **Claude Code / Claude Desktop (MCP):**
+  ```sh
+  claude mcp add --scope user mbox -- /Applications/Mboxer.app/Contents/Helpers/mbox mcp
+  ```
+- **Agent skill:** Agents learn every `mbox` command from [`.agents/skills/mbox/SKILL.md`](.agents/skills/mbox/SKILL.md) (copy it to `~/.claude/skills/mbox/` to make it available from any folder).
+
+<details>
+<summary><strong>All <code>mbox</code> commands</strong></summary>
+
+<br />
+
+| Group | Commands |
+| :--- | :--- |
+| **Find** | `search`, `count`, `stats`, `labels`, `people`, `info`, `boxes` |
+| **Read** | `show`, `thread`, `atts`, `att` (PDF/Word/text/OCR), `links`, `headers`, `raw`, `events` |
+| **Inspect & Indexes** | `files`, `trust`, `indexes`, `indexes rm` |
+| **Export & App** | `save`, `export` (`.eml` or `.mbox`), `saved list\|add\|rename\|rm\|run`, `open`, `mcp` |
+
+</details>
+
+---
 
 ## Building
 
+Requires **Xcode 26 or later** (macOS 26 SDK, Swift 6). The built app runs on **macOS 14 and later** (Apple Silicon and Intel). There is no `.xcodeproj` — everything builds from the command line via Swift Package Manager.
+
 ```sh
-./build.sh          # -> dist/Mboxer.app (universal) and dist/Mboxer.dmg
-swift test          # parser and index tests
-swift run -c release mboxcheck <file.mbox> --labels   # CLI check: counts only, no bodies
-swift run -c release mbox --box <file.mbox> help       # the agent CLI without installing
+./build.sh                                          # -> dist/Mboxer.app (universal) and dist/Mboxer.dmg
+swift test                                          # unit tests (MboxCore and MboxCLI)
+scripts/snap.sh                                     # light & dark window snapshots to /tmp/Mboxer-shots
+tools/grid-lint.sh                                  # verify 4 pt spacing grid
+tools/strings.sh                                    # check localization completeness
+swift run -c release mboxcheck <file.mbox> --labels # fast CLI check: counts only, no bodies
+swift run -c release mbox --box <file.mbox> help    # run the agent CLI without installing
 ```
 
-Icon: `Icon/AppIcon.icon` (Icon Composer file, SVG layers). `tools/make_icon.sh` compiles it to `Resources/Assets.car` and `Resources/AppIcon.icns` (`build.sh` runs it when the icon changed); `tools/icon_review.sh` renders every look into one contact sheet. `tools/icon_variants.sh` renders the Dock colours picked in Settings › General into `Resources/AppIconVariants`.
+- **Architecture:** See [ARCHITECTURE.md](ARCHITECTURE.md) for how `MboxCore`, `Mboxer`, `MboxCLI`, and `MboxQuickLook` fit together.
+- **App Icon:** Source lives in [`Icon/AppIcon.icon`](Icon/AppIcon.icon) (Icon Composer format with SVG layers). `tools/make_icon.sh` compiles it to `Resources/Assets.car` and `Resources/AppIcon.icns` (`build.sh` runs it automatically when changed); `tools/icon_review.sh` renders every look into a contact sheet; `tools/icon_variants.sh` generates the Dock colour variants in `Resources/AppIconVariants`.
+
+---
 
 ## Contributing
 
-Build, test, translation and release steps are in [CONTRIBUTING.md](CONTRIBUTING.md). The Homebrew cask and how to
-publish it are in [packaging/homebrew](packaging/homebrew/README.md).
+Bug reports, feature ideas, pull requests, and translations are all welcome:
+
+- Build, test, snapshot, localization, and release steps: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Homebrew tap & cask publishing: [packaging/homebrew/README.md](packaging/homebrew/README.md)
+- Security & privacy policy: [SECURITY.md](SECURITY.md)
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Bundled third-party material: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+MIT — see [LICENSE](LICENSE). Bundled third-party notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
