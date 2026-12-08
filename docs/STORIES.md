@@ -1739,8 +1739,11 @@ Status: done
 ### S-142 `mbox` knows what the app learned since M8
 As an agent, I can reach every feature the app gained since the CLI was written, through `mbox` and its MCP server.
 Acceptance:
-- [test] New commands and MCP tools have tests; `mbox help` and .agents/skills/mbox/SKILL.md list them.
-Status: in progress
+- [test] `mbox files` lists the Attachments page (by kind, once per file); `mbox trust` gives the sender verdict and
+  route; `mbox indexes` lists and (with --yes) deletes indexes; `--box takeout.zip` opens the archive's mailbox;
+  `mbox att` reads photos and scans by OCR.
+- [test] The MCP server serves them (it lists `Commands.all`); `mbox help` and .agents/skills/mbox/SKILL.md list them.
+Status: done
 
 ### S-143 Anyone can install Mboxer with Homebrew
 As a Mac user, I run `brew install --cask thomasporro/tap/mboxer` and get Mboxer.app and the `mbox` command; the

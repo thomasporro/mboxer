@@ -10,7 +10,7 @@ extension Commands {
                 params: [id, limit(10), quotes, links, max(1500)], example: "mbox thread 1832", run: runThread),
         Command(name: "atts", summary: "List a message's attachments: n name type size.",
                 params: [id], example: "mbox atts 1832", run: runAtts),
-        Command(name: "att", summary: "Print an attachment's text: pdf, docx, doc, rtf, odt, txt, csv, html, ics, eml.",
+        Command(name: "att", summary: "Print an attachment's text: pdf, docx, doc, rtf, odt, txt, csv, html, ics, eml; photos and scans are read with OCR.",
                 params: [id, pos("n", "attachment number from atts", kind: .integer), max(6000), from, links],
                 example: "mbox att 1832 1", run: runAtt),
         Command(name: "links", summary: "List the links `show` shortened, by number.",
@@ -123,7 +123,8 @@ extension Commands {
         let m = try box.meta(try a.required("id", example: "mbox att 1832 1"))
         let (part, n) = try attachment(box, m, try a.required("n", example: "mbox att 1832 1"))
         var r = Readable(text: "")
-        guard let text = TextRender.attachmentText(part, try textOptions(a), &r) else {
+        // Photos and scanned PDFs: their text, recognised on this Mac (as the app's search does, S-099).
+        guard let text = TextRender.attachmentText(part, try textOptions(a), &r) ?? part.recognizedText else {
             throw CLIError.invalid("\(part.displayName) (\(part.mimeType)) has no text to read. Save it: mbox save \(m.id) --att \(n) --to ~/Downloads")
         }
         let (body, cut) = TextRender.clip(text, max: try a.int("max", default: 6000), from: try a.int("from", default: 0))
