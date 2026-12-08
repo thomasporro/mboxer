@@ -1,14 +1,40 @@
 import MboxCore
 import SwiftUI
 
-// Settings › Reading and Settings › Privacy.
+// Settings › Reading, Attachments, Privacy and Storage.
 
 struct ReadingSettings: View {
+    @AppStorage("groupThreads") private var groupThreads = false
+    @AppStorage("twoLineRows") private var twoLineRows = false
+    @AppStorage("readerOnRight") private var readerOnRight = false
     @AppStorage("preferPlainText") private var preferPlainText = false
     @AppStorage("darkSimpleEmails") private var darkSimpleEmails = true
 
     var body: some View {
         Form {
+            Section {
+                Picker(selection: $groupThreads) {
+                    Text("Messages").tag(false)
+                    Text("Conversations").tag(true)
+                } label: { SettingLabel("Show", "bubble.left.and.bubble.right", .green) }
+                .settingHighlight("groupThreads")
+                Picker(selection: $twoLineRows) {
+                    Text("Compact").tag(false)
+                    Text("With Preview").tag(true)
+                } label: { SettingLabel("Rows", "list.bullet.rectangle", .orange) }
+                .settingHighlight("twoLineRows")
+                Picker(selection: $readerOnRight) {
+                    Label("Below the List", systemImage: "rectangle.split.1x2").tag(false)
+                    Label("Right of the List", systemImage: "rectangle.split.2x1").tag(true)
+                } label: { SettingLabel("Reader", "rectangle.split.2x1", .indigo) }
+                .settingHighlight("readerOnRight")
+            } header: {
+                Text("Message List")
+            } footer: {
+                Text(groupThreads ? "One row per conversation; selecting it shows every email in the thread."
+                                  : "One row per email. Drag the divider between the list and the reader to resize them.")
+                    .settingsFooter()
+            }
             Section {
                 Picker(selection: $preferPlainText) {
                     Text("Formatted").tag(false)
@@ -17,6 +43,8 @@ struct ReadingSettings: View {
                 .settingHighlight("preferPlainText")
                 Toggle(isOn: $darkSimpleEmails) { SettingLabel("Dark background for simple emails", "moon.fill", .indigo) }
                     .settingHighlight("darkSimpleEmails")
+            } header: {
+                Text("Emails")
             } footer: {
                 Text("Plain text skips the sender's layout, colours and images. In Dark Mode, emails that are mostly text are shown light-on-dark; designed newsletters keep their own colours.")
                     .settingsFooter()
@@ -27,49 +55,26 @@ struct ReadingSettings: View {
     }
 }
 
-struct PrivacySettings: View {
-    @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
-    @AppStorage("loadAvatars") private var loadAvatars = false
-    @AppStorage(OnlineCheck.key) private var checkOnline = false
-    @AppStorage(SpotlightIndexer.enabledKey) private var showInSpotlight = true
+struct AttachmentsSettings: View {
     @AppStorage(AppModel.imageTextKey) private var imageText = true
     @AppStorage(MimePart.everyLanguageKey) private var everyLanguage = false
     @AppStorage(AppModel.scanTextKey) private var scanText = true
     private var reading: Bool { imageText || scanText }
     @AppStorage(AppModel.galleryKey) private var gallery = false
-    @State private var indexSize: Int64 = 0
-    @State private var stored: [IndexStore.Stored] = []
-    @State private var pictureSize: Int64 = 0
 
     /// What is read changed: forget the text read so far and read again with the new choice (nothing, if all off).
     private func rereadImageText() {
         Workspace.shared.models.forEach { $0.stopImageText() }
         IndexStore.deleteImageText()
         Workspace.shared.models.forEach { $0.startImageText() }
-        refresh()
     }
 
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: $alwaysLoadRemoteImages) { SettingLabel("Load remote images", "photo.badge.arrow.down", .blue) }
-                    .settingHighlight("remoteImages")
-                Toggle(isOn: $loadAvatars) { SettingLabel("Load sender pictures", "person.crop.circle", .teal) }
-                    .settingHighlight("loadAvatars")
-                Toggle(isOn: $checkOnline) { SettingLabel("Check senders online", "checkmark.seal", .green) }
-                    .settingHighlight("onlineCheck")
-            } header: {
-                Text("Internet")
-            } footer: {
-                Text("Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos. Checking senders online looks up each sender’s signing key and DMARC policy in DNS, so their domain can see the lookup.")
-                    .settingsFooter()
-            }
-            Section {
                 Toggle(isOn: $gallery) { SettingLabel("Show attachments gallery", "photo.on.rectangle.angled", .blue) }
                     .onChange(of: gallery) { _, on in Workspace.shared.models.forEach { $0.galleryChanged(on) } }
                     .settingHighlight("gallery")
-            } header: {
-                Text("Attachments")
             } footer: {
                 Text("The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Finding words in photos and scans needs it.")
                     .settingsFooter()
@@ -100,17 +105,58 @@ struct PrivacySettings: View {
                      : "Text is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read, using up to about 500 MB of memory while reading, freed when reading ends.")
                     .settingsFooter()
             }
+        }
+        .formStyle(.grouped)
+        .toggleStyle(.switch)
+    }
+}
+
+struct PrivacySettings: View {
+    @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
+    @AppStorage("loadAvatars") private var loadAvatars = false
+    @AppStorage(OnlineCheck.key) private var checkOnline = false
+
+    var body: some View {
+        Form {
             Section {
-                Toggle(isOn: $showInSpotlight) { SettingLabel("Show emails in Spotlight", "magnifyingglass", .gray) }
-                    .onChange(of: showInSpotlight) { _, on in if !on { SpotlightIndexer.removeAll() } }
-                    .settingHighlight("spotlight")
+                Toggle(isOn: $alwaysLoadRemoteImages) { SettingLabel("Load remote images", "photo.badge.arrow.down", .blue) }
+                    .settingHighlight("remoteImages")
+                Toggle(isOn: $loadAvatars) { SettingLabel("Load sender pictures", "person.crop.circle", .teal) }
+                    .settingHighlight("loadAvatars")
+                Toggle(isOn: $checkOnline) { SettingLabel("Check senders online", "checkmark.seal", .green) }
+                    .settingHighlight("onlineCheck")
+            } header: {
+                Text("Internet")
             } footer: {
-                Text(showInSpotlight
-                     ? "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added."
-                     : "Turning this on adds each mailbox to Spotlight the next time you open it.")
+                Text("Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos. Checking senders online looks up each sender’s signing key and DMARC policy in DNS, so their domain can see the lookup.")
                     .settingsFooter()
             }
-            Section("Stored on This Mac") {
+        }
+        .formStyle(.grouped)
+        .toggleStyle(.switch)
+    }
+}
+
+struct StorageSettings: View {
+    @State private var indexSize: Int64 = 0
+    @State private var stored: [IndexStore.Stored] = []
+    @State private var pictureSize: Int64 = 0
+
+    var body: some View {
+        Form {
+            Section {   // first: the mailbox rows below can run long
+                LabeledContent {
+                    Button("Clear") {
+                        AvatarStore.shared.clearCache()
+                        refresh()
+                    }
+                    .disabled(pictureSize == 0)
+                } label: {
+                    SettingLabel("Sender pictures", "photo.stack", .gray, detail: size(pictureSize))
+                }
+                .settingHighlight("pictureCache")
+            }
+            Section {
                 LabeledContent {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([IndexStore.directory]) }
                 } label: {
@@ -135,20 +181,9 @@ struct PrivacySettings: View {
                         .help(s.path)
                     }
                 }
-                LabeledContent {
-                    Button("Clear") {
-                        AvatarStore.shared.clearCache()
-                        refresh()
-                    }
-                    .disabled(pictureSize == 0)
-                } label: {
-                    SettingLabel("Sender pictures", "photo.stack", .gray, detail: size(pictureSize))
-                }
-                .settingHighlight("pictureCache")
             }
         }
         .formStyle(.grouped)
-        .toggleStyle(.switch)
         .onAppear(perform: refresh)
     }
 

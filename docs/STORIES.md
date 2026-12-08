@@ -1859,6 +1859,27 @@ UX (2026-12-09):
   `filename:` and `has:`); README row "Document type: PDF, Text Document, Spreadsheet, Presentation, Plain Text"
 - Access: typed text only; nothing new to focus
 
+### S-151 Settings grouped by area
+As the user, I open Settings and find each setting on the page named for its area, not mixed into General or Privacy.
+Screens: settings (MBOXER_SETTINGS=general, appearance, reading, attachments, privacy, storage)
+Acceptance:
+- [snap] Sidebar: General, Appearance, Reading, Attachments, Privacy, Storage, Shortcuts, About.
+- [snap] General: Language, Use Apple Intelligence, Show emails in Spotlight. Appearance: Appearance, Theme, App icon,
+  Text size. Reading: Message List (Show, Rows, Reader) and Emails (Show emails as, Dark background for simple emails).
+  Attachments: Show attachments gallery, Photos and Scans. Privacy: Internet only. Storage: Sender pictures, then
+  Mailbox indexes with a row per mailbox.
+- [self] Settings search lists each setting under its new page; "Remote images blocked" and "Check senders online"
+  still open Privacy; the Attachments page's "turn on" link opens Settings › Attachments with the gallery ringed.
+Status: done (no setting keys changed, so nothing resets; "Storage" and "Emails" added to en and it.)
+UX (2026-12-09):
+- Flow: ⌘, -> sidebar page by area -> change the setting in place; or type in Settings search -> pick a result -> its
+  page opens with the row ringed
+- Surface: sidebar pages in the Settings window (a place people come back to); no new modals
+- States: Storage with many mailboxes scrolls, Sender pictures stays on top; Apple Intelligence section hidden where
+  the Mac can't run it (unchanged)
+- Words: page titles "Appearance", "Attachments", "Storage"; section "Emails"; no section header repeats its page title
+- Access: sidebar reached with arrow keys; VoiceOver reads page titles as in the sidebar
+
 ## Later
 - Local tags and notes in a file beside the mailbox: three leaders have them, but they change the read-only brief; waiting on the user.
 - Wildcards and searching any header: few people ask for them.

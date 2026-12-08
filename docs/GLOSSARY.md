@@ -51,6 +51,7 @@
 | People | The sidebar page listing every person in the mailbox with message counts | Contacts, Correspondents, Address Book |
 | Show Messages | Search all mail for one person's messages, from or to them | Filter, View Mail |
 | Settings search | The field at the top of the Settings sidebar; it lists matching settings by page | Filter, Find |
+| Settings pages | General, Appearance, Reading, Attachments, Privacy, Storage, Shortcuts, About: one page per area. Privacy holds only what reaches the internet; Storage what Mboxer keeps on this Mac | Preferences, tabs |
 | Quick Find | The ⌘K box over the window: open an email, search the mailbox with its words as filters, or ask Apple Intelligence | command palette, Spotlight, ask sheet |
 | Ask (conversation) | The question field in a conversation's header; answers from its emails only, citing them | chat, Ask sheet |
 | Check senders online | Setting that checks each email's DKIM signature again with the key published now, and reads the DMARC policy | verify online, live check |

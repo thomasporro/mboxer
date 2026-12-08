@@ -96,7 +96,7 @@ struct GalleryView: View {
                 Text("See every photo and document in this mailbox in one place. The list is made once and kept on this Mac.")
             } actions: {
                 Button("Turn On in Settings…") {
-                    SettingsRequest.shared.show("privacy", highlight: "gallery")
+                    SettingsRequest.shared.show("attachments", highlight: "gallery")
                     openSettings()
                 }
             }

@@ -572,3 +572,5 @@
 "Delete the index of “%@”?" = "Delete the index of “%@”?";
 "Its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "Its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.";
 "The mailbox closes and its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "The mailbox closes and its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.";
+"Storage" = "Storage";
+"Emails" = "Emails";

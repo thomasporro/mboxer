@@ -44,31 +44,37 @@ private struct SettingsPage: Identifiable {
 
     static let all = [
         SettingsPage(id: "general", title: "General", symbol: "gearshape.fill", color: .gray, settings: [
-            Setting(id: "appearance", title: "Appearance", also: ["Light", "Dark", "System", "Theme"]),
+            Setting(id: "language", title: "Language", also: ["Language", "Translation", "Italian", "Italiano", "English", "Lingua"]),
+            Setting(id: "appleIntelligence", title: "Use Apple Intelligence", also: ["AI", "Summarise", "Ask", "Quick Find"]),
+            Setting(id: "spotlight", title: "Show emails in Spotlight", also: ["Search", "Index"]),
+        ]),
+        SettingsPage(id: "appearance", title: "Appearance", symbol: "circle.lefthalf.filled", color: .blue, settings: [
+            Setting(id: "lightDark", title: "Appearance", also: ["Light", "Dark", "System", "Theme"]),
             Setting(id: "theme", title: "Theme", also: ["Colour", "Color", "Accent", "Palette", "Paper", "Midnight", "Nord", "Solarized", "Forest", "Rose"]),
             Setting(id: "appIcon", title: "App icon", also: ["Dock", "Icon", "Color", "Colour"]),
             Setting(id: "textSize", title: "Text size", also: ["Font", "Bigger", "Smaller", "Zoom"]),
-            Setting(id: "groupThreads", title: "Show messages or conversations", also: ["Threads", "Group"]),
+        ]),
+        SettingsPage(id: "reading", title: "Reading", symbol: "envelope.open.fill", color: .cyan, settings: [
+            Setting(id: "groupThreads", title: "Show messages or conversations", also: ["Threads", "Group", "Message List"]),
             Setting(id: "twoLineRows", title: "Message list rows", also: ["Compact", "Preview"]),
             Setting(id: "readerOnRight", title: "Reader position", also: ["Below", "Right", "Layout", "Split"]),
-            Setting(id: "language", title: "Language", also: ["Language", "Translation", "Italian", "Italiano", "English", "Lingua"]),
-            Setting(id: "appleIntelligence", title: "Use Apple Intelligence", also: ["AI", "Summarise", "Ask", "Quick Find"]),
-        ]),
-        SettingsPage(id: "reading", title: "Reading", symbol: "envelope.open.fill", color: .blue, settings: [
             Setting(id: "preferPlainText", title: "Show emails as", also: ["Plain text", "Formatted", "HTML"]),
             Setting(id: "darkSimpleEmails", title: "Dark background for simple emails", also: ["Dark Mode"]),
         ]),
-        SettingsPage(id: "privacy", title: "Privacy", symbol: "hand.raised.fill", color: .indigo, settings: [
-            Setting(id: "remoteImages", title: "Load remote images", also: ["Tracking", "Pictures"]),
-            Setting(id: "loadAvatars", title: "Load sender pictures", also: ["Gravatar", "BIMI", "Avatars", "Logos"]),
-            Setting(id: "onlineCheck", title: "Check senders online", also: ["DKIM", "DMARC", "Signature", "Verified", "DNS"]),
+        SettingsPage(id: "attachments", title: "Attachments", symbol: "paperclip", color: .orange, settings: [
             Setting(id: "gallery", title: "Show attachments gallery", also: ["Attachments", "Photos", "Documents", "Files"]),
             Setting(id: "imageText", title: "Find words in photos", also: ["OCR", "Recognize", "Text", "Images", "Pictures"]),
             Setting(id: "scanText", title: "Find words in scanned documents", also: ["OCR", "Recognize", "Text", "Scans", "Scanned", "PDF"]),
             Setting(id: "everyLanguage", title: "Read every language", also: ["OCR", "Alphabet", "Chinese", "Japanese", "Arabic", "Cyrillic", "Greek"]),
-            Setting(id: "spotlight", title: "Show emails in Spotlight", also: ["Search", "Index"]),
-            Setting(id: "indexes", title: "Mailbox indexes", also: ["Storage", "Disk", "Show in Finder"]),
+        ]),
+        SettingsPage(id: "privacy", title: "Privacy", symbol: "hand.raised.fill", color: .indigo, settings: [
+            Setting(id: "remoteImages", title: "Load remote images", also: ["Tracking", "Pictures", "Internet"]),
+            Setting(id: "loadAvatars", title: "Load sender pictures", also: ["Gravatar", "BIMI", "Avatars", "Logos"]),
+            Setting(id: "onlineCheck", title: "Check senders online", also: ["DKIM", "DMARC", "Signature", "Verified", "DNS"]),
+        ]),
+        SettingsPage(id: "storage", title: "Storage", symbol: "internaldrive.fill", color: .gray, settings: [
             Setting(id: "pictureCache", title: "Sender pictures", also: ["Cache", "Clear", "Storage"]),
+            Setting(id: "indexes", title: "Mailbox indexes", also: ["Storage", "Disk", "Show in Finder", "Delete"]),
         ]),
         SettingsPage(id: "shortcuts", title: "Shortcuts", symbol: "keyboard.fill", color: .teal, settings:   // S-135
             Shortcuts.all.map { Setting(id: "shortcut.\($0.id)", verbatim: $0.title, also: [$0.menu, "Shortcut", "Keyboard", "Keys"]) }),
@@ -118,8 +124,11 @@ struct SettingsView: View {
             ScrollViewReader { proxy in
                 Group {
                     switch page.id {
+                    case "appearance": AppearanceSettings()
                     case "reading": ReadingSettings()
+                    case "attachments": AttachmentsSettings()
                     case "privacy": PrivacySettings()
+                    case "storage": StorageSettings()
                     case "shortcuts": ShortcutsSettings()
                     case "about": AboutSettings()
                     default: GeneralSettings()
