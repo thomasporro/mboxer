@@ -297,7 +297,7 @@ struct Sidebar: View {
             get: {
                 if model.showPeople { return Self.people }
                 if model.page == .attachments { return Self.attachments }
-                if let saved = model.activeSavedSearch { return Self.savedPrefix + saved.id.uuidString }
+                if let saved = model.activeSavedSearch { return saved.savedTag }
                 if let y = model.selectedYear { return Self.yearPrefix + String(y) }
                 return model.selectedLabel.isEmpty ? Self.all : model.selectedLabel
             },
@@ -340,11 +340,11 @@ struct Sidebar: View {
             }
             if !model.savedSearches.isEmpty {
                 Section("Saved Searches") {
-                    ForEach(model.savedSearches) { s in
+                    ForEach(model.savedSearches, id: \.savedTag) { s in
                         Label(s.name, systemImage: "magnifyingglass")
                             .lineLimit(1)
                             .help(s.label.isEmpty ? s.query : "\(s.query) — in \(s.label)")
-                            .tag(Optional(Self.savedPrefix + s.id.uuidString))
+                            .tag(Optional(s.savedTag))
                             .contextMenu {
                                 Button("Rename…") { model.savedSearchSheet = .rename(s) }
                                 Divider()
@@ -441,6 +441,7 @@ struct Reader: View {
 // The sidebar List selects rows by their ForEach id, so rows outside the label list use their selection tag as id.
 private extension Int { var yearTag: String { Sidebar.yearPrefix + String(self) } }
 private extension URL { var boxTag: String { Sidebar.boxPrefix + path } }
+private extension SavedSearch { var savedTag: String { Sidebar.savedPrefix + id.uuidString } }
 
 /// ⌘F puts the cursor in the toolbar search field, as Mail's mailbox search (S-081).
 private struct SearchFocus: ViewModifier {
