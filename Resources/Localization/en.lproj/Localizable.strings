@@ -144,8 +144,10 @@
 /* GalleryView.swift */
 " " = " ";
 "All" = "All";
+"All Types" = "All Types";
 "Attachments Are Off" = "Attachments Are Off";
 "Copy these files to a folder, each dated like its email" = "Copy these files to a folder, each dated like its email";
+"Document Type" = "Document Type";
 "Documents" = "Documents";
 "Finding attachments %lld%%" = "Finding attachments %lld%%";
 "Kind" = "Kind";
@@ -154,13 +156,19 @@
 "No email in this mailbox has photos or documents attached." = "No email in this mailbox has photos or documents attached.";
 "No email that matches the search has one." = "No email that matches the search has one.";
 "Other" = "Other";
+"PDF (%lld)" = "PDF (%lld)";
 "Photos" = "Photos";
+"Plain Text (%lld)" = "Plain Text (%lld)";
+"Presentation (%lld)" = "Presentation (%lld)";
 "Quick Look" = "Quick Look";
 "Save %@…" = "Save %@…";
 "Save %lld Files…" = "Save %lld Files…";
 "Save All…" = "Save All…";
 "Save to Folder…" = "Save to Folder…";
 "See every photo and document in this mailbox in one place. The list is made once and kept on this Mac." = "See every photo and document in this mailbox in one place. The list is made once and kept on this Mac.";
+"Show only one type of document" = "Show only one type of document";
+"Spreadsheet (%lld)" = "Spreadsheet (%lld)";
+"Text Document (%lld)" = "Text Document (%lld)";
 "Turn On in Settings…" = "Turn On in Settings…";
 "^[%lld file](inflect: true)" = "^[%lld file](inflect: true)";
 

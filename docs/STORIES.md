@@ -1806,6 +1806,38 @@ UX (2026-12-08, the language trade-off made a choice):
 - Words: "Read every language"; footer says off reads your Mac's languages and English, on costs about 300 MB more while reading
 - Access: a standard Toggle, found by Settings search as OCR, Alphabet, Chinese, Japanese, Arabic, Cyrillic, Greek
 
+## M22 Find a document by its type (user request, 2026-12-09)
+
+### S-149 Show only one type of document
+As the user, I pick Documents on the Attachments page, then PDF, and see only the PDFs.
+Screens: gallery-documents
+Acceptance:
+- [snap] With Documents picked, a Document Type menu sits beside the kind picker, on "All Types"; with All, Photos or
+  Other it is hidden.
+- [snap] The menu lists only the types this mailbox has, in a fixed order (PDF, Text Document, Spreadsheet,
+  Presentation, Plain Text), each with its file count; picking one narrows the grid and the file count above it.
+- [self] Types come from the file name: .pdf PDF; .doc .docx .odt .rtf .pages Text Document; .xls .xlsx .ods .csv
+  .numbers Spreadsheet; .ppt .pptx .odp .key Presentation; any other document (.txt, text/* without a known
+  extension) Plain Text.
+- [self] Picking another kind resets the type to All Types; search still narrows within the type; Save All saves
+  only what is shown.
+- [snap] `gallery-narrow`: both controls fit at the window's minimum width (the kind picker turns into a menu first).
+Status: done (`GalleryItem.documentType` from the extension; the MIME type isn't saved, so an extensionless document is
+  Plain Text, `shortcut:` note in Gallery.swift. .odp now counts as a document (caches built before keep it in Other
+  until the mailbox changes). Snapshot `gallery-documents`, also at 900 pt; GalleryTests cover the types.)
+UX (2026-12-09):
+- Flow: Attachments page -> kind picker: Documents -> Document Type menu appears beside it -> pick PDF -> grid and
+  count show PDFs only -> pick All Types, or another kind, to see everything again
+- Surface: inline pop-up menu in the page header, next to the kind picker (changes one value on screen); no popover,
+  no new sidebar entries
+- States: empty: a type is listed only when the mailbox has one, so "No Attachments Found" shows only when the search
+  leaves none of that type (existing words); loading: hidden while "Finding attachments" runs; too much: menu items
+  are short words plus counts, no truncation
+- Words: menu label "Document Type" (hidden, read by VoiceOver), items "All Types", "PDF (124)", "Text Document (31)",
+  "Spreadsheet (12)", "Presentation (4)", "Plain Text (9)"; tooltip "Show only one type of document"
+- Access: Tab reaches it with Full Keyboard Access, Space opens it, arrow keys pick; VoiceOver reads
+  "Document Type, All Types, pop-up button"; type is a word, never only an icon or color
+
 ## Later
 - Local tags and notes in a file beside the mailbox: three leaders have them, but they change the read-only brief; waiting on the user.
 - Wildcards and searching any header: few people ask for them.

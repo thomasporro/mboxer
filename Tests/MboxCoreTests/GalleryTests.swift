@@ -22,8 +22,24 @@ struct GalleryTests {
         #expect(all.filter { $0.kind == .photo }.count == 7)
         #expect(Set(all.filter { $0.kind == .document }.map(\.name)) == ["Quote kitchen.pdf", "budget.xlsx", "notes.txt", "Invoice 1042.pdf"])
         #expect(all.filter { $0.kind == .other }.map(\.name) == ["archive.zip"])
+        #expect(Dictionary(uniqueKeysWithValues: all.filter { $0.kind == .document }.map { ($0.name, $0.documentType) })
+                == ["Quote kitchen.pdf": .pdf, "budget.xlsx": .spreadsheet, "notes.txt": .plainText, "Invoice 1042.pdf": .pdf])
+        #expect(all.filter { $0.kind != .document }.allSatisfy { $0.documentType == nil })
         #expect(Gallery.load(for: f, expectedCount: metas.count) == all)   // saved beside the index
         IndexStore.delete(of: [fixture])
+    }
+
+    @Test func documentTypesComeFromTheFileName() {   // S-149
+        func type(_ name: String) -> GalleryItem.DocumentType? {
+            GalleryItem(message: 0, part: 0, name: name, kind: Gallery.kind(name: name, type: ""), size: 0, hash: 0).documentType
+        }
+        #expect(type("Contract.DOCX") == .text)
+        #expect(type("letter.pages") == .text)
+        #expect(type("Q3.numbers") == .spreadsheet)
+        #expect(type("talk.key") == .presentation)
+        #expect(type("slides.odp") == .presentation)
+        #expect(type("beach.jpg") == nil)
+        #expect(GalleryItem(message: 0, part: 0, name: "readme", kind: Gallery.kind(name: "readme", type: "text/plain"), size: 0, hash: 0).documentType == .plainText)
     }
 
     @Test func savesFilesDatedLikeTheirEmail() throws {

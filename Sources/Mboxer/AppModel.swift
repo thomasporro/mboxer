@@ -110,7 +110,12 @@ final class AppModel {
     private(set) var galleryItems: [GalleryItem]?
     private(set) var galleryProgress: Double?
     /// The gallery's kind filter (nil: all) and what it shows: the attachments of the messages the search finds.
-    var galleryKind: GalleryItem.Kind? { didSet { updateGalleryShown() } }
+    var galleryKind: GalleryItem.Kind? {
+        didSet { if galleryKind != .document, galleryDocType != nil { galleryDocType = nil } else { updateGalleryShown() } }
+    }
+    /// The Document Type menu's pick (S-149; nil: All Types), and the types this mailbox has, with their file counts.
+    var galleryDocType: GalleryItem.DocumentType? { didSet { updateGalleryShown() } }
+    private(set) var galleryDocTypes: [(type: GalleryItem.DocumentType, count: Int)] = []
     private(set) var galleryShown: [GalleryItem] = []
     var gallerySelection = Set<GalleryItem.ID>() {
         didSet {
@@ -290,7 +295,7 @@ final class AppModel {
         filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
-        file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); page = .mail; galleryTask?.cancel(); galleryItems = nil; galleryProgress = nil; galleryShown = []; gallerySelection = []; thumbnails = Thumbnails(); selectedPerson = nil; labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
+        file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); page = .mail; galleryTask?.cancel(); galleryItems = nil; galleryProgress = nil; galleryShown = []; galleryDocTypes = []; gallerySelection = []; thumbnails = Thumbnails(); selectedPerson = nil; labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; selectedYear = nil; yearCounts = []; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; attachmentIndex = nil; attachmentIndexProgress = nil; imageIndex = nil; imageTextProgress = nil; bodySearching = false
         indexing = false; unpacking = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
@@ -551,9 +556,12 @@ final class AppModel {
     }
 
     private func updateGalleryShown() {
-        guard let items = galleryItems else { return galleryShown = [] }
-        let ids = Set(filtered.map(\.id)), kind = galleryKind
-        galleryShown = items.filter { ids.contains($0.message) && (kind == nil || $0.kind == kind) }
+        guard let items = galleryItems else { galleryDocTypes = []; return galleryShown = [] }
+        let counts = Dictionary(grouping: items.compactMap(\.documentType), by: \.self).mapValues(\.count)
+        galleryDocTypes = GalleryItem.DocumentType.allCases.compactMap { t in counts[t].map { (t, $0) } }
+        if let t = galleryDocType, counts[t] == nil { return galleryDocType = nil }   // another mailbox lacks it; didSet comes back
+        let ids = Set(filtered.map(\.id)), kind = galleryKind, type = galleryDocType
+        galleryShown = items.filter { ids.contains($0.message) && (kind == nil || $0.kind == kind) && (type == nil || $0.documentType == type) }
         gallerySelection.formIntersection(galleryShown.map(\.id))
     }
 

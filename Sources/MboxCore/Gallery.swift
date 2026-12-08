@@ -12,6 +12,21 @@ public struct GalleryItem: Codable, Sendable, Hashable, Identifiable {
     public let size: Int
     public let hash: UInt64    // of the first and last 64 KB and the size: equal files sent again share it
     public var id: Int64 { Int64(message) << 16 | Int64(part) }
+
+    /// What a document is (S-149), from its file name; nil for photos and other files.
+    public enum DocumentType: Int, CaseIterable, Sendable { case pdf, text, spreadsheet, presentation, plainText }
+    public var documentType: DocumentType? {
+        guard kind == .document else { return nil }
+        switch (name as NSString).pathExtension.lowercased() {
+        case "pdf": return .pdf
+        case "doc", "docx", "odt", "rtf", "pages": return .text
+        case "xls", "xlsx", "ods", "csv", "numbers": return .spreadsheet
+        case "ppt", "pptx", "odp", "key": return .presentation
+        // shortcut: the MIME type isn't saved, so a document without a known extension (text/*, mostly) is Plain Text;
+        // save the type in GalleryItem (and bump Gallery.version) if Office files without extensions turn up
+        default: return .plainText
+        }
+    }
 }
 
 /// Every attachment of a mailbox, built once in the background and saved beside its index (`.gallery`).
@@ -38,7 +53,7 @@ public enum Gallery {
         let t = type.lowercased()
         if t.hasPrefix("image/") || ["jpg", "jpeg", "png", "heic", "heif", "gif", "tif", "tiff", "webp", "bmp"].contains(ext) { return .photo }
         if t == "application/pdf" || t.hasPrefix("text/") || t.contains("officedocument") || t.contains("msword") || t.contains("opendocument")
-            || ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "rtf", "txt", "csv", "pages", "numbers", "key"].contains(ext) {
+            || ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odp", "odt", "ods", "rtf", "txt", "csv", "pages", "numbers", "key"].contains(ext) {
             return .document
         }
         return .other
