@@ -1502,7 +1502,7 @@ Acceptance:
   with a footer saying what it adds and that it runs on this Mac.
 - [self] Off: the Message menu items, the header's Summarise and Ask, and Quick Find's Ask row are gone; Quick Find
   still finds emails and searches.
-Status: todo
+Status: done
 
 ### S-122 Ask about a conversation inside the conversation
 As the user, I press Ask… on a conversation and type my question right there in its header; the answer and its

@@ -4,9 +4,16 @@ import SwiftUI
 
 /// Summarise (S-108): on this Mac only, with Apple's on-device model. Private Cloud Compute and other models are not used.
 enum Summarise {
-    /// Nil hides Summarise and Ask (macOS before 26, or a Mac that can't run Apple Intelligence). Otherwise whether they
-    /// can run now, and why not, for the menu title.
+    static let key = "useAppleIntelligence"   // Settings › General (S-121)
+
+    /// Nil hides Summarise and Ask (macOS before 26, a Mac that can't run Apple Intelligence, or turned off in Settings).
+    /// Otherwise whether they can run now, and why not, for the menu title.
     @MainActor static var state: (enabled: Bool, why: String?)? {
+        UserDefaults.standard.object(forKey: key) as? Bool ?? true ? device : nil
+    }
+
+    /// What this Mac can do, whatever the setting: nil hides the setting too.
+    @MainActor static var device: (enabled: Bool, why: String?)? {
         guard #available(macOS 26, *) else { return nil }
         switch SystemLanguageModel.default.availability {
         case .available: return (true, nil)
