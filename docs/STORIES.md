@@ -1643,7 +1643,7 @@ code's GitHub link with how many stars the repository has.
 Screens: settings (About)
 Acceptance:
 - [snap] "Made by Thomas Porro" is a link to github.com/thomasporro; "Source code" shows ★ N and a GitHub link to
-  github.com/thomasporro/mbox-viewer. Searching Settings for "GitHub" or "stars" finds them.
+  github.com/thomasporro/mboxer. Searching Settings for "GitHub" or "stars" finds them.
 - [manual] The star count comes from GitHub's public API when About opens; while the repo is private or offline the
   count is hidden and the link stays. The footer says the page asks GitHub.
 Status: done
