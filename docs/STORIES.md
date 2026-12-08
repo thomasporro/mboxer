@@ -1482,7 +1482,7 @@ As the user, I pick an email in ⌘K and the message list shows it selected, scr
 Acceptance:
 - [self] After `openEmail`, the list's selected row is visible (snapshot page `quick-find-open` logs the row's visibility).
 - [manual] Works when the list had to switch to All Messages first, and with conversations grouped.
-Status: todo
+Status: done
 
 ### S-120 Words in photos start reading as soon as I turn them on
 As the user, I turn on the gallery (or Find words in photos and scans) and the app starts reading photos right away,
