@@ -129,6 +129,31 @@ public enum IndexStore {
         if kept.count != m.count { try? JSONEncoder().encode(kept).write(to: manifestURL(dir), options: .atomic) }
     }
 
+    /// One mailbox's index on this Mac, for Settings (S-130).
+    public struct Stored: Identifiable, Equatable, Sendable {
+        public let path: String   // the mailbox file it was made from
+        public let bytes: Int64
+        public var id: String { path }
+    }
+
+    /// Every mailbox with an index here, biggest first. Paths sharing one index (a moved file) count it once each.
+    public static func stored(in dir: URL = directory) -> [Stored] {
+        readManifest(dir).compactMap { path, base in
+            let bytes = files(base, in: dir).reduce(Int64(0)) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+            return bytes > 0 ? Stored(path: path, bytes: bytes) : nil
+        }
+        .sorted { ($0.bytes, $1.path) > ($1.bytes, $0.path) }
+    }
+
+    /// Deletes the index made from `path` (unless another path still uses it) and forgets the path; the mailbox stays.
+    public static func delete(path: String, in dir: URL = directory) {
+        var m = readManifest(dir)
+        guard let base = m.removeValue(forKey: path) else { return }
+        if !m.values.contains(base) { remove(base, in: dir) }
+        Archive.deleteUnpacked(holding: URL(fileURLWithPath: path), in: dir)
+        try? JSONEncoder().encode(m).write(to: manifestURL(dir), options: .atomic)
+    }
+
     /// Deletes every mailbox's photo and scan text (Settings turned it off, S-099).
     public static func deleteImageText(in dir: URL = directory) {
         let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []

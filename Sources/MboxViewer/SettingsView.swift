@@ -97,12 +97,19 @@ struct SettingsView: View {
             .navigationSplitViewColumnWidth(240)
             .toolbar(removing: .sidebarToggle)
         } detail: {
-            Group {
-                switch page.id {
-                case "reading": ReadingSettings()
-                case "privacy": PrivacySettings()
-                case "about": AboutSettings()
-                default: GeneralSettings()
+            ScrollViewReader { proxy in
+                Group {
+                    switch page.id {
+                    case "reading": ReadingSettings()
+                    case "privacy": PrivacySettings()
+                    case "about": AboutSettings()
+                    default: GeneralSettings()
+                    }
+                }
+                .task(id: request.highlight) {   // a highlighted setting below the fold scrolls into view
+                    guard let h = request.highlight else { return }
+                    try? await Task.sleep(for: .milliseconds(100))   // after the page lays out
+                    withAnimation(Motion.ui) { proxy.scrollTo(h, anchor: .center) }
                 }
             }
             .navigationTitle(page.title)
@@ -234,6 +241,7 @@ private struct PrivacySettings: View {
     @AppStorage(AppModel.imageTextKey) private var imageText = true
     @AppStorage(AppModel.galleryKey) private var gallery = false
     @State private var indexSize: Int64 = 0
+    @State private var stored: [IndexStore.Stored] = []
     @State private var pictureSize: Int64 = 0
 
     var body: some View {
@@ -291,6 +299,24 @@ private struct PrivacySettings: View {
                     SettingLabel("Mailbox indexes", "internaldrive", .gray, detail: size(indexSize) + " · rebuilt when needed")
                 }
                 .settingHighlight("indexes")
+                ForEach(stored) { s in   // one row per mailbox, so space can be freed one at a time (S-130)
+                    let name = Self.mailboxName(s.path), bytes = size(s.bytes)
+                    LabeledContent {
+                        Button("Delete…") {
+                            Workspace.shared.deleteIndex(path: s.path, name: name, size: bytes)
+                            refresh()
+                        }
+                        .help("Delete this mailbox’s index; opening the mailbox again rebuilds it")
+                    } label: {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(name).lineLimit(1)
+                            Text(FileManager.default.fileExists(atPath: s.path) ? "\(bytes) · \(Self.folder(s.path))" : "\(bytes) · mailbox moved or deleted")
+                                .scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        }
+                        .padding(.leading, 30)   // grid: ok lines up with the labels above, past the 20 pt icon tile and its gap
+                        .help(s.path)
+                    }
+                }
                 LabeledContent {
                     Button("Clear") {
                         AvatarStore.shared.clearCache()
@@ -312,7 +338,20 @@ private struct PrivacySettings: View {
 
     func refresh() {
         indexSize = Self.folderSize(IndexStore.directory)
+        stored = IndexStore.stored()
         pictureSize = Self.folderSize(AvatarStore.shared.dir)
+    }
+
+    /// "Inbox" for Apple Mail's ".../Inbox.mbox/mbox", else the file name without its extension.
+    static func mailboxName(_ path: String) -> String {
+        let u = URL(fileURLWithPath: path)
+        let file = u.lastPathComponent == "mbox" ? u.deletingLastPathComponent() : u
+        return file.deletingPathExtension().lastPathComponent
+    }
+
+    /// The folder holding the mailbox, with ~ for the home folder.
+    static func folder(_ path: String) -> String {
+        (URL(fileURLWithPath: path).deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
     }
 
     static func folderSize(_ url: URL) -> Int64 {
@@ -461,6 +500,7 @@ private struct SettingHighlight: ViewModifier {
                 .strokeBorder(Color.accentColor, lineWidth: 2)   // grid: ok focus ring
                 .opacity(request.highlight == key ? (pulse ? 1 : 0.35) : 0))
             .padding(-Space.sm)
+            .id(key)   // SettingsView scrolls to it
             .animation(Motion.ui, value: request.highlight)
             .task(id: request.highlight) {
                 guard request.highlight == key else { return }
