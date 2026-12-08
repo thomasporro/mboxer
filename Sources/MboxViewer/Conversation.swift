@@ -270,7 +270,7 @@ struct ConversationView: View {
                      topInset: headerHeight > 0 ? headerHeight + 12 : nil,
                      zoom: TextSize.scale(textStep),
                      avatars: avatarURIs, darkBodies: darkSimpleEmails && colorScheme == .dark,
-                     highlights: SearchQuery(model.searchText).highlightTerms,
+                     highlights: SearchQuery(model.searchText + " " + model.quickFind.marks(for: model.selection)).highlightTerms,
                      attachmentHits: attachmentHits,
                      onHoverLink: { hoverLink = $0 },
                      onLoaded: { shownKey = pageKey },

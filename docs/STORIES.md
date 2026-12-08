@@ -1574,7 +1574,7 @@ Acceptance:
 - [self] The list's search field is unchanged; selecting another email in the list, or typing a search, drops the
   Quick Find highlight.
 - [manual] Works for a conversation row too: the words are marked in every card that has them.
-Status: todo
+Status: done
 
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
