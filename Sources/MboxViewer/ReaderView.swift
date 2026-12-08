@@ -29,12 +29,19 @@ struct HTMLView: NSViewRepresentable {
     var onHoverLink: ((String?) -> Void)? = nil
     /// Called once WebKit has laid out a loaded page (the reader hides its loading skeleton).
     var onLoaded: (() -> Void)? = nil
+    /// Opens and scrolls to one card (an Ask source, S-122) each time `nonce` changes, without reloading.
+    var reveal = CardReveal()
+    /// Card index -> HTML for its sender panel's last line (Check senders online, S-124), without reloading.
+    var online: [Int: String] = [:]
+    struct CardReveal: Equatable { var card = -1; var nonce = 0 }
 
-    /// Runs in WebKit's isolated client world, so it works while the page's own JavaScript stays disabled.
+    /// Runs in WebKit's isolated client world, so it works while the page's own JavaScript stays disabled. Escape closes
+    /// an open sender-check panel (S-116).
     private static let hoverScript = """
     document.addEventListener('mouseover',function(e){var a=e.target.closest&&e.target.closest('a[href]');
     var h=a&&!/^mboxviewer-/.test(a.href)?a.href:'';window.webkit.messageHandlers.hoverLink.postMessage(h)},true);
     document.documentElement.addEventListener('mouseleave',function(){window.webkit.messageHandlers.hoverLink.postMessage('')});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'){document.querySelectorAll('.mbv-tt:checked').forEach(function(c){c.checked=false})}});
     """
 
     // WebKit content-rule regexes don't support "|", so one rule per scheme.
@@ -94,6 +101,14 @@ struct HTMLView: NSViewRepresentable {
         if c.highlights != highlights {
             c.highlights = highlights
             c.applyHighlights(view)
+        }
+        if c.online != online {
+            c.online = online
+            c.applyOnline(view)
+        }
+        if c.revealed != reveal.nonce {
+            c.revealed = reveal.nonce
+            c.reveal(view, card: reveal.card)
         }
         if c.attachmentHits != attachmentHits {
             c.attachmentHits = attachmentHits
@@ -194,6 +209,23 @@ struct HTMLView: NSViewRepresentable {
         }
 
         // App-side scripts; the page's own JavaScript stays disabled.
+        var revealed = 0
+        var online: [Int: String] = [:]
+
+        func applyOnline(_ webView: WKWebView) {
+            let json = (try? JSONSerialization.data(withJSONObject: Dictionary(uniqueKeysWithValues: online.map { (String($0), $1) })))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+            webView.evaluateJavaScript("(function(m){for(var k in m){var e=document.getElementById('mbv-on'+k);if(e)e.innerHTML=m[k];}})(\(json))")
+        }
+
+        func reveal(_ webView: WKWebView, card: Int) {
+            let how = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? "auto" : "smooth"
+            webView.evaluateJavaScript("""
+                (function(k,inset){var c=document.querySelectorAll('.mbv-card')[k];if(!c)return;c.open=true;
+                window.scrollTo({top:c.getBoundingClientRect().top+window.scrollY-inset,behavior:'\(how)'});})(\(card),\(Int(topInset ?? 0)))
+                """)
+        }
+
         func applyInset(_ webView: WKWebView) {
             guard let topInset else { return }
             webView.evaluateJavaScript("""
@@ -206,6 +238,7 @@ struct HTMLView: NSViewRepresentable {
             applyInset(webView)
             applyHighlights(webView)
             applyAttachmentHits(webView)
+            applyOnline(webView)
             onLoaded?()
             if scrollToOpenCard {
                 webView.evaluateJavaScript("document.querySelector('.mbv-card[open]')?.scrollIntoView()")

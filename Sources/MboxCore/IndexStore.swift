@@ -7,7 +7,9 @@ public enum IndexStore {
     static let magic: UInt64 = 0x4D42_5649_4458_3035  // "MBVIDX05": charset supersets, RFC 2231 continued names (S-069)
 
     public static var directory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        // Perf runs (scripts/perf.sh) index into a scratch folder, so a cold run never deletes the user's caches.
+        if let dir = ProcessInfo.processInfo.environment["MBOXVIEWER_INDEX_DIR"] { return URL(fileURLWithPath: dir, isDirectory: true) }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("MboxViewer/Indexes", isDirectory: true)
     }
 
@@ -88,7 +90,7 @@ public enum IndexStore {
 
     /// An index's age counts from its last use, not its creation.
     static func markUsed(_ base: String, in dir: URL = directory) {
-        for ext in ["index", "body", "atts"] {
+        for ext in ["index", "body", "atts", "ocr", "gallery"] {
             try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: dir.appendingPathComponent(base + "." + ext).path)
         }
     }
@@ -121,9 +123,41 @@ public enum IndexStore {
     public static func delete(of opened: [URL], in dir: URL = directory) {
         let gone = bases(of: opened, in: dir)
         gone.forEach { remove($0, in: dir) }
+        opened.forEach { Archive.deleteUnpacked(holding: $0, in: dir) }   // a Takeout unpacked from a .zip (S-098)
         let m = readManifest(dir)
         let kept = m.filter { !gone.contains($0.value) }
         if kept.count != m.count { try? JSONEncoder().encode(kept).write(to: manifestURL(dir), options: .atomic) }
+    }
+
+    /// One mailbox's index on this Mac, for Settings (S-130).
+    public struct Stored: Identifiable, Equatable, Sendable {
+        public let path: String   // the mailbox file it was made from
+        public let bytes: Int64
+        public var id: String { path }
+    }
+
+    /// Every mailbox with an index here, biggest first. Paths sharing one index (a moved file) count it once each.
+    public static func stored(in dir: URL = directory) -> [Stored] {
+        readManifest(dir).compactMap { path, base in
+            let bytes = files(base, in: dir).reduce(Int64(0)) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+            return bytes > 0 ? Stored(path: path, bytes: bytes) : nil
+        }
+        .sorted { ($0.bytes, $1.path) > ($1.bytes, $0.path) }
+    }
+
+    /// Deletes the index made from `path` (unless another path still uses it) and forgets the path; the mailbox stays.
+    public static func delete(path: String, in dir: URL = directory) {
+        var m = readManifest(dir)
+        guard let base = m.removeValue(forKey: path) else { return }
+        if !m.values.contains(base) { remove(base, in: dir) }
+        Archive.deleteUnpacked(holding: URL(fileURLWithPath: path), in: dir)
+        try? JSONEncoder().encode(m).write(to: manifestURL(dir), options: .atomic)
+    }
+
+    /// Deletes every mailbox's photo and scan text (Settings turned it off, S-099).
+    public static func deleteImageText(in dir: URL = directory) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+        files.filter { $0.lastPathComponent.contains("." + BodyIndex.Kind.images.rawValue) }.forEach { try? FileManager.default.removeItem(at: $0) }
     }
 
     /// Deletes indexes unused for `maxAge` (a deleted mailbox, or one moved and not opened since: it rescans once).
@@ -131,19 +165,20 @@ public enum IndexStore {
     @discardableResult
     public static func prune(maxAge: TimeInterval = 90 * 86_400, now: Date = Date(), in dir: URL = directory) -> Int {
         let fm = FileManager.default
-        guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return 0 }
+        let unpacked = Archive.prune(maxAge: maxAge, now: now, in: dir)
+        guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return unpacked }
         var newest: [String: Date] = [:]
-        for f in files where f.lastPathComponent != "paths.json" {
+        for f in files where !["paths.json", "Unpacked", PeopleFixes.fileName].contains(f.lastPathComponent) {
             let base = String(f.lastPathComponent.prefix { $0 != "." })
             let d = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
             newest[base] = max(newest[base] ?? .distantPast, d)
         }
         let old = Set(newest.filter { now.timeIntervalSince($0.value) > maxAge }.keys)
-        guard !old.isEmpty else { return 0 }
+        guard !old.isEmpty else { return unpacked }
         old.forEach { remove($0, in: dir) }
         let m = readManifest(dir).filter { !old.contains($0.value) }
         try? JSONEncoder().encode(m).write(to: manifestURL(dir), options: .atomic)
-        return old.count
+        return old.count + unpacked
     }
 
     /// Indexes before M4 were JSON named by a hash of the path.

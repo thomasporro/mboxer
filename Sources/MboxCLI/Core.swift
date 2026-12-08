@@ -155,6 +155,12 @@ final class Box {
     var messages: [MessageMeta] { index.messages }
     private var cachedFields: [SearchFields]?
     private var cachedBody: BodyIndex??
+    /// People with the user's hand fixes (S-103), built only for `mbox people` or a query with `person:`.
+    lazy var people = People(messages, fixes: PeopleFixes.load())
+
+    func query(_ s: String) -> SearchQuery {
+        SearchQuery(s, people: s.localizedCaseInsensitiveContains("person:") ? people : nil)
+    }
 
     init(opened: URL, file: MboxFile, name: String, index: MboxIndex) {
         self.opened = opened
@@ -230,7 +236,7 @@ final class Box {
     /// Messages matching a query and label in the given order (the app's search, body index included).
     func filter(_ query: String, label: String, sorted: [MessageMeta]? = nil, threads: Bool = false, body: Bool = true,
                 note: (String) -> Void) -> [MessageMeta] {
-        let q = SearchQuery(query)
+        let q = self.query(query)
         return MessageFilter.rows(sorted ?? messages, query: q, label: label, hits: body ? hits(q, note: note) : [:],
                                   fields: q.isEmpty ? [] : fields, oneRowPerThread: threads)
     }

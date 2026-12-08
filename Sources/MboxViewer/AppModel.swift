@@ -48,6 +48,7 @@ final class AppModel {
     private(set) var progress = 0.0
     private(set) var indexingFound = 0      // messages found so far while indexing
     private(set) var indexingName = ""      // mailbox being opened
+    private(set) var unpacking = false      // a Takeout archive is being unpacked before indexing (S-098)
     /// Short note under the list title ("Exported 12 messages"); set by the model only, clears itself after 6 s.
     var info = "" {
         didSet {
@@ -63,6 +64,10 @@ final class AppModel {
     private(set) var bodySearching = false
     private(set) var bodyIndexProgress: Double?      // non-nil while the body index builds
     private(set) var attachmentIndexProgress: Double?   // then the attachment-text index (S-074)
+    private(set) var imageTextProgress: Double?   // then text recognised in photos and scans (S-099)
+    nonisolated static let imageTextKey = "recognizeImageText"   // Settings › Privacy, on by default, only with the gallery
+    nonisolated static let galleryKey = "showAttachmentsGallery"   // Settings › Privacy, off by default (S-112)
+    nonisolated static var galleryOn: Bool { UserDefaults.standard.bool(forKey: galleryKey) }
     var exportProgress: (done: Int, total: Int)?   // set by the model only (AppModel+Actions)
     var errorMessage: String?
     var errorTitle = "Couldn't Open Mailbox"
@@ -71,14 +76,47 @@ final class AppModel {
         didSet { resort() }
     }
     var selection = Set<Int>() { didSet { if selection != oldValue { loadReader() } } }
-    var selectedLabel = "" { didSet { showPeople = false; if !selectedLabel.isEmpty { selectedYear = nil }; refilter() } }   // "" = all messages
+    /// The row of an email opened from outside the list (Quick Find, a source); the list centers it, then clears this (S-134).
+    var listReveal: Int?
+    var selectedLabel = "" { didSet { page = .mail; if !selectedLabel.isEmpty { selectedYear = nil }; refilter() } }   // "" = all messages
     /// A year picked in the sidebar's Years section: all of that year's mail, instead of a label (S-058).
-    var selectedYear: Int? { didSet { if selectedYear != nil { showPeople = false }; if selectedYear != nil, !selectedLabel.isEmpty { selectedLabel = "" }; if selectedYear != oldValue { refilter() } } }
+    var selectedYear: Int? { didSet { if selectedYear != nil { page = .mail }; if selectedYear != nil, !selectedLabel.isEmpty { selectedLabel = "" }; if selectedYear != oldValue { refilter() } } }
     /// Messages per year, newest first (sidebar Years section).
     private(set) var yearCounts: [(year: Int, count: Int)] = []
-    var searchText = "" { didSet { if !searchText.isEmpty { showPeople = false }; scheduleBodySearch(); refilter(debounce: true) } }
-    /// The People page replaces the message list (S-075); any label, year or search goes back to messages.
-    var showPeople = false
+    var searchText = "" {
+        didSet {
+            if !searchText.isEmpty { quickFind.opened = nil; if showPeople { showPeople = false } }   // a search marks its own words
+            scheduleBodySearch(); refilter(debounce: true)
+        }
+    }
+    /// What the list pane shows: messages, People (S-075) or the attachments gallery (S-100). A label or year goes back
+    /// to messages; a search goes back from People but filters the gallery (`from:`, `after:` pick a person or year).
+    enum Page { case mail, people, attachments }
+    var page = Page.mail {
+        didSet {
+            guard page != oldValue else { return }
+            if page == .attachments, Self.galleryOn { loadGallery() }
+            if (page == .attachments) != (oldValue == .attachments) { refilter() }   // the gallery wants every message, not one per thread
+        }
+    }
+    var showPeople: Bool {
+        get { page == .people }
+        set { if newValue { page = .people } else if page == .people { page = .mail } }
+    }
+    /// Every attachment, newest first, each file once; nil until the gallery index is ready (S-100).
+    private(set) var galleryItems: [GalleryItem]?
+    private(set) var galleryProgress: Double?
+    /// The gallery's kind filter (nil: all) and what it shows: the attachments of the messages the search finds.
+    var galleryKind: GalleryItem.Kind? { didSet { updateGalleryShown() } }
+    private(set) var galleryShown: [GalleryItem] = []
+    var gallerySelection = Set<GalleryItem.ID>() {
+        didSet {
+            let messages = Set(galleryShown.filter { gallerySelection.contains($0.id) }.map(\.message))
+            if messages.count == 1, selection != messages { selection = messages }   // the reader shows its email
+        }
+    }
+    @ObservationIgnored lazy var thumbnails = Thumbnails()
+    @ObservationIgnored private var galleryTask: Task<Void, Never>?
     var selectedPerson: Person.ID?
     /// Set by Show Original; ContentView opens the window and clears it.
     var originalRequest: OriginalRef?
@@ -134,13 +172,15 @@ final class AppModel {
     private(set) var threadMessages: [MessageMeta] = []
     @ObservationIgnored private(set) var threadIDs: [String: [Int]] = [:]
 
-    @ObservationIgnored private var byID: [MessageMeta] = []
+    @ObservationIgnored private(set) var byID: [MessageMeta] = []
     /// The reader's newest load; an older load's result is dropped (S-068).
     @ObservationIgnored private var readerLoads = Latest()
     @ObservationIgnored private var fields: [SearchFields] = []
     @ObservationIgnored private var textHits: [String: Set<Int>] = [:]   // body-index hits per search word, kept while typing
     @ObservationIgnored private var bodyIndex: BodyIndex?
     @ObservationIgnored private var attachmentIndex: BodyIndex?
+    @ObservationIgnored private(set) var imageIndex: BodyIndex?
+    @ObservationIgnored private(set) var textIndexesDone = false   // body and attachment text indexes finished (PerfProbe)
     @ObservationIgnored private var bodyIndexFlag: CancelFlag?
     @ObservationIgnored private var bodySearchTask: Task<Void, Never>?
     @ObservationIgnored var exportFlag: CancelFlag?   // the running .eml export (AppModel+Actions)
@@ -166,7 +206,8 @@ final class AppModel {
 
     /// Opens the first mailbox of what the user picked; with several (a folder of them, or several files) the sidebar
     /// lists them all (S-057).
-    func open(_ urls: [URL]) {
+    func open(_ urls: [URL], name: String? = nil) {
+        if let archive = urls.first(where: Archive.isArchive) { return unpack(archive) }
         let found = urls.flatMap(MailboxSource.mailboxes(in:))
         guard let first = found.first, let picked = urls.first else {
             close()
@@ -175,7 +216,7 @@ final class AppModel {
             return
         }
         folder = found.count > 1
-            ? MailboxFolder(name: urls.count == 1 ? picked.lastPathComponent : picked.deletingLastPathComponent().lastPathComponent, mailboxes: found)
+            ? MailboxFolder(name: name ?? (urls.count == 1 ? picked.lastPathComponent : picked.deletingLastPathComponent().lastPathComponent), mailboxes: found)
             : nil
         load(first)
         guard folder != nil else { return }
@@ -183,6 +224,41 @@ final class AppModel {
             let counts = Dictionary(uniqueKeysWithValues: found.compactMap { u in IndexStore.cachedCount(of: u).map { (u, $0) } })
             await self?.addFolderCounts(counts, for: found)
         }
+    }
+
+    /// A Takeout .zip/.tgz or an .mbox.gz: unpacked once into the cache, then opened like a folder (S-098).
+    private func unpack(_ archive: URL) {
+        let name = Archive.displayName(archive)
+        if let done = Archive.unpacked(archive) { return open([done], name: name) }
+        close()
+        indexing = true
+        unpacking = true
+        indexingName = archive.lastPathComponent
+        let flag = CancelFlag()
+        openFlag = flag
+        let t0 = Date()
+        Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                var shown = -1
+                let folder = try Archive.unpack(archive, progress: { p in
+                    let pct = Int(p * 100)
+                    guard pct != shown else { return }   // one update per percent, not per block
+                    shown = pct
+                    Task { @MainActor in if let self, self.openFlag === flag { self.progress = p } }
+                }, isCancelled: { flag.cancelled })
+                if PerfProbe.mode != nil { PerfProbe.log(String(format: "unpacked in %.1f s, memory peak %.0f MB", Date().timeIntervalSince(t0), PerfProbe.memory().peak)) }
+                await self?.finishUnpack(folder, name: name, flag)
+            } catch is CancellationError {
+            } catch {
+                await self?.fail(error.localizedDescription, flag)
+            }
+        }
+    }
+
+    private func finishUnpack(_ folder: URL, name: String, _ flag: CancelFlag) {
+        guard openFlag === flag, !flag.cancelled else { return }
+        unpacking = false
+        open([folder], name: name)
     }
 
     /// Shows another mailbox of the open folder, keeping the folder in the sidebar.
@@ -210,15 +286,16 @@ final class AppModel {
         filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
-        file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); showPeople = false; selectedPerson = nil; labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
-        selectedLabel = ""; selectedYear = nil; yearCounts = []; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; attachmentIndex = nil; attachmentIndexProgress = nil; bodySearching = false
-        indexing = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
+        file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); page = .mail; galleryTask?.cancel(); galleryItems = nil; galleryProgress = nil; galleryShown = []; gallerySelection = []; thumbnails = Thumbnails(); selectedPerson = nil; labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
+        selectedLabel = ""; selectedYear = nil; yearCounts = []; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; attachmentIndex = nil; attachmentIndexProgress = nil; imageIndex = nil; imageTextProgress = nil; bodySearching = false
+        indexing = false; unpacking = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
 
     /// Snapshot mode only: the indexing screen part way through.
-    func previewIndexing() {
+    func previewIndexing(unpacking: Bool = false) {
         close()
         indexing = true; indexingName = "All mail Including Spam and Trash"; progress = 0.42; indexingFound = 8_912
+        if unpacking { self.unpacking = true; indexingName = "takeout-20261207T101010Z-001.zip" }
     }
 
     private func load(_ url: URL) {
@@ -229,6 +306,7 @@ final class AppModel {
         let flag = CancelFlag()
         openFlag = flag
         let order = sortOrder
+        PerfProbe.openStarted = Date()
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 let t0 = Date()
@@ -268,8 +346,21 @@ final class AppModel {
         self.fields = fields
         let all = idx.messages
         Task { [weak self] in   // ~0.3 s on 21k messages: after the list shows, so opening doesn't wait for it
-            let people = await Task.detached(priority: .utility) { People(all) }.value
-            if let self, self.file === f { self.people = people }
+            let people = await Task.detached(priority: .utility) { () -> People in
+                let t = Date(), people = People(all, fixes: PeopleFixes.load())
+                if PerfProbe.mode != nil || ProcessInfo.processInfo.environment["MBOXVIEWER_PEOPLE_TEST"] != nil {
+                    let g = Date()
+                    _ = People.grouped(people.all)
+                    PerfProbe.log(String(format: "people index %.0f ms, of which grouping %.0f ms (%d addresses, %d people)",
+                                         Date().timeIntervalSince(t) * 1000 - Date().timeIntervalSince(g) * 1000,
+                                         Date().timeIntervalSince(g) * 1000, people.all.count, people.persons.count))
+                }
+                return people
+            }.value
+            if let self, self.file === f {
+                self.people = people
+                if self.searchText.localizedCaseInsensitiveContains("person:") { self.refilter() }   // typed before People was ready
+            }
         }
         messages = order == sortOrder ? sorted : idx.messages.sorted(using: sortOrder)   // re-sort only if changed meanwhile
         failedCount = idx.failedCount
@@ -319,6 +410,7 @@ final class AppModel {
         if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH"] { searchText = q }
         if let q = ProcessInfo.processInfo.environment["MBOXVIEWER_TYPE_TEST"] { Task { await PerfProbe.typeTest(self, query: q) } }
         if ProcessInfo.processInfo.environment["MBOXVIEWER_PEOPLE_TEST"] != nil { Task { await PerfProbe.peopleTest(self) } }
+        if let mode = PerfProbe.mode { Task { await PerfProbe.run(self, mode: mode, opened: info) } }
         if ProcessInfo.processInfo.environment["MBOXVIEWER_SEARCH_OPTIONS"] != nil {
             Task { try? await Task.sleep(for: .seconds(1)); showSearchOptions = true }
         }
@@ -327,8 +419,8 @@ final class AppModel {
     /// Filters off the main thread; the newest call wins. `debounce` waits for a pause in typing.
     private func refilter(debounce: Bool = false) {
         filterTask?.cancel()
-        let query = SearchQuery(searchText)
-        let label = selectedLabel, year = selectedYear, hits = textHits, fields = fields, messages = messages, group = groupThreads
+        let query = SearchQuery(searchText, people: people)
+        let label = selectedLabel, year = selectedYear, hits = textHits, fields = fields, messages = messages, group = groupThreads, gallery = page == .attachments
         filterTask = Task { [weak self] in
             if debounce {
                 try? await Task.sleep(for: .milliseconds(100))
@@ -337,13 +429,14 @@ final class AppModel {
                 if let self, self.bodyIndex != nil, self.bodySearching { return }
             }
             let (rows, top, counts) = await Task.detached(priority: .userInitiated) {
-                let rows = MessageFilter.rows(messages, query: query, label: label, year: year, hits: hits, fields: fields, oneRowPerThread: group)
+                let rows = MessageFilter.rows(messages, query: query, label: label, year: year, hits: hits, fields: fields, oneRowPerThread: group && !gallery)
                 let counts = query.isEmpty ? nil : MessageFilter.labelCounts(messages, query: query, hits: hits, fields: fields)
                 return (rows, MessageFilter.topSenders(rows), counts)
             }.value
             guard let self, !Task.isCancelled else { return }
             if rows.map(\.id) != self.filtered.map(\.id) { self.rowsVersion += 1 }
             self.filtered = rows
+            if gallery { self.updateGalleryShown() }
             if top != self.topSenders { self.topSenders = top }
             if counts != self.searchCounts { self.searchCounts = counts }
             let shown = Set(rows.map(\.id))
@@ -425,12 +518,178 @@ final class AppModel {
         reading = parsed
     }
 
+    // MARK: gallery (S-100)
+
+    /// Builds (once per mailbox, then saved) or loads the list of attachments, in the background.
+    private func loadGallery() {
+        guard galleryItems == nil, galleryTask == nil, let f = file else { return }
+        let metas = byID
+        galleryProgress = 0
+        galleryTask = Task { [weak self] in
+            let items = await Task.detached(priority: .userInitiated) { () -> [GalleryItem]? in
+                let all = Gallery.load(for: f, expectedCount: metas.count) ?? (try? Gallery.build(f, metas, progress: { p in
+                    Task { @MainActor in if let self, self.file === f, self.galleryProgress != nil { self.galleryProgress = p } }
+                }, isCancelled: { Task.isCancelled }))
+                let distant = Date.distantPast
+                return all.map { Gallery.unique($0.sorted { (metas[$0.message].date ?? distant) > (metas[$1.message].date ?? distant) }) }
+            }.value
+            guard let self, self.file === f, !Task.isCancelled else { return }
+            self.galleryTask = nil
+            self.galleryProgress = nil
+            self.galleryItems = items ?? []
+            self.updateGalleryShown()
+        }
+    }
+
+    /// Settings turned the gallery on or off (S-112): on fills an open Attachments page; off stops reading images.
+    func galleryChanged(_ on: Bool) {
+        if on { if page == .attachments { loadGallery() }; startImageText() } else { stopImageText() }
+    }
+
+    private func updateGalleryShown() {
+        guard let items = galleryItems else { return galleryShown = [] }
+        let ids = Set(filtered.map(\.id)), kind = galleryKind
+        galleryShown = items.filter { ids.contains($0.message) && (kind == nil || $0.kind == kind) }
+        gallerySelection.formIntersection(galleryShown.map(\.id))
+    }
+
+    // MARK: ask (S-109)
+
+    struct AskSource: Identifiable, Equatable {
+        let id: Int
+        let from, subject: String
+        let date: Date?
+        let snippet: String
+    }
+    struct Ask: Equatable {
+        var question = ""
+        var query = ""          // the search the question became, runnable as is
+        var sources: [AskSource] = []
+        var answer = ""
+        var error: String?
+        var busy = false
+    }
+    let quickFind = QuickFind()   // ⌘K (S-117)
+    var ask = Ask()
+    @ObservationIgnored var askTask: Task<Void, Never>?
+    /// Ask about one conversation, in its header (S-122): shown while `threadAskKey` is that conversation's first id.
+    var threadAsk = Ask()
+    var threadAskKey: Int?
+    @ObservationIgnored var threadAskTask: Task<Void, Never>?
+
+    /// The search field's search, off the main thread, for Ask: the `limit` newest matches with their opening words.
+    /// `threads`: one row per conversation, its newest match (Quick Find with conversations grouped, S-125).
+    func search(forAsk q: String, limit: Int = 20, threads: Bool = false) async -> [AskSource] {
+        guard let file, !q.isEmpty else { return [] }
+        let query = SearchQuery(q, people: people)
+        let index = bodyIndex, atts = attachmentIndex, images = imageIndex, messages = messages, fields = fields
+        return await Task.detached(priority: .userInitiated) {
+            var hits: [String: Set<Int>] = [:]
+            for t in query.textTerms { hits[t] = BodyIndex.matches(t, body: index, attachments: atts, images: images) }
+            let rows = MessageFilter.rows(messages, query: query, label: "", hits: hits, fields: fields, oneRowPerThread: threads)
+            return Self.sources(rows.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }.prefix(limit), in: file)
+        }.value
+    }
+
+    /// These emails, newest first, with their opening words (Ask about one conversation, S-118).
+    func sources(of ids: [Int], limit: Int = 20) async -> [AskSource] {
+        guard let file else { return [] }
+        let metas = ids.compactMap(meta).sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }.prefix(limit)
+        return await Task.detached(priority: .userInitiated) { Self.sources(metas, in: file) }.value
+    }
+
+    nonisolated private static func sources(_ metas: some Sequence<MessageMeta>, in file: MboxFile) -> [AskSource] {
+        metas.map { m in
+            let text = ParsedMessage(data: file.rawMessage(m), forDisplay: false).searchText
+            let own = Quote.textStart(text).map { String(text[..<$0]) } ?? text
+            return AskSource(id: m.id, from: m.sender, subject: m.subject, date: m.date,
+                             snippet: String(own.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(300)))
+        }
+    }
+
+    // MARK: summary (S-108)
+
+    struct Summary: Equatable {
+        let key: Int   // the conversation's first email
+        var text = ""
+        var error: String?
+    }
+    private(set) var summary: Summary?
+    @ObservationIgnored private var summaryTask: Task<Void, Never>?
+    @ObservationIgnored private var summaries: [Int: String] = [:]   // this session only; nothing goes to disk
+
+    /// Summarise the conversation in the reader, streaming into `summary`.
+    func summarise(_ items: [ConversationItem]) {
+        guard #available(macOS 26, *), let key = items.first?.id else { return }
+        summaryTask?.cancel()
+        if let done = summaries[key] { summary = Summary(key: key, text: done); return }
+        summary = Summary(key: key)
+        let emails = items.map { SummaryText.email(from: $0.meta.sender, date: $0.meta.date, body: $0.msg.searchText) }
+        summaryTask = Task { [weak self] in
+            do {
+                for try await text in Summariser.stream(emails) {
+                    guard let self, self.summary?.key == key else { return }
+                    self.summary?.text = text
+                }
+                if let self, let s = self.summary, s.key == key { self.summaries[key] = s.text }
+            } catch is CancellationError {
+            } catch {
+                if let self, self.summary?.key == key { self.summary?.error = Summariser.message(for: error) }
+            }
+        }
+    }
+
+    func summaryFinished(_ key: Int) -> Bool { summaries[key] != nil }
+
+    /// Closing it, or showing another conversation, stops a summary still being written.
+    func closeSummary() {
+        summaryTask?.cancel()
+        summary = nil
+    }
+
+    /// Snapshot page "summary": a canned summary, no model.
+    func showCannedSummary(_ text: String, key: Int) { summary = Summary(key: key, text: text) }
+
+    /// "Searched 21,178 of 21,181 emails (3 could not be read); attachments not yet included" (S-107), from counts the
+    /// model already holds, so "no results" can be trusted. Nil when not searching.
+    var searchCoverage: String? {
+        guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty, !messages.isEmpty else { return nil }
+        let all = messages.count
+        var s = "Searched \((all - failedCount).formatted()) of \(all.formatted()) emails"
+        if failedCount > 0 { s += " (\(failedCount.formatted()) could not be read)" }
+        let pending = bodyIndexProgress != nil ? "message text and attachments"   // attachments are indexed after
+            : attachmentIndexProgress != nil ? "attachments" : imageTextProgress != nil ? "text in images" : nil
+        if let pending { s += "; \(pending) not yet included" }
+        return s
+    }
+
+    /// After a hand fix in People (S-103): regroup the addresses already counted.
+    func regroupPeople(_ fixes: PeopleFixes) {
+        people = people.regrouped(fixes)
+        if searchText.localizedCaseInsensitiveContains("person:") { refilter() }
+    }
+
+    /// The attachment as it is in its email (decoded off the main thread by the caller).
+    nonisolated static func part(_ item: GalleryItem, in file: MboxFile, _ meta: MessageMeta) -> MimePart? {
+        let all = ParsedMessage(data: file.rawMessage(meta), forDisplay: false).allAttachments
+        return all.indices.contains(item.part) ? all[item.part] : nil
+    }
+
+    func previewGalleryItem(_ item: GalleryItem) {
+        guard let file, let m = meta(item.message) else { return }
+        Task {
+            guard let part = await Task.detached(priority: .userInitiated, operation: { Self.part(item, in: file, m) }).value else { return }
+            preview(part)
+        }
+    }
+
     // MARK: body search
 
     private func startBodyIndex(_ f: MboxFile, _ metas: [MessageMeta]) {
         let flag = CancelFlag()
         bodyIndexFlag = flag
         bodyIndexProgress = 0
+        textIndexesDone = false
         Task.detached(priority: .utility) { [weak self] in
             let idx = BodyIndex.load(for: f, expectedCount: metas.count)
                 ?? (try? BodyIndex.build(f, metas, progress: { p in
@@ -450,7 +709,65 @@ final class AppModel {
                 }, isCancelled: { flag.cancelled })
             }
             await self?.finishAttachmentIndex(atts, flag)
+            // Last, the slowest: words in photos and scanned PDFs (S-099).
+            await self?.startImageText(after: flag)
         }
+    }
+
+    private static var imageTextOn: Bool { galleryOn && UserDefaults.standard.object(forKey: imageTextKey) as? Bool ?? true }
+
+    /// Reads words in photos and scans once the text indexes are ready, at most half the cores: at open, or as soon as
+    /// Settings turns the gallery or image text on (S-120). A saved result loads instead of reading again.
+    func startImageText(after chain: CancelFlag? = nil) {
+        if let chain { guard !chain.cancelled else { return } }
+        else { guard bodyIndexProgress == nil, attachmentIndexProgress == nil, imageTextProgress == nil, imageIndex == nil else { return } }
+        guard let f = file, attachmentIndex != nil, Self.imageTextOn else { if let chain { finishImageText(nil, chain) }; return }
+        let flag = chain ?? CancelFlag()
+        bodyIndexFlag = flag   // close() and stopImageText() cancel it
+        let metas = byID
+        Task.detached(priority: .utility) { [weak self] in
+            var images = BodyIndex.load(for: f, expectedCount: metas.count, kind: .images)
+            if images == nil {
+                await self?.setImageTextProgress(0, flag)
+                var shown = -1
+                images = try? BodyIndex.build(f, metas, kind: .images, progress: { p in
+                    guard Int(p * 100) != shown else { return }
+                    shown = Int(p * 100)
+                    Task { @MainActor in self?.setImageTextProgress(p, flag) }
+                }, isCancelled: { flag.cancelled })
+            }
+            await self?.finishImageText(images, flag)
+        }
+    }
+
+    private func setImageTextProgress(_ p: Double, _ flag: CancelFlag) {
+        guard !flag.cancelled else { return }
+        if PerfProbe.mode != nil, Int(p * 20) != Int((imageTextProgress ?? -1) * 20) {
+            PerfProbe.log(String(format: "image text %.0f%% at %.0f s, memory %.0f MB", p * 100, Date().timeIntervalSince(PerfProbe.openStarted), PerfProbe.memory().now))
+        }
+        imageTextProgress = p
+    }
+
+    private func finishImageText(_ idx: BodyIndex?, _ flag: CancelFlag) {
+        guard !flag.cancelled else { return }
+        textIndexesDone = true
+        imageTextProgress = nil
+        guard let idx else { return }
+        imageIndex = idx
+        textHits = [:]   // plain words now match image text too
+        scheduleBodySearch()
+        refilter()
+    }
+
+    /// Settings turned image text off: stop reading images and forget their text.
+    func stopImageText() {
+        guard imageTextProgress != nil || imageIndex != nil else { return }
+        bodyIndexFlag?.cancelled = true
+        imageTextProgress = nil
+        imageIndex = nil
+        textHits = [:]
+        scheduleBodySearch()
+        refilter()
     }
 
     private func setAttachmentProgress(_ p: Double, _ flag: CancelFlag) {
@@ -459,6 +776,7 @@ final class AppModel {
 
     private func finishAttachmentIndex(_ idx: BodyIndex?, _ flag: CancelFlag) {
         guard !flag.cancelled else { return }
+        if PerfProbe.mode != nil { PerfProbe.log(String(format: "attachment text index ready at %.2f s", Date().timeIntervalSince(PerfProbe.openStarted))) }
         attachmentIndex = idx
         attachmentIndexProgress = nil
         textHits = [:]   // plain words now match attachment text too
@@ -470,6 +788,7 @@ final class AppModel {
         guard !flag.cancelled else { return }
         bodyIndex = idx
         bodyIndexProgress = nil
+        if idx == nil { textIndexesDone = true }   // the attachment index never starts
         if idx == nil { info = "Message text search unavailable" }   // headers still search; no need to interrupt
         scheduleBodySearch()
         refilter()
@@ -484,11 +803,11 @@ final class AppModel {
         guard !missing.isEmpty else { bodySearching = false; return }
         guard let index = bodyIndex else { bodySearching = bodyIndexProgress != nil; return }  // resumes when ready
         bodySearching = true
-        let atts = attachmentIndex
+        let atts = attachmentIndex, images = imageIndex
         bodySearchTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(100))   // same pause as the header filter; a lookup takes ~25 ms
             if Task.isCancelled { return }
-            let found = await Task.detached(priority: .userInitiated) { missing.map { ($0, BodyIndex.matches($0, body: index, attachments: atts)) } }.value
+            let found = await Task.detached(priority: .userInitiated) { missing.map { ($0, BodyIndex.matches($0, body: index, attachments: atts, images: images)) } }.value
             guard let self, !Task.isCancelled else { return }
             for (t, h) in found { self.textHits[t] = h }
             self.bodySearching = false

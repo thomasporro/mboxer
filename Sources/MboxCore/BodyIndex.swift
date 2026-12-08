@@ -5,8 +5,9 @@ import Foundation
 ///
 /// File layout: text bytes | offsets (count+1) u64 | count | size | mtime bits | version | magic
 public final class BodyIndex: @unchecked Sendable {
-    /// Message text (`.body`), or the text inside attachments (`.attachments`, S-074), each in its own file.
-    public enum Kind: String, Sendable { case body, attachments = "atts" }
+    /// Message text (`.body`), the text inside attachments (`.attachments`, S-074), or text recognised in photos and
+    /// scanned PDFs (`.images`, S-099), each in its own file.
+    public enum Kind: String, Sendable { case body, attachments = "atts", images = "ocr" }
     static let magic: UInt64 = 0x4D42_5642_4F44_5931  // "MBVBODY1"
     static let version: UInt64 = 4   // 2: charset supersets (S-069); 3: HTML comments and entities (S-082); 4: entities before a joiner (S-092)
     static let maxPerMessage = 1 << 20
@@ -44,34 +45,60 @@ public final class BodyIndex: @unchecked Sendable {
                              isCancelled: @escaping @Sendable () -> Bool = { false }) throws -> BodyIndex? {
         let stamp = try IndexStore.fileStamp(f.url)
         let final = try url(for: f, kind)
-        // Unique per build: the app, the `mbox` CLI and tests may build the same index at once (each its own file).
-        let tmp = final.appendingPathExtension(UUID().uuidString + ".tmp")
+        // Text in images takes minutes: it resumes where it stopped (`.partial` plus its offsets), and only the app builds it.
+        // Other kinds take seconds and are unique per build: the app, the `mbox` CLI and tests may build them at once.
+        let resumable = kind == .images
+        let tmp = final.appendingPathExtension(resumable ? "partial" : UUID().uuidString + ".tmp")
+        let offsetsFile = tmp.appendingPathExtension("offsets")
         try FileManager.default.createDirectory(at: IndexStore.directory, withIntermediateDirectories: true)
-        FileManager.default.createFile(atPath: tmp.path, contents: nil)
+        var offsets = [0], pos = 0, start = 0
+        if resumable, let saved = resumePoint(tmp, offsetsFile, max: metas.count) {
+            (offsets, pos, start) = (saved, saved.last!, saved.count - 1)
+        } else {
+            FileManager.default.createFile(atPath: tmp.path, contents: nil)
+            FileManager.default.createFile(atPath: offsetsFile.path, contents: nil)
+        }
         let h = try FileHandle(forWritingTo: tmp)
+        try h.truncate(atOffset: UInt64(pos))   // drops text written after the last saved offsets
+        let oh = try FileHandle(forWritingTo: offsetsFile)
+        try oh.truncate(atOffset: UInt64(8 * offsets.count))   // a fresh start: extends to one zero offset
         var ok = false
         defer {
-            try? h.close()
-            if !ok { try? FileManager.default.removeItem(at: tmp) }
+            try? h.close(); try? oh.close()
+            if !ok && !resumable { try? FileManager.default.removeItem(at: tmp) }
+            if ok || !resumable { try? FileManager.default.removeItem(at: offsetsFile) }
         }
-        var offsets = [0], pos = 0, start = 0
+        // Text recognition is heavy: half the cores, so the rest of the Mac (and the app) stay responsive.
+        let workers = kind == .images ? max(1, ProcessInfo.processInfo.activeProcessorCount / 4) : Int.max
+        let batch = kind == .images ? 32 : 256   // images: progress and resume points every few seconds
         while start < metas.count {
             if isCancelled() { return nil }
-            let end = min(start + 256, metas.count)
+            while kind == .images, ProcessInfo.processInfo.isLowPowerModeEnabled, !isCancelled() { Thread.sleep(forTimeInterval: 2) }
+            let end = min(start + batch, metas.count)
             var texts = [Data](repeating: Data(), count: end - start)
             texts.withUnsafeMutableBufferPointer { buf in
-                let b = buf, s = start
-                DispatchQueue.concurrentPerform(iterations: end - start) { i in
-                    let m = metas[s + i]
-                    if kind == .attachments && m.attachments.isEmpty { return }   // nothing to read: skip the parse
-                    let msg = ParsedMessage(data: f.rawMessage(m), forDisplay: false)
-                    let text = kind == .body ? msg.searchText : msg.attachmentText
-                    b[i] = Data(MboxSearch.normalize(text).utf8.prefix(maxPerMessage))
+                let b = buf, s = start, n = end - start, w = min(workers, n)
+                DispatchQueue.concurrentPerform(iterations: w) { worker in
+                    for i in stride(from: worker, to: n, by: w) {
+                        let m = metas[s + i]
+                        if kind != .body && m.attachments.isEmpty { continue }   // nothing to read: skip the parse
+                        let msg = ParsedMessage(data: f.rawMessage(m), forDisplay: false)
+                        let text = switch kind {
+                        case .body: msg.searchText
+                        case .attachments: msg.attachmentText
+                        case .images: msg.recognizedText
+                        }
+                        b[i] = Data(MboxSearch.normalize(text).utf8.prefix(maxPerMessage))
+                    }
                 }
             }
-            var blob = Data()
-            for t in texts { blob.append(t); pos += t.count; offsets.append(pos) }
+            var blob = Data(), saved = Data()
+            for t in texts {
+                blob.append(t); pos += t.count; offsets.append(pos)
+                withUnsafeBytes(of: UInt64(pos).littleEndian) { saved.append(contentsOf: $0) }
+            }
             try h.write(contentsOf: blob)
+            if resumable { try oh.write(contentsOf: saved) }   // after the text: a crash between the two loses one batch
             start = end
             progress?(Double(start) / Double(metas.count))
         }
@@ -86,11 +113,26 @@ public final class BodyIndex: @unchecked Sendable {
         return load(for: f, expectedCount: metas.count, kind: kind)
     }
 
-    /// Hits for one of `SearchQuery.textTerms`: a plain word in message or attachment text; an `attachment:` word
-    /// (`SearchQuery.attachmentPrefix`) in attachment text only.
-    public static func matches(_ key: String, body: BodyIndex?, attachments: BodyIndex?) -> Set<Int> {
-        if key.hasPrefix(SearchQuery.attachmentPrefix) { return attachments?.matches(String(key.dropFirst())) ?? [] }
-        return (body?.matches(key) ?? []).union(attachments?.matches(key) ?? [])
+    /// Offsets saved by an interrupted build, if they fit the partial text file and this mailbox.
+    static func resumePoint(_ tmp: URL, _ offsetsFile: URL, max: Int) -> [Int]? {
+        guard let d = try? Data(contentsOf: offsetsFile), d.count >= 8, d.count % 8 == 0,
+              let size = (try? FileManager.default.attributesOfItem(atPath: tmp.path))?[.size] as? Int else { return nil }
+        let offsets = stride(from: 0, to: d.count, by: 8).map { i in
+            Int(d.withUnsafeBytes { UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: i, as: UInt64.self)) })
+        }
+        guard offsets.first == 0, offsets.count - 1 <= max, let last = offsets.last, last <= size,
+              zip(offsets, offsets.dropFirst()).allSatisfy({ $0 <= $1 }) else { return nil }
+        return offsets
+    }
+
+    /// Hits for one of `SearchQuery.textTerms`: a plain word in message, attachment or image text; an `attachment:` word
+    /// (`SearchQuery.attachmentPrefix`) in attachment and image text only.
+    public static func matches(_ key: String, body: BodyIndex?, attachments: BodyIndex?, images: BodyIndex? = nil) -> Set<Int> {
+        if key.hasPrefix(SearchQuery.attachmentPrefix) {
+            let k = String(key.dropFirst())
+            return (attachments?.matches(k) ?? []).union(images?.matches(k) ?? [])
+        }
+        return (body?.matches(key) ?? []).union(attachments?.matches(key) ?? []).union(images?.matches(key) ?? [])
     }
 
     /// IDs of messages whose body contains the query (pass it through MboxSearch.normalize).

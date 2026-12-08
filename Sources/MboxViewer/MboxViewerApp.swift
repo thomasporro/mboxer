@@ -35,7 +35,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // bundled app with no window) opens that file; otherwise reopen the last mailbox.
         let launchPath = ProcessInfo.processInfo.environment["MBOXVIEWER_FIXTURE"]
             ?? CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0) })
-        if let launchPath {
+        if let launchPath, PerfProbe.mode != nil {   // after launch settles, so launch work isn't counted as opening
+            Task { try? await Task.sleep(for: .seconds(2)); model.open(URL(fileURLWithPath: launchPath)) }
+        } else if let launchPath {
             model.open(URL(fileURLWithPath: launchPath))
         } else {
             workspace.restore()
@@ -106,11 +108,16 @@ struct AppCommands: Commands {
     @AppStorage("groupThreads") private var groupThreads = false
     @AppStorage("twoLineRows") private var twoLineRows = false
     @AppStorage("readerOnRight") private var readerOnRight = false
+    @AppStorage(Summarise.key) private var useAI = true   // read in body, so turning it off in Settings redraws (S-121)
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
+    @AppStorage(Shortcuts.key) private var customShortcuts = ""   // read in body: a changed shortcut redraws the menus (S-135)
+    @Environment(\.openSettings) private var openSettings
+
+    func key(_ id: String) -> KeyboardShortcut? { Shortcuts.shortcut(id, customShortcuts) }
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Open Mailbox…") { workspace.openPanel() }.keyboardShortcut("o")
+            Button("Open Mailbox…") { workspace.openPanel() }.keyboardShortcut(key("open"))
             Menu("Open Recent") {
                 ForEach(model.recentMailboxes, id: \.self) { url in
                     Button(url.deletingPathExtension().lastPathComponent) { workspace.open([url]) }
@@ -119,22 +126,22 @@ struct AppCommands: Commands {
             .disabled(model.recentMailboxes.isEmpty)
             Divider()
             Button("Close Mailbox") { workspace.close(workspace.current) }
-                .keyboardShortcut("w", modifiers: [.command, .shift])
+                .keyboardShortcut(key("close"))
                 .disabled(!workspace.hasOpenMailbox)
         }
         CommandGroup(replacing: .saveItem) {
             Button("Save Search…") { model.savedSearchSheet = .save }
-                .keyboardShortcut("s")
+                .keyboardShortcut(key("saveSearch"))
                 .disabled(!model.canSaveSearch)
         }
         CommandGroup(replacing: .importExport) {
             Button(model.shownItems.count > 1 ? "Export Conversation as PDF…" : "Export as PDF…") {
                 model.exportShown(conversation: true, pdf: true)
             }
-            .keyboardShortcut("e", modifiers: [.command, .option])
+            .keyboardShortcut(key("exportPDF"))
             .disabled(model.shownItems.isEmpty || model.exportProgress != nil)
             Button("Export as Email Files (.eml)…") { model.exportSelected() }
-                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .keyboardShortcut(key("exportEML"))
                 .disabled(model.selection.isEmpty || model.exportProgress != nil)
             Menu("Export List") {
                 Button("Mailbox (.mbox)…") { model.exportMailbox(wholeList: true) }
@@ -142,31 +149,37 @@ struct AppCommands: Commands {
             }
             .disabled(model.filtered.isEmpty || model.exportProgress != nil)
             Button("Save Attachments…") { model.saveAll(model.shownMessages.flatMap(\.allAttachments)) }
-                .keyboardShortcut("a", modifiers: [.command, .shift])
+                .keyboardShortcut(key("saveAttachments"))
                 .disabled(model.shownMessages.allSatisfy { $0.attachments.isEmpty })
         }
         CommandGroup(replacing: .printItem) {
-            Button("Print…") { ReaderWeb.print() }.keyboardShortcut("p").disabled(model.selection.count != 1)
+            Button("Print…") { ReaderWeb.print() }.keyboardShortcut(key("print")).disabled(model.selection.count != 1)
         }
         CommandGroup(after: .textEditing) {
             Button("Search") { model.searchFocusRequest += 1 }
-                .keyboardShortcut("f")
+                .keyboardShortcut(key("search"))
                 .disabled(model.file == nil)
+            Button("Quick Find…") { withAnimation(Motion.ui) { model.quickFind.show() } }   // S-117
+                .keyboardShortcut(key("quickFind"))
+                .disabled(model.file == nil)
+            Button("Clear Filters") { model.clearFilters() }   // S-128
+                .keyboardShortcut(key("clearFilters"))
+                .disabled(model.searchText.isEmpty && model.selectedYear == nil)
             Button("Find in Message…") { model.showFind = true }
-                .keyboardShortcut("f", modifiers: [.command, .option])
+                .keyboardShortcut(key("findInMessage"))
                 .disabled(model.selection.count != 1)
-            Button("Find Next") { ReaderWeb.find(model.findText) }.keyboardShortcut("g")
+            Button("Find Next") { ReaderWeb.find(model.findText) }.keyboardShortcut(key("findNext"))
                 .disabled(model.findText.isEmpty || model.selection.count != 1)
-            Button("Find Previous") { ReaderWeb.find(model.findText, backwards: true) }.keyboardShortcut("g", modifiers: [.command, .shift])
+            Button("Find Previous") { ReaderWeb.find(model.findText, backwards: true) }.keyboardShortcut(key("findPrevious"))
                 .disabled(model.findText.isEmpty || model.selection.count != 1)
         }
         CommandGroup(before: .sidebar) {
-            Button("Actual Size") { TextSize.change(by: 0) }.keyboardShortcut("0")
-            Button("Bigger") { TextSize.change(by: 1) }.keyboardShortcut("+")
-            Button("Smaller") { TextSize.change(by: -1) }.keyboardShortcut("-")
+            Button("Actual Size") { TextSize.change(by: 0) }.keyboardShortcut(key("actualSize"))
+            Button("Bigger") { TextSize.change(by: 1) }.keyboardShortcut(key("bigger"))
+            Button("Smaller") { TextSize.change(by: -1) }.keyboardShortcut(key("smaller"))
             Divider()
-            Toggle("Show Conversations", isOn: $groupThreads).keyboardShortcut("t", modifiers: [.command, .option])
-            Toggle("Show Message Preview", isOn: $twoLineRows).keyboardShortcut("p", modifiers: [.command, .option])
+            Toggle("Show Conversations", isOn: $groupThreads).keyboardShortcut(key("conversations"))
+            Toggle("Show Message Preview", isOn: $twoLineRows).keyboardShortcut(key("preview"))
             Picker("Reader", selection: $readerOnRight) {
                 Text("Reader Below").tag(false)
                 Text("Reader on Right").tag(true)
@@ -180,21 +193,34 @@ struct AppCommands: Commands {
             Divider()
         }
         CommandGroup(before: .windowList) {
-            Button(WelcomeView.title) { openWindow(id: WelcomeView.id) }.keyboardShortcut("1", modifiers: [.command, .shift])
+            Button(WelcomeView.title) { openWindow(id: WelcomeView.id) }.keyboardShortcut(key("welcome"))
             Divider()
         }
+        CommandGroup(after: .help) {
+            Button("Keyboard Shortcuts") { SettingsRequest.shared.show("shortcuts"); openSettings() }
+                .keyboardShortcut(key("cheatSheet"))
+        }
         CommandMenu("Message") {
-            Button("Next Message") { model.step(1) }.keyboardShortcut(.downArrow, modifiers: [.command, .option])
-            Button("Previous Message") { model.step(-1) }.keyboardShortcut(.upArrow, modifiers: [.command, .option])
+            Button("Next Message") { model.step(1) }.keyboardShortcut(key("next"))
+            Button("Previous Message") { model.step(-1) }.keyboardShortcut(key("previous"))
             Divider()
             Button("Quick Look") { model.quickLook() }
-                .keyboardShortcut("y")
+                .keyboardShortcut(key("quickLook"))
                 .disabled(model.selection.count != 1)
             Button("Show Original") { model.showOriginal() }
-                .keyboardShortcut("u", modifiers: [.command, .option])
+                .keyboardShortcut(key("original"))
                 .disabled(model.selection.count != 1)
+            if useAI, let title = Summarise.title("Summarise") {   // hidden where Apple Intelligence can't run (S-108)
+                let off = Summarise.state?.enabled != true
+                Button(title) { model.summarise(model.shownItems) }
+                    .keyboardShortcut(key("summarise"))
+                    .disabled(off || model.selection.count != 1)
+                Button(Summarise.title("Ask About Your Mail…") ?? "") { withAnimation(Motion.ui) { model.quickFind.show(ask: true) } }   // S-109, in Quick Find (S-117)
+                    .keyboardShortcut(key("ask"))
+                    .disabled(off || model.file == nil)
+            }
             Button("Load Remote Images") { model.remoteImagesID = model.newestShownID }
-                .keyboardShortcut("i", modifiers: [.command, .shift])
+                .keyboardShortcut(key("remoteImages"))
                 .disabled(!model.canLoadRemoteImages(always: alwaysLoadRemoteImages))
         }
     }

@@ -50,12 +50,49 @@ extension AppModel {
         originalRequest = OriginalRef(path: file.url.path, meta: newest ?? m)
     }
 
-    /// Show Messages on the People page: all mail from or to that address.
-    func showMessages(of address: String) {
+    /// Show Messages on the People page: all mail from or to that address, or to any address of a grouped person.
+    func showMessages(of person: Person) {
         selectedYear = nil
         selectedLabel = ""
-        searchText = "from:\(address) OR to:\(address)"
+        searchText = (person.addresses.isEmpty ? [person] : person.addresses)
+            .map { "from:\($0.address) OR to:\($0.address)" }.joined(separator: " OR ")
         showPeople = false
+    }
+
+    // MARK: people fixes (S-103)
+
+    /// Split into Own Person: the address leaves the person it was grouped into.
+    func splitPerson(_ address: String, undo: UndoManager?) {
+        changeFixes("Split Person", undo) { $0.split(address) }
+    }
+
+    /// Dropping people on a person, or Merge on several selected rows: every address joins `target`.
+    func mergePeople(_ people: [Person], into target: Person, undo: UndoManager?) {
+        changeFixes("Merge People", undo) { fixes in
+            for p in people where p.id != target.id {
+                for a in p.addresses.isEmpty ? [p] : p.addresses { fixes.merge(a.address, into: target.address) }
+            }
+        }
+    }
+
+    private func changeFixes(_ name: String, _ undo: UndoManager?, _ change: (inout PeopleFixes) -> Void) {
+        let old = PeopleFixes.load()
+        var new = old
+        change(&new)
+        if new != old { setFixes(new, undoing: old, name: name, undo) }
+    }
+
+    private func setFixes(_ fixes: PeopleFixes, undoing old: PeopleFixes, name: String, _ undo: UndoManager?) {
+        do { try fixes.save() } catch {
+            errorTitle = "Couldn't Save the Change"
+            errorMessage = error.localizedDescription
+            return
+        }
+        Workspace.shared.models.forEach { $0.regroupPeople(fixes) }   // fixes apply to every open mailbox
+        undo?.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated { model.setFixes(old, undoing: fixes, name: name, undo) }
+        }
+        undo?.setActionName(name)
     }
 
     // MARK: export
@@ -216,6 +253,36 @@ extension AppModel {
         }
     }
 
+    /// Copies the chosen gallery items (or all it shows) to a folder, with progress and Cancel in the status bar (S-101).
+    func saveGalleryItems(_ ids: Set<GalleryItem.ID>? = nil) {
+        let items = galleryShown.filter { ids?.contains($0.id) ?? true }
+        guard let file, !items.isEmpty, exportProgress == nil else { return }
+        let metas = byID
+        Task {
+            guard let dir = await chooseFolder(prompt: "Save") else { return }
+            let flag = CancelFlag()
+            exportFlag = flag
+            exportProgress = (0, items.count)
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<[URL], Error> in
+                Result {
+                    try Gallery.save(items, from: file, metas: metas, to: dir,
+                                     progress: { n in Task { @MainActor in self.setExportProgress(n, items.count) } },
+                                     isCancelled: { flag.cancelled })
+                }
+            }.value
+            exportProgress = nil
+            exportFlag = nil
+            switch result {
+            case .success(let urls):
+                if urls.count <= 200 { NSWorkspace.shared.activateFileViewerSelecting(urls) } else { NSWorkspace.shared.open(dir) }
+                info = "Saved \(urls.count.formatted()) file\(urls.count == 1 ? "" : "s")"
+            case .failure(let error):
+                errorTitle = "Couldn't Save the Files"
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
     func cancelExport() { exportFlag?.cancelled = true }
 
     private func setExportProgress(_ done: Int, _ total: Int) {
@@ -332,4 +399,12 @@ func chooseFolder(prompt: String) async -> URL? {
     panel.canCreateDirectories = true
     panel.prompt = prompt
     return await runSheet(panel)
+}
+
+extension AppModel {
+    /// Clear Filters (S-128): the search with its chips, and the year; the mailbox or label stays.
+    func clearFilters() {
+        searchText = ""
+        selectedYear = nil
+    }
 }

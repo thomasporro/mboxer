@@ -42,11 +42,26 @@ struct MessageList: View {
 
     var body: some View {
         @Bindable var model = model
-        List(model.filtered, selection: $model.selection) { m in
-            MessageRow(m: m, threadCount: model.groupThreads ? model.threadCount(m) : 1, snippets: model.snippets)
+        ScrollViewReader { proxy in
+            List(model.filtered, selection: $model.selection) { m in
+                MessageRow(m: m, threadCount: model.groupThreads ? model.threadCount(m) : 1, snippets: model.snippets)
+            }
+            .listStyle(.inset)
+            .messageContextMenu(model)
+            // nil anchor scrolls the least: a row clicked in view stays put, one picked in Quick Find comes into view.
+            .onChange(of: model.selection) { _, sel in
+                if sel.count == 1, let id = sel.first { proxy.scrollTo(id) }
+            }
+            // Opened from Quick Find: center the row, clear of the header. Rows far off screen have estimated heights,
+            // so the first scroll can land short; scroll again once they are laid out (S-134).
+            .task(id: model.listReveal) {
+                guard let id = model.listReveal else { return }
+                proxy.scrollTo(id, anchor: .center)
+                try? await Task.sleep(for: .milliseconds(100))   // after the rows around it lay out
+                proxy.scrollTo(id, anchor: .center)
+                model.listReveal = nil
+            }
         }
-        .listStyle(.inset)
-        .messageContextMenu(model)
     }
 }
 
@@ -126,9 +141,43 @@ extension MessageMeta {
     }
 }
 
+/// Clear, Save Search… and sort above the list, as glass capsules like the filter chips; close together they blend (macOS 26).
+struct ListActions: View {
+    @Environment(AppModel.self) var model
+    let compact: Bool
+
+    var body: some View {
+        if compact { buttons.labelStyle(.iconOnly) } else { buttons }
+    }
+
+    var buttons: some View {
+        HStack(spacing: Space.sm) {
+            if !model.searchText.isEmpty || model.selectedYear != nil {   // S-128
+                Button { model.clearFilters() } label: { Label("Clear", systemImage: "xmark.circle.fill") }
+                    .chip(active: false)
+                    .help("Clear Filters: remove the search, every filter and the year (⌥⌘L)")
+                    .accessibilityLabel("Clear Filters")
+                    .transition(.opacity)
+            }
+            if model.canSaveSearch {
+                Button { model.savedSearchSheet = .save } label: { Label("Save Search…", systemImage: "bookmark") }
+                    .chip(active: false)
+                    .help("Save this search to the sidebar (⌘S)")
+                    .accessibilityLabel("Save Search")
+                    .transition(.opacity)
+            }
+            SortMenu(compact: compact).chip(active: false)
+        }
+        .glassGroup(spacing: Space.sm)
+        .fixedSize()
+        .animation(Motion.quick, value: model.searchText.isEmpty && model.selectedYear == nil)
+    }
+}
+
 /// Sort for two-line rows (the table sorts by its column headers); the button names the current order.
 struct SortMenu: View {
     @Environment(AppModel.self) var model
+    var compact = false
 
     static let options: [(name: String, order: KeyPathComparator<MessageMeta>)] = [
         ("Newest First", KeyPathComparator(\MessageMeta.sortDate, order: .reverse)),
@@ -147,11 +196,8 @@ struct SortMenu: View {
                 Toggle(o.name, isOn: Binding(get: { model.sortOrder.first == o.order }, set: { _ in model.sortOrder = [o.order] }))
             }
         } label: {
-            MenuLabel(title: current, icon: "arrow.up.arrow.down")
+            MenuLabel(title: compact ? "" : current, icon: "arrow.up.arrow.down")
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
         .help("Sort messages")
         .accessibilityLabel("Sort: \(current)")
     }
@@ -195,7 +241,7 @@ struct StatusBar: View {
     @Environment(AppModel.self) var model
 
     var busy: Bool {
-        model.bodyIndexProgress != nil || model.attachmentIndexProgress != nil || model.bodySearching || model.exportProgress != nil
+        model.bodyIndexProgress != nil || model.attachmentIndexProgress != nil || model.imageTextProgress != nil || model.bodySearching || model.exportProgress != nil
     }
 
     var body: some View {
@@ -211,6 +257,10 @@ struct StatusBar: View {
                 if let p = model.attachmentIndexProgress {
                     ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
                     Text("Preparing search in attachments \(Int(p * 100))%").contentTransition(.numericText())
+                }
+                if let p = model.imageTextProgress {
+                    ProgressView(value: p).frame(width: 80).animation(Motion.progress, value: p)
+                    Text("Reading text in images \(Int(p * 100))%").contentTransition(.numericText())
                 }
                 if model.bodySearching && model.bodyIndexProgress == nil {
                     ProgressView().controlSize(.small)
