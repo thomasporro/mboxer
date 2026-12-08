@@ -1671,6 +1671,15 @@ Acceptance:
   button; two commands on the same keys show "Also …"; Restore Defaults puts every shortcut back.
 Status: done
 
+### S-136 Room below the Shortcuts search field
+As the user, I see a clear gap under the Shortcuts search field, and rows scrolling up pass under a solid band, not
+behind the field.
+Screens: settings (Shortcuts)
+Acceptance:
+- [snap] 12 pt (Space.md) between the field and the first section; scrolled, no row shows between the field and the
+  band's edge, light and dark.
+Status: done
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
