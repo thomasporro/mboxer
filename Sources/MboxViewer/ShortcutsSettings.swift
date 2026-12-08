@@ -62,7 +62,9 @@ struct ShortcutsSettings: View {
             }
         }
         .formStyle(.grouped)
-        .safeAreaInset(edge: .top, spacing: 0) { searchField }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            searchField.background(Color(nsColor: .windowBackgroundColor))   // rows scroll under a solid band, not the bare field
+        }
         .onChange(of: recording) { _, id in listen(id != nil) }
         .onDisappear { recording = nil }
     }
@@ -82,6 +84,7 @@ struct ShortcutsSettings: View {
         .glassCapsule()
         .padding(.horizontal, Space.xl)
         .padding(.top, Space.md)
+        .padding(.bottom, Space.md)   // rows start clear of the field (S-136)
     }
 
     func row(for s: Shortcut, _ custom: [String: String]) -> some View {
@@ -143,3 +146,4 @@ struct ShortcutsSettings: View {
         }
     }
 }
+
