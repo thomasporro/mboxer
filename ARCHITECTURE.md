@@ -56,7 +56,10 @@ Three targets plus two command lines and a Quick Look extension, dependencies po
   signature cut, long links to `[n host]`, cut at `--max` with a note), `Render` (one message, events, attachments).
   Shared state with the app is only preferences (`AppPrefs`: recent mailboxes, saved searches in `local.mboxer`) and
   `mboxer://open` (`AgentLink.swift`), which shows a result in the window. `build.sh` ships it as
-  `Mboxer.app/Contents/Helpers/mbox`; `scripts/install-cli.sh` links `~/.local/bin/mbox`.
+  `Mboxer.app/Contents/Helpers/mbox`; `scripts/install-cli.sh` links `~/.local/bin/mbox`. The app also runs it as its
+  text-in-photos helper (`mbox _read-images`, `ImageTextHelper.swift`, S-148): Vision's models stay loaded once used, and
+  only a process that quits gives that memory back. The app restarts a helper silent for 5 minutes, and the helper exits
+  when the app does; builds without it (snapshot mode) read in the app.
 - **Snapshot mode** (`Snapshot.swift`, `scripts/snap.sh`): renders every page from `Tests/Fixtures/sample.mbox`, run from a
   `.build/snap/Mboxer.app` bundle stamped with the real SDK so Liquid Glass draws. Perf probes: `MBOXER_TYPE_TEST`
   and `MBOXER_PEOPLE_TEST` (`PerfProbe.swift`) print main-thread stalls.
