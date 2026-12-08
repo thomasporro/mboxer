@@ -94,10 +94,12 @@ extension AppModel {
             Task {
                 await filtersSettled()
                 selection = [listRow(for: id)]
+                listReveal = selection.first
                 if !mark.isEmpty { quickFind.opened = (selection.first!, mark) }
             }
         } else {
             selection = [listRow(for: id)]
+            listReveal = selection.first
             if !mark.isEmpty { quickFind.opened = (selection.first!, mark) }
         }
     }

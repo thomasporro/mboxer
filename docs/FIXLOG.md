@@ -261,3 +261,11 @@ Cause: `.controlSize(TextSize.controlSize(step))` sat on the NavigationSplitView
 the split view's own sidebar toggle took `.regular` — narrower than the toolbar's default — while keeping its height.
 Fix: put the text size (`scaledFont`, `controlSize`) on the sidebar and detail columns, not on the split view.
 Rule: never set controlSize or fonts on the view that owns the window toolbar; set them on the columns inside it.
+
+## Quick Find's email sat at the list's edge, partly hidden (S-134)
+Symptom: after picking an email in ⌘K the row was selected, but the list stopped with it at the bottom edge, cut off.
+Cause: S-119 scrolled the least (`scrollRowToVisible`, `scrollTo(id)` with no anchor), and the snapshot check counted
+any overlap with `visibleRect` (which includes the part under the header) as visible.
+Fix: `AppModel.listReveal` names the opened row; the table and the two-line list center it once, then clear it. The
+check logs where the row sits (0.54 now, 0.96 before).
+Rule: check "in view" by position in the visible list, not by overlap with `visibleRect`.

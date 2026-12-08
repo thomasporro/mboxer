@@ -97,6 +97,19 @@ struct MessageTable: NSViewRepresentable {
                 // Selection set from outside (Quick Find, a link): bring the row into view.
                 if let first = picked.first { table.scrollRowToVisible(first) }
             }
+            if let id = model.listReveal, let row = rows.firstIndex(where: { $0.id == id }) {
+                center(row, in: table)   // opened from Quick Find: in the middle, clear of the header (S-134)
+                DispatchQueue.main.async { model.listReveal = nil }   // not during the view update
+            }
+        }
+
+        private func center(_ row: Int, in table: NSTableView) {
+            guard let clip = table.enclosingScrollView?.contentView else { return }
+            let visible = clip.bounds.height - clip.contentInsets.top - clip.contentInsets.bottom
+            let y = table.rect(ofRow: row).midY - visible / 2 - clip.contentInsets.top
+            let top = -clip.contentInsets.top, bottom = max(top, table.bounds.height - clip.bounds.height + clip.contentInsets.bottom)
+            clip.scroll(to: NSPoint(x: clip.bounds.minX, y: min(max(y, top), bottom)))
+            table.enclosingScrollView?.reflectScrolledClipView(clip)
         }
 
         private func selectedIDs() -> Set<Int> {

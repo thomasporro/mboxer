@@ -140,13 +140,15 @@ enum Snapshot {
                     model.run(.search)
                     await model.filtersSettled()
                     log("SNAPSHOT quick-find-search: runs \(runs), field \(model.searchText == runs), \(model.filtered.count) emails")
-                case "quick-find-open":   // the oldest email, far below the fold: openEmail must scroll the list to it (S-119)
+                case "quick-find-open":   // an email far below the fold: openEmail must center it in the list (S-119, S-134)
                     model.selection = []
-                    if let last = ids.last { model.openEmail(last) }
+                    if ProcessInfo.processInfo.environment["MBOXVIEWER_THREADS"] == "1" { model.groupThreads = true }
+                    if !ids.isEmpty { model.openEmail(ids[ids.count * 2 / 3]) }
                     try? await Task.sleep(for: .milliseconds(500))
                     let table = mainWindow?.contentView.flatMap { Self.tables(in: $0) }?.first { $0.selectedRow >= 0 }
-                    let shown = table.map { $0.rows(in: $0.visibleRect).contains($0.selectedRow) } ?? false
-                    log("SNAPSHOT quick-find-open: row \(table?.selectedRow ?? -1) of \(ids.count), visible: \(shown)")
+                    // where the row sits in the visible part: 0 top edge (under the header), 0.5 middle (S-134)
+                    let at = table.map { t in (t.rect(ofRow: t.selectedRow).midY - t.visibleRect.minY) / t.visibleRect.height } ?? -1
+                    log("SNAPSHOT quick-find-open: row \(table?.selectedRow ?? -1) of \(ids.count), grouped \(model.groupThreads), at \(String(format: "%.2f", at)) of the visible list")
                 case "quick-find-ask":   // a canned answer: snapshots never run the model
                     model.selection = []
                     if let m = model.filtered.first(where: { $0.subject == "Fattura novembre" }) {
