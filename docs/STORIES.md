@@ -1782,7 +1782,7 @@ Acceptance:
 - [unit] The owner is the address on the most `From:` lines of sent mail (Gmail's `Sent` label, Apple Mail's Sent box),
   or else the most common `To:`/`Delivered-To:` address; aliases sharing a name join it.
 - [snap] People lists the owner in its own "Me" row above the list, not ranked among the others.
-Status: todo
+Status: done
 
 ### S-147 A match inside an attachment says where it matched
 As the user, I search a word that only appears in a PDF, and the row's snippet shows "📎 Invoice.pdf: …words…".

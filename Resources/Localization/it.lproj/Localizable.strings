@@ -23,6 +23,7 @@
 "Exported %@" = "Esportato %@";
 "Exported ^[%lld email file](inflect: true)" = "Esportazione completata: ^[%lld file email](inflect: true)";
 "Exported ^[%lld message](inflect: true)" = "Esportazione completata: ^[%lld messaggio](inflect: true)";
+"Me" = "Io";
 "Merge People" = "Unisci persone";
 "Save" = "Salva";
 "Saved ^[%lld file](inflect: true)" = "Salvataggio completato: ^[%lld file](inflect: true)";
