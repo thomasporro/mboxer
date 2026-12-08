@@ -39,7 +39,7 @@ struct ShortcutsSettings: View {
                 Section {
                     ForEach(fixed, id: \.title) { f in
                         LabeledContent {
-                            Text(f.keys).monospaced()
+                            KeyCaps(text: f.keys)
                         } label: {
                             Text(f.title)
                             Text(f.place)   // the second line: where the keys work
@@ -104,10 +104,12 @@ struct ShortcutsSettings: View {
                         .accessibilityLabel("Restore \(s.title) to \(s.standard)")
                 }
                 Button { recording = recording == s.id ? nil : s.id } label: {
-                    Text(recording == s.id ? "Type a shortcut" : text.isEmpty ? "None" : text)
-                        .monospaced(recording != s.id && !text.isEmpty)
-                        .foregroundStyle(text.isEmpty && recording != s.id ? .secondary : .primary)
-                        .frame(minWidth: 72)   // grid: ok room for "⌃⌥⇧⌘X"
+                    Group {
+                        if recording == s.id { Text("Type a shortcut") }
+                        else if text.isEmpty { Text("None").foregroundStyle(.secondary) }
+                        else { KeyCaps(text: text) }
+                    }
+                    .frame(minWidth: 88)   // grid: ok room for four keycaps
                 }
                 .glassButton(prominent: recording == s.id)
                 .accessibilityLabel("\(s.title) shortcut: \(text.isEmpty ? "none" : text)")
@@ -144,6 +146,42 @@ struct ShortcutsSettings: View {
             }
             return nil
         }
+    }
+}
+
+/// A shortcut drawn as separate keys, "⌥ ⌘ L", so each one reads on its own (S-137). Spaces split groups ("↑ ↓");
+/// "…" stays plain text between them.
+struct KeyCaps: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: Space.sm) {
+            ForEach(Array(text.split(separator: " ").enumerated()), id: \.offset) { _, group in
+                if group == "…" {
+                    Text("…").foregroundStyle(.secondary)
+                } else {
+                    HStack(spacing: Space.xs) {
+                        ForEach(Array(Self.keys(String(group)).enumerated()), id: \.offset) { _, k in
+                            Text(k)
+                                .font(.callout.weight(.medium))
+                                .frame(minWidth: 14)   // grid: ok a one-glyph key stays square-ish
+                                .padding(.horizontal, Space.xs)
+                                .padding(.vertical, 2)   // grid: ok keycap inset
+                                .background(.quaternary, in: RoundedRectangle(cornerRadius: 5, style: .continuous))   // grid: ok keycap
+                        }
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+    }
+
+    /// "⌥⌘L" → ["⌥", "⌘", "L"]: each modifier its own key, then the rest ("Space", "↩") as one.
+    static func keys(_ group: String) -> [String] {
+        let mods = group.prefix { "⌃⌥⇧⌘".contains($0) }
+        let rest = group.dropFirst(mods.count)
+        return mods.map(String.init) + (rest.isEmpty ? [] : [String(rest)])
     }
 }
 

@@ -1680,6 +1680,14 @@ Acceptance:
   band's edge, light and dark.
 Status: done
 
+### S-137 Shortcuts drawn as separate keys
+As the user, I read each shortcut as separate keys (⌥ ⌘ L), not one squeezed string.
+Screens: settings (Shortcuts)
+Acceptance:
+- [snap] Every shortcut on the Shortcuts page shows one keycap per modifier and one for the key, spaced apart, in the
+  change buttons and the keys outside the menus; VoiceOver reads the shortcut as one label.
+Status: done
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
