@@ -1,0 +1,58 @@
+name: Bug report
+description: Report a crash, parsing problem, or UI glitch in Mboxer or the mbox CLI
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug!
+        **Privacy reminder:** Please never attach real emails or private `.mbox` files. Use a redacted snippet or a minimal synthetic example instead.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe what went wrong and what you expected to see.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open mailbox ...
+        2. Search for ...
+        3. Click ...
+
+  - type: dropdown
+    id: source
+    attributes:
+      label: Archive source / component
+      options:
+        - Gmail Takeout (.mbox)
+        - Gmail Takeout (.zip / .tgz)
+        - Apple Mail (.mbox folder)
+        - Thunderbird folder
+        - Other .mbox file
+        - mbox CLI / MCP server
+        - Quick Look / Spotlight
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Mboxer version
+      description: Found in Mboxer › Settings › About (or `mbox --version`).
+      placeholder: e.g. 1.2 (Homebrew / DMG / built from source)
+    validations:
+      required: true
+
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and Mac
+      placeholder: e.g. macOS 26.2, Apple Silicon (M4)
+    validations:
+      required: true
