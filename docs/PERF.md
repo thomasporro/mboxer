@@ -212,3 +212,18 @@ the saved index.
 
 Tried and dropped: 4,096-message chunks for the header pass (no gain); `madvise(MADV_WILLNEED)` on the map (within
 noise, and it would prefetch past RAM on a mailbox larger than memory).
+
+## S-148 text in photos 2026-12-08 (`mboxcheck --bench-ocr 2500`, release, M4 Pro)
+| Measure | Before | After | Budget |
+| --- | --- | --- | --- |
+| Peak footprint (start 32–45 MB) | 702 MB | 484 MB | start + 300 MB: **not met** (+439 MB) |
+| Footprint after | 399 MB | 234–353 MB | — |
+| Time | 144.7 s | 123.6 s | within 10 %: met (14 % faster) |
+| Text recognised (.ocr size) | 1,234,475 B | 1,231,870 B | same |
+
+Changes: Vision reads the Mac's preferred languages plus English instead of detecting each image's language (detection
+loaded a model per language met); a PDF is checked for text page by page, stopping at the first with text, instead of
+taking `pdf.string` (a 17 MB PDF spiked the footprint to 701 MB); each scanned page is freed before the next.
+Tried: 1 worker instead of 3 (same peak, 14 % slower: Vision runs on the Neural Engine anyway).
+What's left is Vision's own models, 230–350 MB resident once loaded, with no public call to free them. Meeting +300 MB
+needs the recognition in a helper process that quits after each run.
