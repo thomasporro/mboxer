@@ -108,6 +108,7 @@ struct AppCommands: Commands {
     @AppStorage("groupThreads") private var groupThreads = false
     @AppStorage("twoLineRows") private var twoLineRows = false
     @AppStorage("readerOnRight") private var readerOnRight = false
+    @AppStorage(Summarise.key) private var useAI = true   // read in body, so turning it off in Settings redraws (S-121)
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
 
     var body: some Commands {
@@ -198,7 +199,7 @@ struct AppCommands: Commands {
             Button("Show Original") { model.showOriginal() }
                 .keyboardShortcut("u", modifiers: [.command, .option])
                 .disabled(model.selection.count != 1)
-            if let title = Summarise.title("Summarise") {   // hidden where Apple Intelligence can't run (S-108)
+            if useAI, let title = Summarise.title("Summarise") {   // hidden where Apple Intelligence can't run (S-108)
                 let off = Summarise.state?.enabled != true
                 Button(title) { model.summarise(model.shownItems) }
                     .keyboardShortcut("s", modifiers: [.command, .control])

@@ -102,12 +102,13 @@ extension AppModel {
 
 struct QuickFindPanel: View {
     @Environment(AppModel.self) var model
+    @AppStorage(Summarise.key) private var useAI = true   // read in body, so turning it off in Settings redraws (S-121)
     @FocusState private var focused: Bool
     @State private var listHeight: CGFloat = 0
 
     var body: some View {
         @Bindable var c = model.quickFind
-        let aiOn = Summarise.state?.enabled == true
+        let aiOn = useAI && Summarise.state?.enabled == true
         let rows = c.rows(ask: model.ask, aiOn: aiOn)
         VStack(spacing: 0) {
             HStack(spacing: Space.md) {

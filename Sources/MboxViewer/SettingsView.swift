@@ -39,6 +39,7 @@ private struct SettingsPage: Identifiable {
             Setting(id: "groupThreads", title: "Show messages or conversations", also: ["Threads", "Group"]),
             Setting(id: "twoLineRows", title: "Message list rows", also: ["Compact", "Preview"]),
             Setting(id: "readerOnRight", title: "Reader position", also: ["Below", "Right", "Layout", "Split"]),
+            Setting(id: "appleIntelligence", title: "Use Apple Intelligence", also: ["AI", "Summarise", "Ask", "Quick Find"]),
         ]),
         SettingsPage(id: "reading", title: "Reading", symbol: "envelope.open.fill", color: .blue, settings: [
             Setting(id: "preferPlainText", title: "Show emails as", also: ["Plain text", "Formatted", "HTML"]),
@@ -125,6 +126,7 @@ private struct GeneralSettings: View {
     @AppStorage("readerOnRight") private var readerOnRight = false
     @AppStorage(AppAppearance.key) private var appearance = ""
     @AppStorage(TextSize.key) private var textStep = 0
+    @AppStorage(Summarise.key) private var useAI = true
 
     var body: some View {
         Form {
@@ -179,6 +181,17 @@ private struct GeneralSettings: View {
                 Text(groupThreads ? "One row per conversation; selecting it shows every email in the thread."
                                   : "One row per email. Drag the divider between the list and the reader to resize them.")
                     .settingsFooter()
+            }
+            if Summarise.device != nil {   // absent where the Mac can't run it
+                Section {
+                    Toggle(isOn: $useAI) { SettingLabel("Use Apple Intelligence", "apple.intelligence", .purple) }
+                        .settingHighlight("appleIntelligence")
+                } header: {
+                    Text("Apple Intelligence")
+                } footer: {
+                    Text("Adds Summarise and Ask to conversations, and answers questions in Quick Find (⌘K). It runs on this Mac; your mail never leaves it.")
+                        .settingsFooter()
+                }
             }
         }
         .formStyle(.grouped)

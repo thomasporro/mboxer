@@ -226,6 +226,7 @@ struct ConversationView: View {
     @AppStorage("darkSimpleEmails") private var darkSimpleEmails = true
     @AppStorage("loadAvatars") private var loadAvatars = false
     @AppStorage(TextSize.key) private var textStep = 0
+    @AppStorage(Summarise.key) private var useAI = true   // read in body, so turning it off in Settings redraws (S-121)
     @ObservedObject private var avatarStore = AvatarStore.shared
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
@@ -326,7 +327,7 @@ struct ConversationView: View {
                         .lineLimit(1).help(participants)
                         .gridProbe("meta", area: "reader header")
                 }
-                if Summarise.state != nil { aiRow }   // only where Apple Intelligence can run (S-118)
+                if useAI, Summarise.state != nil { aiRow }   // only where Apple Intelligence can run (S-118)
                 if let summary = model.summary, summary.key == items.first?.id {
                     Divider()
                     SummaryPanel(summary: summary)
