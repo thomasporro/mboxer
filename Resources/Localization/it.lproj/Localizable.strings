@@ -145,6 +145,8 @@
 /* GalleryView.swift */
 " " = " ";
 "All" = "Tutti";
+"All Types" = "Tutti i tipi";
+"Document Type" = "Tipo di documento";
 "Attachments Are Off" = "Allegati disattivati";
 "Copy these files to a folder, each dated like its email" = "Copia questi file in una cartella, ognuno con la data della sua email";
 "Documents" = "Documenti";
@@ -155,12 +157,18 @@
 "No email in this mailbox has photos or documents attached." = "Nessuna email di questa casella ha foto o documenti allegati.";
 "No email that matches the search has one." = "Nessuna email che corrisponde alla ricerca ne ha.";
 "Other" = "Altro";
+"PDF (%lld)" = "PDF (%lld)";
 "Photos" = "Foto";
+"Plain Text (%lld)" = "Testo semplice (%lld)";
+"Presentation (%lld)" = "Presentazione (%lld)";
 "Quick Look" = "Quick Look";
 "Save %@…" = "Salva %@…";
 "Save %lld Files…" = "Salva %lld file…";
 "Save All…" = "Salva tutti…";
 "Save to Folder…" = "Salva in una cartella…";
+"Show only one type of document" = "Mostra un solo tipo di documento";
+"Spreadsheet (%lld)" = "Foglio di calcolo (%lld)";
+"Text Document (%lld)" = "Documento di testo (%lld)";
 "See every photo and document in this mailbox in one place. The list is made once and kept on this Mac." = "Vedi tutte le foto e i documenti di questa casella in un unico posto. L’elenco viene creato una volta e conservato su questo Mac.";
 "Turn On in Settings…" = "Attiva nelle Impostazioni…";
 "^[%lld file](inflect: true)" = "^[%lld file](inflect: true)";

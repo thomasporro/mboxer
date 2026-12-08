@@ -57,3 +57,5 @@
 | Shortcuts | Settings page listing every keyboard shortcut by menu, searchable; menu shortcuts can be changed there. Help › Keyboard Shortcuts (⌘/) opens it as a cheat sheet | hotkeys, key bindings |
 | Scanned document | A PDF whose pages are pictures, with no text layer: its words are found only when Find words in scanned documents is on | scan, image PDF |
 | Read every language | Find words in photos in any language and alphabet, not only the Mac's languages and English | detect language, all scripts, OCR languages |
+| Attachments (page) | The sidebar page showing every photo and document of the mailbox in a grid, each file once; the kind picker shows All, Photos, Documents or Other | Gallery, Files, Media |
+| Document type | What a document is: PDF, Text Document (Word, Pages, OpenDocument, RTF), Spreadsheet (Excel, Numbers, CSV), Presentation (PowerPoint, Keynote) or Plain Text; picked in the Document Type menu beside Documents | format, file type, extension, kind |

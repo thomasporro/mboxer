@@ -37,9 +37,14 @@ struct GalleryView: View {
                         }
                     }
                     if galleryOn {
-                        ViewThatFits(in: .horizontal) {
-                            kindPicker.pickerStyle(.segmented).fixedSize()
-                            kindPicker.pickerStyle(.menu).fixedSize()
+                        HStack(spacing: Space.sm) {
+                            ViewThatFits(in: .horizontal) {
+                                kindPicker.pickerStyle(.segmented).fixedSize()
+                                kindPicker.pickerStyle(.menu).fixedSize()
+                            }
+                            if model.galleryKind == .document, !model.galleryDocTypes.isEmpty {
+                                typePicker.pickerStyle(.menu).fixedSize().help("Show only one type of document")
+                            }
                         }
                         .labelsHidden().controlSize(.small)
                     }
@@ -59,6 +64,27 @@ struct GalleryView: View {
             Text("Photos").tag(GalleryItem.Kind?.some(.photo))
             Text("Documents").tag(GalleryItem.Kind?.some(.document))
             Text("Other").tag(GalleryItem.Kind?.some(.other))
+        }
+    }
+
+    /// Beside Documents (S-149): only the types this mailbox has, each with its file count.
+    private var typePicker: some View {
+        @Bindable var model = model
+        return Picker("Document Type", selection: $model.galleryDocType) {
+            Text("All Types").tag(GalleryItem.DocumentType?.none)
+            ForEach(model.galleryDocTypes, id: \.type) { t in
+                typeLabel(t.type, t.count).tag(GalleryItem.DocumentType?.some(t.type))
+            }
+        }
+    }
+
+    private func typeLabel(_ type: GalleryItem.DocumentType, _ n: Int) -> Text {
+        switch type {
+        case .pdf: Text("PDF (\(n))")
+        case .text: Text("Text Document (\(n))")
+        case .spreadsheet: Text("Spreadsheet (\(n))")
+        case .presentation: Text("Presentation (\(n))")
+        case .plainText: Text("Plain Text (\(n))")
         }
     }
 
