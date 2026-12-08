@@ -23,6 +23,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.1</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSHumanReadableCopyright</key><string>© 2026 Thomas Porro</string>
 </dict></plist>
 PLIST
 codesign --force --sign - "$APP" 2>/dev/null
