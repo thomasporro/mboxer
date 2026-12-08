@@ -40,7 +40,7 @@ final class PreviewProvider: QLPreviewProvider, QLPreviewingController {
         h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); margin: 20px 0 6px; }
         table { width: 100%; border-collapse: collapse; table-layout: fixed; }
         td { padding: 6px 8px 6px 0; border-top: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .from { width: 30%; font-weight: 600; } .date { width: 22%; text-align: right; color: var(--dim); }
+        .from { width: 32%; font-weight: 600; } .date { width: 20%; text-align: right; color: var(--dim); }
         </style>
         <h1>\(esc(s.name))</h1><p>\(esc(facts.joined(separator: " · ")))</p><p>\(esc(range))</p>
         \(rows.isEmpty ? "<p>No messages.</p>" : "<h2>Newest messages</h2><table>\(rows)</table>")

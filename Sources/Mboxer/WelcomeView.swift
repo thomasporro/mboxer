@@ -116,8 +116,8 @@ private struct WelcomeAction: View {
             }
             .padding(.horizontal, Space.md)
             .padding(.vertical, Space.sm)
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))   // grid: ok Welcome row radius
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)   // grid: ok Welcome row radius
                 .fill(.quaternary.opacity(hover ? 1 : 0.5)))
         }
         .buttonStyle(.plain)

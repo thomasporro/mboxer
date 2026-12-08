@@ -211,10 +211,10 @@ extension View {
     /// Filter chip: interactive glass capsule, tinted when the filter is on.
     @ViewBuilder func glassChip(active: Bool) -> some View {
         if #available(macOS 26, *), !Snapshot.flatGlass {
-            glassEffect(active ? .regular.tint(.accentColor.opacity(0.35)).interactive() : .regular.interactive(), in: Capsule())
+            glassEffect(active ? .regular.tint(Palette.accent.opacity(0.35)).interactive() : .regular.interactive(), in: Capsule())
         } else {
-            background(active ? Color.accentColor.opacity(0.15) : Color.clear, in: Capsule())
-                .overlay(Capsule().strokeBorder(active ? Color.accentColor.opacity(0.6) : Color.secondary.opacity(0.35)))
+            background(active ? Palette.accent.opacity(0.15) : Color.clear, in: Capsule())
+                .overlay(Capsule().strokeBorder(active ? Palette.accent.opacity(0.6) : Color.secondary.opacity(0.35)))
         }
     }
 
@@ -224,7 +224,7 @@ extension View {
     func paneCard() -> some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return clipShape(shape)
-            .background(shape.fill(.background).shadow(color: paneCardShadow, radius: 3, y: 1))   // grid: ok shadow
+            .background(shape.fill(Palette.pane).shadow(color: paneCardShadow, radius: 3, y: 1))   // grid: ok shadow
             .overlay(shape.strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1))   // grid: ok hairline stroke
     }
 
@@ -375,11 +375,3 @@ extension View {
 private let paneCardShadow = Color(nsColor: NSColor(name: nil) {
     $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .black.withAlphaComponent(0.5) : .black.withAlphaComponent(0.12)
 })
-
-extension Color {
-    /// Behind the pane cards. The macOS 26 window background (246 light, 25 dark) is the cards' own white or near-black,
-    /// so the backdrop darkens it: 6 % black in light mode, 40 % in dark.
-    static let paneBackdrop = Color(nsColor: NSColor(name: nil) {
-        $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .black.withAlphaComponent(0.4) : .black.withAlphaComponent(0.06)
-    })
-}

@@ -65,16 +65,17 @@ struct MboxerApp: App {
         Window("Mboxer", id: "main") {
             WorkspaceRoot()
                 .frame(minWidth: 900, minHeight: 600)
+                .themed()
         }
         .defaultSize(width: 1300, height: 900)
         .commands { AppCommands(workspace: delegate.workspace) }
-        Window(WelcomeView.title, id: WelcomeView.id) { WelcomeView().environment(Workspace.shared) }
+        Window(WelcomeView.title, id: WelcomeView.id) { WelcomeView().environment(Workspace.shared).themed() }
             .windowStyle(.hiddenTitleBar)
             .windowResizability(.contentSize)
             .commandsRemoved()
-        WindowGroup("Original", id: "original", for: OriginalRef.self) { $ref in OriginalView(ref: ref) }
+        WindowGroup("Original", id: "original", for: OriginalRef.self) { $ref in OriginalView(ref: ref).themed() }
             .defaultSize(width: 820, height: 720)
-        Settings { SettingsView() }
+        Settings { SettingsView().themed() }
     }
 }
 

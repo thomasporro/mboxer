@@ -35,6 +35,7 @@ private struct SettingsPage: Identifiable {
     static let all = [
         SettingsPage(id: "general", title: "General", symbol: "gearshape.fill", color: .gray, settings: [
             Setting(id: "appearance", title: "Appearance", also: ["Light", "Dark", "System", "Theme"]),
+            Setting(id: "theme", title: "Theme", also: ["Colour", "Color", "Accent", "Palette", "Paper", "Midnight", "Nord", "Solarized", "Forest", "Rose"]),
             Setting(id: "appIcon", title: "App icon", also: ["Dock", "Icon", "Color", "Colour"]),
             Setting(id: "textSize", title: "Text size", also: ["Font", "Bigger", "Smaller", "Zoom"]),
             Setting(id: "groupThreads", title: "Show messages or conversations", also: ["Threads", "Group"]),
@@ -141,6 +142,7 @@ private struct GeneralSettings: View {
     @AppStorage("readerOnRight") private var readerOnRight = false
     @AppStorage(AppAppearance.key) private var appearance = ""
     @AppStorage(AppIcon.key) private var appIcon = AppIcon.standard
+    @Bindable private var theme = ThemeStore.shared
     @AppStorage(TextSize.key) private var textStep = 0
     @AppStorage(Summarise.key) private var useAI = true
 
@@ -157,6 +159,16 @@ private struct GeneralSettings: View {
                 .padding(.vertical, Space.xs)
                 .onChange(of: appearance) { _, v in AppAppearance.apply(v) }
                 .settingHighlight("appearance")
+                VStack(alignment: .leading, spacing: Space.md) {
+                    SettingLabel("Theme", "paintpalette.fill", .orange)
+                    HStack(spacing: Space.sm) {
+                        Spacer(minLength: 0)
+                        ForEach(Theme.all) { ThemeTile(theme: $0, selection: $theme.themeID) }
+                        Spacer(minLength: 0)
+                    }
+                }
+                .padding(.vertical, Space.xs)
+                .settingHighlight("theme")
                 VStack(alignment: .leading, spacing: Space.md) {   // the tiles get the row's full width
                     SettingLabel("App icon", "app.badge", .purple)
                     HStack(spacing: Space.md) {
@@ -184,7 +196,7 @@ private struct GeneralSettings: View {
             } header: {
                 Text("Appearance")
             } footer: {
-                Text("The app icon colour shows in the Dock and in Finder. Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too.").settingsFooter()
+                Text("A theme colours the window and the accent, in light and dark. The app icon colour shows in the Dock and in Finder. Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too.").settingsFooter()
             }
             Section {
                 Picker(selection: $groupThreads) {
@@ -476,7 +488,7 @@ private struct SettingLabel: View {
                 .frame(width: 12, height: 12)   // grid: ok System Settings tile glyph
                 .foregroundStyle(.white)
                 .frame(width: 20, height: 20)   // grid: ok System Settings tile
-                .background(color.gradient, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .background(color.gradient, in: RoundedRectangle(cornerRadius: 5, style: .continuous))   // grid: ok System Settings icon radius
                 .accessibilityHidden(true)
         }
     }
@@ -494,9 +506,9 @@ private struct AppearanceTile: View {
             VStack(spacing: Space.xs) {
                 preview
                     .frame(width: 68, height: 46)   // grid: ok appearance thumbnail
-                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(on ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: on ? 3 : 1))   // grid: ok selection ring
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))   // grid: ok thumbnail radius, as System Settings
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)   // grid: ok thumbnail radius, as System Settings
+                        .strokeBorder(on ? Palette.accent : Color.secondary.opacity(0.3), lineWidth: on ? 3 : 1))   // grid: ok selection ring
                 Text(name).font(.callout).foregroundStyle(on ? .primary : .secondary)
             }
         }
@@ -513,14 +525,48 @@ private struct AppearanceTile: View {
         }
     }
 
-    func window(light: Bool) -> some View {
+    func window(light: Bool) -> some View { ThemeWindow(theme: ThemeStore.shared.theme, light: light) }
+}
+
+/// A small picture of the window in a theme: backdrop, a pane card, an accent bar.
+private struct ThemeWindow: View {
+    let theme: Theme
+    let light: Bool
+
+    var body: some View {
+        let s = theme.surfaces
         ZStack(alignment: .topLeading) {
-            (light ? Color(white: 0.93) : Color(white: 0.17))
-            RoundedRectangle(cornerRadius: 3).fill(light ? Color.white : Color(white: 0.28))
+            s.map { Color(hex: light ? $0.backdrop.light : $0.backdrop.dark) } ?? (light ? Color(white: 0.93) : Color(white: 0.17))
+            RoundedRectangle(cornerRadius: 3)   // grid: ok thumbnail detail
+                .fill(s.map { Color(hex: light ? $0.pane.light : $0.pane.dark) } ?? (light ? Color.white : Color(white: 0.28)))
                 .padding(.top, Space.sm).padding(.leading, Space.sm)
-            RoundedRectangle(cornerRadius: 2).fill(Color.accentColor).frame(width: 18, height: 4)   // grid: ok thumbnail detail
+            RoundedRectangle(cornerRadius: 2).fill(theme.accent.map { Color(hex: $0) } ?? .accentColor)
+                .frame(width: 18, height: 4)   // grid: ok thumbnail detail
                 .padding(.top, Space.md).padding(.leading, Space.md)
         }
+    }
+}
+
+/// One theme: its window in light and dark, ringed when chosen.
+private struct ThemeTile: View {
+    let theme: Theme
+    @Binding var selection: String
+
+    var body: some View {
+        let on = selection == theme.id
+        Button { selection = theme.id } label: {
+            VStack(spacing: Space.xs) {
+                HStack(spacing: 0) { ThemeWindow(theme: theme, light: true); ThemeWindow(theme: theme, light: false) }
+                    .frame(width: 52, height: 36)   // grid: ok theme thumbnail
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(on ? Palette.accent : Color.secondary.opacity(0.3), lineWidth: on ? 3 : 1))   // grid: ok selection ring
+                Text(theme.name).font(.caption).foregroundStyle(on ? .primary : .secondary).lineLimit(1)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(theme.name)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -541,7 +587,7 @@ private struct AppIconTile: View {
             .padding(Space.xs)
             // Concentric with the icon's corner (about 11 pt at 48 pt) plus the 4 pt gap.
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(on ? Color.accentColor : Color.clear, lineWidth: 2))   // grid: ok selection ring
+                .strokeBorder(on ? Palette.accent : Color.clear, lineWidth: 2))   // grid: ok selection ring
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -563,9 +609,9 @@ private struct SettingHighlight: ViewModifier {
         content
             .padding(Space.sm)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.accentColor.opacity(request.highlight == key ? 0.15 : 0)))
+                .fill(Palette.accent.opacity(request.highlight == key ? 0.15 : 0)))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.accentColor, lineWidth: 2)   // grid: ok focus ring
+                .strokeBorder(Palette.accent, lineWidth: 2)   // grid: ok focus ring
                 .opacity(request.highlight == key ? (pulse ? 1 : 0.35) : 0))
             .padding(-Space.sm)
             .id(key)   // SettingsView scrolls to it

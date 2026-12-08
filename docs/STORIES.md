@@ -1711,6 +1711,45 @@ Acceptance:
   settings once, without Spotlight's done list, so Spotlight items are added again under the new app.
 Status: done
 
+## M20 Make it yours, in your language, for everyone (user request, 2026-12-08)
+
+### S-140 Pick a colour theme
+As the user, I pick a theme in Settings › General (System, Paper, Midnight, Nord, Solarized, Forest, Rose) and the
+window, the list, the reader and the accent take its colours, in light and in dark.
+Screens: settings, list, reader
+Acceptance:
+- [snap] Settings › General shows a Theme row of seven tiles (each the window in light and dark), the chosen one ringed.
+- [snap] `MBOXER_THEME=nord`: backdrop, pane cards, list rows, reader cards and accent take Nord's colours, light and dark.
+- [self] System keeps Apple's colours exactly (striped table, `.background`, the Mac's accent); searching Settings
+  for "Nord" or "accent" finds the Theme row.
+Status: done
+
+### S-141 Mboxer speaks Italian, and is ready for more languages
+As an Italian user, I see Mboxer's menus, Settings, buttons and messages in Italian; as a translator, I add a language
+by copying one file.
+Screens: settings, list, reader, welcome
+Acceptance:
+- [snap] `MBOXER_LANGUAGE=it`: Settings, the list header, filter chips, Welcome and the empty state read in Italian.
+- [self] `Resources/Localization/<lang>.lproj/Localizable.strings` ships in Mboxer.app; `tools/check-strings.sh` finds
+  every key of `en` in every other language, with the same `%@` placeholders.
+- [self] CONTRIBUTING.md says how to add a language.
+Status: in progress
+
+### S-142 `mbox` knows what the app learned since M8
+As an agent, I can reach every feature the app gained since the CLI was written, through `mbox` and its MCP server.
+Acceptance:
+- [test] New commands and MCP tools have tests; `mbox help` and .agents/skills/mbox/SKILL.md list them.
+Status: in progress
+
+### S-143 Anyone can install Mboxer with Homebrew
+As a Mac user, I run `brew install --cask thomasporro/tap/mboxer` and get Mboxer.app and the `mbox` command; the
+repository is ready to make public.
+Acceptance:
+- [self] MIT LICENSE, README with install steps and the unsigned-app note, no personal paths in tracked files.
+- [self] A GitHub Actions workflow builds the unsigned (ad-hoc) Mboxer.dmg on a `v*` tag and attaches it to a release.
+- [self] `packaging/homebrew/mboxer.rb` passes `brew style`; the tap's README says how to publish it.
+Status: in progress
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).

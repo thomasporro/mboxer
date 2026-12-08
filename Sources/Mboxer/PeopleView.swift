@@ -16,7 +16,7 @@ struct PeopleTable: View {
                 }
                 .padding(.horizontal, Space.md)
                 .padding(.vertical, Space.sm)
-                .background(.background)
+                .background(Palette.pane)
             }
             .paneCard()
     }
@@ -74,6 +74,7 @@ private struct PeopleList: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
+        context.coordinator.table?.applyTheme(stripes: false)
         context.coordinator.update(model, scale: TextSize.scale(textStep))
     }
 
@@ -101,6 +102,8 @@ private struct PeopleList: NSViewRepresentable {
         private var shown: [Person] = []   // the `People.persons` the rows were sorted from
         private var font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
         private var syncing = false
+
+        func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { ThemedRowView() }
 
         func update(_ model: AppModel, scale: CGFloat) {
             self.model = model

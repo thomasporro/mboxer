@@ -47,6 +47,7 @@ struct MessageTable: NSViewRepresentable {
             table.rowHeight = height
             table.reloadData()   // cells pick up the new text size
         }
+        context.coordinator.table?.applyTheme(stripes: true)
         context.coordinator.update(model)
     }
 
@@ -138,6 +139,8 @@ struct MessageTable: NSViewRepresentable {
             }
             return cell
         }
+
+        func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { ThemedRowView() }
 
         func tableViewSelectionDidChange(_ notification: Notification) {
             guard !syncing, let model else { return }

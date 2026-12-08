@@ -15,6 +15,7 @@ enum ConversationHTML {
         var preferPlain = false   // show the plain-text version when an email has both
         var opaque = false        // Reduce Transparency
         var remoteLoaded = false  // remote images allowed: no "Remote images blocked" note (S-084)
+        var theme = Theme.system  // the cards' fill and the accent (Settings › Theme)
     }
     // Dark bodies and sender pictures are applied by HTMLView with a script, so changing them never reloads the page.
 
@@ -27,7 +28,7 @@ enum ConversationHTML {
             if !hues.contains(h) { hues.append(h) }
         }
         var out = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:\">"
-            + css(topInset: topInset, hues: hues, opaque: options.opaque) + partsCSS + Quote.css
+            + css(topInset: topInset, hues: hues, opaque: options.opaque, theme: options.theme) + partsCSS + Quote.css
         out += "<div class=\"mbv-page\">"
         for k in items.indices.reversed() {   // newest on top, opened; k stays the index into items (attachment links)
             out += card(items[k], index: k, open: k == items.count - 1, exportButton: items.count > 1, options: options)
@@ -109,18 +110,20 @@ enum ConversationHTML {
         return String(own.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(160))
     }
 
-    static func css(topInset: Int, hues: [Double], opaque: Bool) -> String {
+    static func css(topInset: Int, hues: [Double], opaque: Bool, theme: Theme = .system) -> String {
         let h = (hues + [0.58, 0.83, 0.12]).prefix(3).map { Int($0 * 360) }
         // Reduce Transparency: solid cards, no blur.
-        let lightCard = opaque ? "#f2f2f5" : "rgba(242,242,247,.78)"   // grey, not white: the white body and chips stand out on it
-        let darkCard = opaque ? "#2c2c30" : "rgba(44,44,48,.55)"
+        let themed = theme.css(opaque: opaque)
+        let lightCard = themed?.lightCard ?? (opaque ? "#f2f2f5" : "rgba(242,242,247,.78)")   // grey, not white: the white body and chips stand out on it
+        let darkCard = themed?.darkCard ?? (opaque ? "#2c2c30" : "rgba(44,44,48,.55)")
+        let accent = themed.map { ";--focus:\($0.accent);--accent:\($0.accent)" } ?? ""
         let blur = opaque ? "none" : "blur(28px) saturate(180%)"
         return """
         <style>
         :root{color-scheme:light dark;--card:\(lightCard);--edge:rgba(0,0,0,.1);--text:#1d1d1f;--dim:#5e5e63;
-        --chip:rgba(255,255,255,.85);--chip-edge:rgba(0,0,0,.14);--hover:rgba(0,0,0,.05);--focus:#0064d1}
+        --chip:rgba(255,255,255,.85);--chip-edge:rgba(0,0,0,.14);--hover:rgba(0,0,0,.05);--focus:#0064d1\(accent)}
         @media (prefers-color-scheme:dark){:root{--card:\(darkCard);--edge:rgba(255,255,255,.16);--text:#f5f5f7;--dim:#b4b4b9;
-        --chip:rgba(255,255,255,.12);--chip-edge:rgba(255,255,255,.22);--hover:rgba(255,255,255,.07);--focus:#4da3ff}}
+        --chip:rgba(255,255,255,.12);--chip-edge:rgba(255,255,255,.22);--hover:rgba(255,255,255,.07);--focus:#4da3ff\(accent)}}
         @media (prefers-contrast:more){:root{--edge:#888;--dim:var(--text);--chip-edge:#888}}
         /* An email's <body>/<html> attributes merge onto the page's own (their class still serves the email's CSS);
            its inline layout must not resize or move the page (a body max-width:700px shrank the reader). */
@@ -242,7 +245,7 @@ struct ConversationView: View {
     @AppStorage(OnlineCheck.key) private var checkOnline = false
     @State private var online: [Int: OnlineCheck.Outcome] = [:]   // card -> Check senders online (S-124)
 
-    struct PageKey: Hashable { let ids: [Int]; let preferPlain: Bool; let opaque: Bool; let remote: Bool }
+    struct PageKey: Hashable { let ids: [Int]; let preferPlain: Bool; let opaque: Bool; let remote: Bool; let theme: Theme }
 
     var newestID: Int { items.last?.id ?? -1 }
     var single: Bool { items.count == 1 }
@@ -262,7 +265,7 @@ struct ConversationView: View {
     var ownLabels: [String] { single ? items[0].meta.labels.filter(GmailLabels.isUser) : [] }
 
     var body: some View {
-        let key = PageKey(ids: items.map(\.id), preferPlain: preferPlain, opaque: reduceTransparency, remote: remoteImages)
+        let key = PageKey(ids: items.map(\.id), preferPlain: preferPlain, opaque: reduceTransparency, remote: remoteImages, theme: ThemeStore.shared.theme)
         ZStack(alignment: .top) {
             // The page starts below the floating header; its measured height is applied without reloading.
             HTMLView(html: page, remoteImages: remoteImages, onLink: { url in openLink(url) },
@@ -289,7 +292,7 @@ struct ConversationView: View {
                 }
                 .animation(Motion.quick, value: hoverLink == nil)
                 .task(id: key) {
-                    let items = items, options = ConversationHTML.Options(preferPlain: key.preferPlain, opaque: key.opaque, remoteLoaded: key.remote)
+                    let items = items, options = ConversationHTML.Options(preferPlain: key.preferPlain, opaque: key.opaque, remoteLoaded: key.remote, theme: key.theme)
                     let built = await Task.detached(priority: .userInitiated) {
                         ConversationHTML.build(items, topInset: 120, options: options)
                     }.value
@@ -300,7 +303,7 @@ struct ConversationView: View {
                 }
                 .overlay {
                     if loading(key) && slow || Snapshot.forceLoading {
-                        MessageSkeleton().padding(.top, headerHeight).background(.background)
+                        MessageSkeleton().padding(.top, headerHeight).background(Palette.pane)
                     }
                 }
                 .task(id: [model.searchText] + items.map { String($0.id) }) {
