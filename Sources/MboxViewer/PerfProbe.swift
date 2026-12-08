@@ -322,7 +322,7 @@ enum PerfProbe {
         for w in ["fattura", "riunione", "invoice", "password", "ordine", "contratto", "volo", "pagamento", "meeting", "preventivo"] {
             watch.reset()
             let t = Date()
-            let found = await model.search(forAsk: w, limit: 8)
+            let found = await model.search(forAsk: w, limit: 8, threads: ProcessInfo.processInfo.environment["MBOXVIEWER_THREADS"] != nil)
             times.append(Date().timeIntervalSince(t) * 1000)
             log(String(format: "quick find: %d results in %.0f ms, stall %.0f ms", found.count, times.last!, watch.summary().max * 1000))
         }

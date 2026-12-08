@@ -27,7 +27,7 @@ enum Snapshot {
         (v as? NSTableView).map { [$0] } ?? v.subviews.flatMap { tables(in: $0) }
     }
 
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "trust", "trust-online", "trust-warn", "summary", "conversation-ask", "quick-find", "quick-find-search", "quick-find-open", "quick-find-ask"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "trust", "trust-online", "trust-warn", "summary", "conversation-ask", "quick-find", "quick-find-threads", "quick-find-search", "quick-find-open", "quick-find-ask"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
     nonisolated(unsafe) static var openDelivery = false   // "trust": the reader's Delivery section starts open
@@ -50,7 +50,7 @@ enum Snapshot {
                 while model.indexing && page != "indexing" && page != "unpacking" { try? await Task.sleep(for: .milliseconds(100)) }
                 let label = page == "trust-warn" ? "Spam" : ""   // the spoofed email lives in Spam; every other page shows all mail
                 if model.selectedLabel != label { model.selectedLabel = label }
-                model.groupThreads = page.hasPrefix("conversation")
+                model.groupThreads = page.hasPrefix("conversation") || page == "quick-find-threads"
                 model.savedSearches = (page == "search" || page == "save-search")
                     ? [SavedSearch(name: "Invoices", query: "fattura has:attachment")]
                     : []
@@ -102,6 +102,14 @@ enum Snapshot {
                                                                     charactersIgnoringModifiers: down, isARepeat: false, keyCode: 125) { NSApp.postEvent(e, atStart: false) }
                     try? await Task.sleep(for: .milliseconds(300))
                     log("SNAPSHOT quick-find: \(model.quickFind.emails.count) emails, ↓ moved the highlight: \(model.quickFind.highlight == 1)")
+                case "quick-find-threads":   // conversations grouped: one row per conversation with a match (S-125)
+                    model.selection = []
+                    model.quickFind.show()
+                    model.quickFind.text = "preventivo"
+                    model.quickFind.textChanged(model)
+                    for _ in 0 ..< 30 where model.quickFind.searching { try? await Task.sleep(for: .milliseconds(100)) }
+                    let rows = model.quickFind.emails.compactMap { model.meta($0.id) }
+                    log("SNAPSHOT quick-find-threads: \(rows.count) rows, \(Set(rows.map(\.thread)).count) conversations, counts \(rows.map(model.threadCount))")
                 case "quick-find-search":   // typed words become filters; Search puts them in the field and the chips (S-123)
                     model.selection = []
                     model.quickFind.show()

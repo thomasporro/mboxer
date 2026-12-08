@@ -171,3 +171,9 @@ time passed. One tap gesture now reads `clickCount`.
 | Signatures checked again | 35 of 35 signed emails valid, 5 unsigned; DMARC policy found for 40 | real mail verifies |
 | Per email (DNS + DKIM) | median 2–4 ms, max 10–270 ms (first lookups) | 3 s timeout |
 | Main-thread stall during checks | 0 ms | 100 ms |
+
+## S-125 Quick Find with conversations grouped (2026-12-08, 3.9 GB mailbox, release, `MBOXVIEWER_PERF=quickfind MBOXVIEWER_THREADS=1`)
+| Measure | Result | Budget |
+| --- | --- | --- |
+| 8 conversations, 10 common words | median 38 ms, max 206 ms, plus 120 ms typing pause (same as one row per email) | 300 ms after the last key |
+| Main-thread stall while searching | ≤ 4 ms | 100 ms |

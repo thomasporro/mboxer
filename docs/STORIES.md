@@ -1562,7 +1562,7 @@ Acceptance:
 - [self] With `groupThreads` off, rows stay one per email (as today).
 - [self] Opening a row selects that conversation in the list and the reader shows the whole thread.
 - [manual] 8 rows within the S-117 budget (300 ms after the last key) on the 3.9 GB mailbox; no stall over 100 ms.
-Status: todo
+Status: done
 
 ### S-126 Opening an email from Quick Find highlights what I searched
 As the user, I type words in ⌘K and press Return on an email: the reader shows it with those words highlighted, as a
