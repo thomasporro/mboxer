@@ -172,7 +172,7 @@ final class AppModel {
     @ObservationIgnored private var textHits: [String: Set<Int>] = [:]   // body-index hits per search word, kept while typing
     @ObservationIgnored private var bodyIndex: BodyIndex?
     @ObservationIgnored private var attachmentIndex: BodyIndex?
-    @ObservationIgnored private var imageIndex: BodyIndex?
+    @ObservationIgnored private(set) var imageIndex: BodyIndex?
     @ObservationIgnored private(set) var textIndexesDone = false   // body and attachment text indexes finished (PerfProbe)
     @ObservationIgnored private var bodyIndexFlag: CancelFlag?
     @ObservationIgnored private var bodySearchTask: Task<Void, Never>?
@@ -536,7 +536,7 @@ final class AppModel {
 
     /// Settings turned the gallery on or off (S-112): on fills an open Attachments page; off stops reading images.
     func galleryChanged(_ on: Bool) {
-        if on { if page == .attachments { loadGallery() } } else { stopImageText() }
+        if on { if page == .attachments { loadGallery() }; startImageText() } else { stopImageText() }
     }
 
     private func updateGalleryShown() {
@@ -697,11 +697,23 @@ final class AppModel {
                 }, isCancelled: { flag.cancelled })
             }
             await self?.finishAttachmentIndex(atts, flag)
-            // Last, the slowest: words in photos and scanned PDFs (S-099), at most half the cores.
-            guard atts != nil, !flag.cancelled, Self.galleryOn, UserDefaults.standard.object(forKey: Self.imageTextKey) as? Bool ?? true else {
-                await self?.finishImageText(nil, flag)
-                return
-            }
+            // Last, the slowest: words in photos and scanned PDFs (S-099).
+            await self?.startImageText(after: flag)
+        }
+    }
+
+    private static var imageTextOn: Bool { galleryOn && UserDefaults.standard.object(forKey: imageTextKey) as? Bool ?? true }
+
+    /// Reads words in photos and scans once the text indexes are ready, at most half the cores: at open, or as soon as
+    /// Settings turns the gallery or image text on (S-120). A saved result loads instead of reading again.
+    func startImageText(after chain: CancelFlag? = nil) {
+        if let chain { guard !chain.cancelled else { return } }
+        else { guard bodyIndexProgress == nil, attachmentIndexProgress == nil, imageTextProgress == nil, imageIndex == nil else { return } }
+        guard let f = file, attachmentIndex != nil, Self.imageTextOn else { if let chain { finishImageText(nil, chain) }; return }
+        let flag = chain ?? CancelFlag()
+        bodyIndexFlag = flag   // close() and stopImageText() cancel it
+        let metas = byID
+        Task.detached(priority: .utility) { [weak self] in
             var images = BodyIndex.load(for: f, expectedCount: metas.count, kind: .images)
             if images == nil {
                 await self?.setImageTextProgress(0, flag)

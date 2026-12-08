@@ -239,7 +239,7 @@ private struct PrivacySettings: View {
                 Toggle(isOn: $imageText) { SettingLabel("Find words in photos and scans", "text.viewfinder", .orange) }
                     .disabled(!gallery)
                     .onChange(of: imageText) { _, on in
-                        guard !on else { return }
+                        guard !on else { return Workspace.shared.models.forEach { $0.startImageText() } }
                         Workspace.shared.models.forEach { $0.stopImageText() }
                         IndexStore.deleteImageText()
                         refresh()
@@ -252,7 +252,7 @@ private struct PrivacySettings: View {
                      ? "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Words in photos and scans need it."
                      : imageText
                      ? "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans."
-                     : "Turning this on reads photos and scans the next time you open a mailbox.")
+                     : "Turning this on reads photos and scans in the background, then keeps their text on this Mac.")
                     .settingsFooter()
             }
             Section {

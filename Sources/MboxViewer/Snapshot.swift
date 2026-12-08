@@ -64,10 +64,14 @@ enum Snapshot {
                 UserDefaults.standard.set(page.hasPrefix("gallery") && page != "gallery-off", forKey: AppModel.galleryKey)
                 if page.hasPrefix("gallery") {
                     model.page = .attachments
+                    UserDefaults.standard.set(true, forKey: AppModel.imageTextKey)   // the default; an earlier run may have left it off
                     model.galleryChanged(AppModel.galleryOn)
                     for _ in 0 ..< 100 where model.galleryItems == nil && AppModel.galleryOn { try? await Task.sleep(for: .milliseconds(100)) }
                     model.gallerySelection = model.galleryShown.first.map { [$0.id] } ?? []
                     try? await Task.sleep(for: .seconds(1))   // thumbnails
+                    if page == "gallery" {   // turning the gallery on starts image text without reopening (S-120)
+                        log("SNAPSHOT gallery: image text started: \(model.imageTextProgress != nil || model.imageIndex != nil)")
+                    }
                 } else if model.page == .attachments { model.page = .mail }
                 if page == "people" {
                     for _ in 0 ..< 50 where model.people.all.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
