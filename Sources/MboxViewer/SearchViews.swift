@@ -126,19 +126,20 @@ struct FilterChips: View {
     }
 
     var senderChip: some View {
-        let current = value("from")
+        // person: (from or to, S-104) shows here too: Quick Find turns names into it (S-123)
+        let current = value("from").map { "From: \($0)" } ?? value("person").map { "Person: \($0)" }
         return Menu {
             if current != nil {
-                Button("Any Sender") { set(["from"], nil) }
+                Button("Any Sender") { set(["from", "person"], nil) }
                 Divider()
             }
             Section("Frequent in This List") {
                 ForEach(model.topSenders, id: \.addr) { s in
-                    Button("\(s.name) (\(s.count))") { set(["from"], "from:" + s.addr) }
+                    Button("\(s.name) (\(s.count))") { set(["from", "person"], "from:" + s.addr) }
                 }
             }
         } label: {
-            MenuLabel(title: current.map { "From: \($0)" } ?? "From")
+            MenuLabel(title: current ?? "From")
         }
         .chip(active: current != nil)
     }

@@ -1529,7 +1529,7 @@ Acceptance:
   in the search field and the chips reflect it.
 - [manual] With Apple Intelligence on, a full question ("emails from the plumber about the quote") uses the planner;
   shown before running. Parsing ≤ 5 ms per keystroke on the 3.9 GB mailbox's people.
-Status: todo
+Status: done
 
 ### S-124 Check the sender again online
 As the user, I turn on an online check in Settings and every email I open has its signature verified again now,

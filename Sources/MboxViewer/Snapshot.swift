@@ -27,7 +27,7 @@ enum Snapshot {
         (v as? NSTableView).map { [$0] } ?? v.subviews.flatMap { tables(in: $0) }
     }
 
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "trust", "trust-warn", "summary", "conversation-ask", "quick-find", "quick-find-open", "quick-find-ask"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "trust", "trust-warn", "summary", "conversation-ask", "quick-find", "quick-find-search", "quick-find-open", "quick-find-ask"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
     nonisolated(unsafe) static var openDelivery = false   // "trust": the reader's Delivery section starts open
@@ -96,6 +96,16 @@ enum Snapshot {
                                                                     charactersIgnoringModifiers: down, isARepeat: false, keyCode: 125) { NSApp.postEvent(e, atStart: false) }
                     try? await Task.sleep(for: .milliseconds(300))
                     log("SNAPSHOT quick-find: \(model.quickFind.emails.count) emails, ↓ moved the highlight: \(model.quickFind.highlight == 1)")
+                case "quick-find-search":   // typed words become filters; Search puts them in the field and the chips (S-123)
+                    model.selection = []
+                    model.quickFind.show()
+                    model.quickFind.text = "luca fattura pdf"
+                    model.quickFind.textChanged(model)
+                    for _ in 0 ..< 30 where model.quickFind.searching { try? await Task.sleep(for: .milliseconds(100)) }
+                    let runs = model.quickFind.query
+                    model.run(.search)
+                    await model.filtersSettled()
+                    log("SNAPSHOT quick-find-search: runs \(runs), field \(model.searchText == runs), \(model.filtered.count) emails")
                 case "quick-find-open":   // the oldest email, far below the fold: openEmail must scroll the list to it (S-119)
                     model.selection = []
                     if let last = ids.last { model.openEmail(last) }
