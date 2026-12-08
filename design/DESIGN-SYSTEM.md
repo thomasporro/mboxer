@@ -1,6 +1,7 @@
 # Mboxer design system
 
-Apple's look first (see the mac-design rules); tokens cover only what the system doesn't. The accent is the Mac's own.
+Apple's look first (see the mac-design rules); tokens cover only what the system doesn't. The accent is the Mac's own
+unless a theme picks one.
 
 ## Grid (`Sources/Mboxer/Grid.swift`)
 
@@ -10,11 +11,30 @@ Apple's look first (see the mac-design rules); tokens cover only what the system
   Cards share the floating header's 12 pt inset on both sides; the page uses overlay scrollers, so no gutter.
 - Check: `tools/grid-lint.sh`, and `swift tools/check-layout.swift /tmp/Mboxer-shots/*-layout.json` after `scripts/snap.sh`.
 
+## Themes (`Sources/Mboxer/Theme.swift`)
+
+Settings › General › Theme: System, Paper, Midnight, Nord, Solarized, Forest, Rose. Each has an accent and three
+surfaces (backdrop, pane, raised), with a light and a dark value; Light and Dark still come from Appearance.
+
+| Token | Use for |
+| --- | --- |
+| `Palette.accent` | accent-coloured shapes: selection rings, unread dots, chips. `Color.accentColor` ignores `.tint`: never use it |
+| `.tint` / `.foregroundStyle(.tint)` | controls and symbols; `.themed()` on every scene's root sets it |
+| `Palette.backdrop` | behind the pane cards |
+| `Palette.pane` | the pane cards and what sits flush on them (list header, gallery, People, reader skeleton) |
+| `Palette.paneNS`, `NSTableView.applyTheme`, `ThemedRowView` | AppKit tables: pane colour under the rows, accent selection |
+| `Theme.css` | the reader page: an email card's fill (`--card`) and the accent (`--focus`, `--accent`) |
+
+Rules:
+- System keeps Apple's own colours exactly (`.background`, the Mac's accent, striped tables).
+- A new theme needs all seven values; check it with `MBOXER_THEME=<id> scripts/snap.sh list,reader,settings`.
+- Email bodies stay white (or dark with Settings › Reading): senders design them for white.
+
 ## Surfaces (`Sources/Mboxer/Style.swift`)
 
-- The list and the reader are pane cards (`.paneCard()`): `.background` fill, full `separatorColor` hairline, soft shadow.
-- Behind them sits `Color.paneBackdrop`, a shade darker than the cards (6 % black light, 40 % dark). The macOS 26 window
-  background alone matches the cards in both modes, so never drop the backdrop.
+- The list and the reader are pane cards (`.paneCard()`): `Palette.pane` fill, full `separatorColor` hairline, soft shadow.
+- Behind them sits `Palette.backdrop`, a shade darker than the cards (System: 6 % black light, 40 % dark). The macOS 26
+  window background alone matches the cards in both modes, so never drop the backdrop.
 - Shadows go on the card's background shape, never on the list or web view (they would re-render offscreen).
 
 ## Motion (`Sources/Mboxer/Motion.swift`)

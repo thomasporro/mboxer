@@ -47,7 +47,7 @@ struct GalleryView: View {
                 .padding(.horizontal, Space.md)
                 .padding(.vertical, Space.sm)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.background)
+                .background(Palette.pane)
             }
             .paneCard()
     }
@@ -203,10 +203,10 @@ private struct GalleryCell: View {
             .clipShape(RoundedRectangle(cornerRadius: Space.sm, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: Space.sm, style: .continuous)
-                    .strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.2), lineWidth: selected ? 3 : 1)
+                    .strokeBorder(selected ? Palette.accent : Color.secondary.opacity(0.2), lineWidth: selected ? 3 : 1)
             }
             Text(item.name).scaledFont(.caption).lineLimit(1).truncationMode(.middle)
-                .foregroundStyle(selected ? Color.accentColor : .primary)
+                .foregroundStyle(selected ? Palette.accent : .primary)
                 .frame(width: GalleryView.cell)
         }
         .contentShape(Rectangle())

@@ -47,6 +47,7 @@ struct MessageList: View {
                 MessageRow(m: m, threadCount: model.groupThreads ? model.threadCount(m) : 1, snippets: model.snippets)
             }
             .listStyle(.inset)
+            .scrollContentBackground(Palette.paneNS == nil ? .automatic : .hidden)   // a theme's pane shows through
             .messageContextMenu(model)
             // nil anchor scrolls the least: a row clicked in view stays put, one picked in Quick Find comes into view.
             .onChange(of: model.selection) { _, sel in
@@ -77,7 +78,7 @@ struct MessageRow: View {
                 // In the row's leading gutter, as in Mail: sender, subject and preview keep one leading edge.
                 .overlay(alignment: .topLeading) {
                     ZStack { Text(" ").hidden(); UnreadDot(on: m.isUnread) }
-                        .offset(x: -(Space.sm + Space.xs))
+                        .offset(x: -(Space.sm + Space.xs))   // grid: ok two grid steps
                 }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
@@ -107,7 +108,7 @@ struct UnreadDot: View {
     let on: Bool
     @Environment(\.backgroundProminence) private var prominence   // white on a selected (accent) row
     var body: some View {
-        Circle().fill(prominence == .increased ? AnyShapeStyle(.white) : AnyShapeStyle(Color.accentColor)).frame(width: Space.sm, height: Space.sm)
+        Circle().fill(prominence == .increased ? AnyShapeStyle(.white) : AnyShapeStyle(Palette.accent)).frame(width: Space.sm, height: Space.sm)
             .opacity(on ? 1 : 0)   // keeps names aligned whether or not the dot shows
             .help(on ? "Unread" : "")
     }

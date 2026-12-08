@@ -45,7 +45,7 @@ struct ContentView: View {
         .overlay {
             if dropping {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.accentColor, lineWidth: 3)   // grid: ok stroke width
+                    .strokeBorder(Palette.accent, lineWidth: 3)   // grid: ok stroke width
                     .overlay {
                         Label("Drop to Open", systemImage: "tray.and.arrow.down")
                             .scaledFont(.title3, weight: .semibold)
@@ -130,7 +130,7 @@ struct ContentView: View {
                 .gridProbe("title", area: "list")
                 FilterChips().gridProbe("chips", area: "list")
             }
-            .background(.background)
+            .background(Palette.pane)
         }
         .onKeyPress(.space) { model.quickLook(); return .handled }   // Space previews, as in Finder and Mail
         .overlay(alignment: .bottom) { StatusBar() }   // only while work runs; the list reaches the card's bottom
@@ -173,7 +173,7 @@ struct ContentView: View {
             }
             }
             .padding([.horizontal, .bottom], Space.sm)
-            .background(Color.paneBackdrop)   // a shade darker than the cards, so they read as cards
+            .background(Palette.backdrop)   // a shade darker than the cards, so they read as cards
             .gridArea("panes", inset: Space.sm)
             // System search field (⌘F, Esc) at the trailing end of the toolbar, as in Mail; the query syntax is Gmail's.
             .searchable(text: $model.searchText, prompt: "Search")

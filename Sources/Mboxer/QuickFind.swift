@@ -289,7 +289,7 @@ struct QuickFindPanel: View {
         .foregroundStyle(highlighted ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
         .padding(.horizontal, Space.sm)
         .padding(.vertical, Space.sm)
-        .background(highlighted ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: Space.sm, style: .continuous))
+        .background(highlighted ? Palette.accent : .clear, in: RoundedRectangle(cornerRadius: Space.sm, style: .continuous))
         .contentShape(Rectangle())
     }
 }

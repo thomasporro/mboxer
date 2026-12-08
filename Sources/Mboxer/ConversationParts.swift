@@ -227,7 +227,7 @@ extension ConversationHTML {
     .mbv-check{padding:0 8px;border-radius:999px;background:var(--hover);color:var(--dim)}
     .mbv-check b{font-weight:600}
     .mbv-tp-sub{font-size:11px;font-weight:600;color:var(--dim)}
-    .mbv-online{margin:0 0 12px;color:var(--dim)}.mbv-online a{color:-apple-system-control-accent;text-decoration:none;font-weight:600}.mbv-online:empty{display:none}   /* filled by HTMLView (S-124) */
+    .mbv-online{margin:0 0 12px;color:var(--dim)}.mbv-online a{color:var(--accent,-apple-system-control-accent);text-decoration:none;font-weight:600}.mbv-online:empty{display:none}   /* filled by HTMLView (S-124) */
     .mbv-hops{margin:4px 0 0;padding-left:20px;color:var(--dim)}
     .mbv-hops li{padding:2px 0}
     .mbv-hop{display:flex;flex-wrap:wrap;column-gap:12px;min-width:0}   /* narrow: time and delay wrap under the servers */
