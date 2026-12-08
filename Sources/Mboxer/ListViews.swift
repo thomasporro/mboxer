@@ -42,9 +42,10 @@ struct MessageList: View {
 
     var body: some View {
         @Bindable var model = model
+        let terms = SearchQuery(model.searchText).highlightTerms
         ScrollViewReader { proxy in
             List(model.filtered, selection: $model.selection) { m in
-                MessageRow(m: m, threadCount: model.groupThreads ? model.threadCount(m) : 1, snippets: model.snippets)
+                MessageRow(m: m, threadCount: model.groupThreads ? model.threadCount(m) : 1, snippets: model.snippets, terms: terms)
             }
             .listStyle(.inset)
             .scrollContentBackground(Palette.paneNS == nil ? .automatic : .hidden)   // a theme's pane shows through
@@ -70,7 +71,8 @@ struct MessageRow: View {
     let m: MessageMeta
     let threadCount: Int
     let snippets: SnippetStore
-    @State private var snippet: String?
+    var terms: [String] = []   // the search's words: a hit only inside an attachment shows there (S-147)
+    @State private var snippet: AttributedString?
 
     var body: some View {
         HStack(alignment: .top, spacing: Space.md) {
@@ -91,7 +93,7 @@ struct MessageRow: View {
                 }
                 // Each text sets its size: macOS List rows don't pass the window's font down.
                 Text(m.subject.isEmpty ? String(localized: "(no subject)") : m.subject).scaledFont(.body).lineLimit(1)
-                Text(snippet ?? snippets.cached(m.id) ?? " ").scaledFont(.callout).foregroundStyle(.secondary).lineLimit(2)
+                Text(snippet ?? snippets.cached(m.id, terms: terms) ?? " ").scaledFont(.callout).foregroundStyle(.secondary).lineLimit(2)
                 LabelChips(labels: m.labels)
             }
         }
@@ -99,7 +101,7 @@ struct MessageRow: View {
         .padding(.leading, Space.md)   // the unread dot's gutter, inside the row's selection highlight
         .accessibilityElement(children: .combine)
         .accessibilityLabel(m.accessibilitySummary)
-        .task(id: m.id) { snippet = await snippets.load(m) }
+        .task(id: [String(m.id)] + terms) { snippet = await snippets.load(m, terms: terms) }
     }
 }
 
