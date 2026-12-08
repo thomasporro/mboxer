@@ -1791,7 +1791,7 @@ Depends: S-074
 Acceptance:
 - [unit] When the body has no hit but attachment text does, the snippet is the file name and the words around the hit.
 - [snap] `MBOXER_SEARCH=` a word found only in a fixture PDF: the row shows the 📎 snippet with the word highlighted.
-Status: todo
+Status: done (snapshot: `FIXTURE=attachtext.mbox MBOXER_SEARCH=lisbon`, two-line rows, page `search`)
 
 ### S-148 Reading text in photos stays within its memory budget
 As the user, I index text in photos for a big mailbox and the Mac doesn't swap.

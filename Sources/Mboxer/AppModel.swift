@@ -838,30 +838,40 @@ final class Gate {
     }
 }
 
-/// First words of each message's text for two-line rows, parsed off the main thread when a row asks.
+/// First words of each message's text for two-line rows, parsed off the main thread when a row asks; while searching,
+/// a message with attachments whose hit is only inside one shows that instead (S-147).
 /// Not observable: each row keeps its own snippet, so one arriving never redraws the others.
 @MainActor
 final class SnippetStore {
-    private var cache: [Int: String] = [:]
+    private var cache: [Int: AttributedString] = [:]
+    private var hits: [Int: AttributedString] = [:]   // rows with attachments, for `hitTerms`
+    private var hitTerms: [String] = []
     private let gate = Gate(4)
     var file: MboxFile? {
-        didSet { cache = [:] }
+        didSet { cache = [:]; hits = [:] }
     }
 
-    func cached(_ id: Int) -> String? { cache[id] }
+    func cached(_ id: Int, terms: [String]) -> AttributedString? { (!terms.isEmpty && terms == hitTerms ? hits[id] : nil) ?? cache[id] }
 
     /// Call from the row's `.task`: a row scrolled away before its turn is skipped.
-    func load(_ m: MessageMeta) async -> String? {
-        if let s = cache[m.id] { return s }
+    func load(_ m: MessageMeta, terms: [String]) async -> AttributedString? {
+        if terms != hitTerms { hitTerms = terms; hits = [:] }
+        let check = !terms.isEmpty && !m.attachments.isEmpty
+        if let s = check ? hits[m.id] : cache[m.id] { return s }
         await gate.enter()
         defer { gate.leave() }
         guard !Task.isCancelled, let file else { return nil }
         let s = await Task.detached(priority: .utility) {
-            let text = ParsedMessage(data: file.rawMessage(m), forDisplay: false).searchText
-            return String(text.split(whereSeparator: \.isWhitespace).prefix(40).joined(separator: " ").prefix(200))
+            let msg = ParsedMessage(data: file.rawMessage(m), forDisplay: false)
+            if check, let (text, hit) = msg.attachmentSnippet(terms) {
+                var word = AttributedString(text[hit])
+                word.inlinePresentationIntent = .stronglyEmphasized
+                return AttributedString(text[..<hit.lowerBound]) + word + AttributedString(text[hit.upperBound...])
+            }
+            return AttributedString(String(msg.searchText.split(whereSeparator: \.isWhitespace).prefix(40).joined(separator: " ").prefix(200)))
         }.value
         guard file === self.file else { return nil }   // mailbox changed meanwhile
-        cache[m.id] = s
+        if !check { cache[m.id] = s } else if terms == hitTerms { hits[m.id] = s }
         return s
     }
 }
