@@ -238,6 +238,7 @@ struct ConversationView: View {
     @State private var shownKey: PageKey?   // what WebKit has finished drawing
     @State private var slow = false         // loading for over 150 ms: show the skeleton
     @State private var attachmentHits: [String: String] = [:]   // chips whose attachment text matches the search (S-074)
+    @State private var reveal = HTMLView.CardReveal()   // an Ask source clicked (S-122)
 
     struct PageKey: Hashable { let ids: [Int]; let preferPlain: Bool; let opaque: Bool; let remote: Bool }
 
@@ -270,7 +271,8 @@ struct ConversationView: View {
                      highlights: SearchQuery(model.searchText).highlightTerms,
                      attachmentHits: attachmentHits,
                      onHoverLink: { hoverLink = $0 },
-                     onLoaded: { shownKey = pageKey })
+                     onLoaded: { shownKey = pageKey },
+                     reveal: reveal)
                 .overlay(alignment: .bottomLeading) {
                     if let hoverLink {
                         Text(hoverLink).scaledFont(.caption).lineLimit(1).truncationMode(.middle)
@@ -332,6 +334,13 @@ struct ConversationView: View {
                     Divider()
                     SummaryPanel(summary: summary)
                 }
+                if useAI, model.threadAskKey != nil, model.threadAskKey == items.first?.id {
+                    Divider()
+                    ConversationAskPanel(ids: items.map(\.id)) { id in
+                        // cards are newest first: the DOM index counts from the end of items
+                        if let k = items.firstIndex(where: { $0.id == id }) { reveal = .init(card: items.count - 1 - k, nonce: reveal.nonce + 1) }
+                    }
+                }
             }
             .padding(.horizontal, Space.lg)
             .padding(.vertical, Space.md)
@@ -351,7 +360,7 @@ struct ConversationView: View {
         return HStack(spacing: Space.sm) {
             Button { model.summarise(items) } label: { Label("Summarise", systemImage: "text.append") }
                 .help(on ? "Summarise on this Mac (⌃⌘S)" : Summarise.title("Summarise") ?? "")
-            Button { withAnimation(Motion.ui) { model.quickFind.show(ask: true, scope: items.map(\.id)) } } label: {
+            Button { if let k = items.first?.id { withAnimation(Motion.ui) { model.openThreadAsk(k) } } } label: {
                 Label("Ask…", systemImage: "sparkles")
             }
             .help("Ask Apple Intelligence a question about \(single ? "this email" : "these \(items.count) emails")")

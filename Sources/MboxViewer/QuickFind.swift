@@ -14,16 +14,13 @@ final class QuickFind {
     var asking = false
     /// Opened from Ask About Your Mail… (⌃⌘A): Ask comes first.
     var preferAsk = false
-    /// Ask about these emails only (a conversation's Ask button, S-118); nil: the whole mailbox.
-    var scope: [Int]?
     private(set) var emails: [AppModel.AskSource] = []
     private(set) var searching = false
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    func show(ask: Bool = false, scope: [Int]? = nil) {
-        if scope != nil { text = ""; asking = false }   // a question about this conversation starts empty
+    /// Mailbox-wide only: a conversation asks in its own header (S-122).
+    func show(ask: Bool = false) {
         preferAsk = ask
-        self.scope = scope
         highlight = 0
         shown = true
     }
@@ -31,8 +28,6 @@ final class QuickFind {
     func close() {
         task?.cancel()
         shown = false
-        if scope != nil { text = ""; asking = false }   // the next ⌘K searches the mailbox, not this conversation
-        scope = nil
     }
 
     /// The newest 8 emails matching the text, as the search field would find them, 120 ms after the last key.
@@ -41,7 +36,7 @@ final class QuickFind {
         highlight = 0
         task?.cancel()
         let q = text.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty, scope == nil else { emails = []; searching = false; return }
+        guard !q.isEmpty else { emails = []; searching = false; return }
         searching = true
         task = Task { [weak self, weak model] in
             try? await Task.sleep(for: .milliseconds(120))
@@ -54,9 +49,8 @@ final class QuickFind {
     }
 
     func rows(ask: AppModel.Ask, aiOn: Bool) -> [Row] {
-        if asking { return ask.sources.map { .source($0.id) } + (ask.query.isEmpty || scope != nil ? [] : [.showAnswerEmails]) }
+        if asking { return ask.sources.map { .source($0.id) } + (ask.query.isEmpty ? [] : [.showAnswerEmails]) }
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
-        if scope != nil { return aiOn ? [.ask] : [] }
         let actions: [Row] = aiOn ? (emails.isEmpty || preferAsk ? [.ask, .search] : [.search, .ask]) : [.search]
         return preferAsk ? actions + emails.map { .email($0.id) } : emails.map { .email($0.id) } + actions
     }
@@ -91,7 +85,7 @@ extension AppModel {
         case .ask:
             quickFind.asking = true
             quickFind.highlight = 0
-            askQuestion(q, about: quickFind.scope)
+            askQuestion(q)
         case .showAnswerEmails:
             quickFind.close()
             page = .mail
@@ -112,7 +106,7 @@ struct QuickFindPanel: View {
         let rows = c.rows(ask: model.ask, aiOn: aiOn)
         VStack(spacing: 0) {
             HStack(spacing: Space.md) {
-                Image(systemName: c.scope != nil || c.asking ? "sparkles" : "magnifyingglass")
+                Image(systemName: c.asking ? "sparkles" : "magnifyingglass")
                     .font(.title2).foregroundStyle(.secondary).frame(width: Space.xxl)
                 TextField("Quick Find", text: $c.text, prompt: Text(placeholder(aiOn)))
                     .textFieldStyle(.plain)
@@ -164,7 +158,6 @@ struct QuickFindPanel: View {
     }
 
     private func placeholder(_ aiOn: Bool) -> String {
-        if model.quickFind.scope != nil { return "Ask about this conversation" }
         return aiOn ? "Find an email, or ask about your mail" : "Find an email"
     }
 
@@ -178,7 +171,7 @@ struct QuickFindPanel: View {
             } else {
                 Text(ask.answer).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
-            if !ask.query.isEmpty, model.quickFind.scope == nil {
+            if !ask.query.isEmpty {
                 HStack(spacing: Space.xs) {
                     Text("Searched for").foregroundStyle(.secondary)
                     Text(ask.query).monospaced().foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

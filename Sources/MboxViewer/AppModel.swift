@@ -565,6 +565,10 @@ final class AppModel {
     let quickFind = QuickFind()   // ⌘K (S-117)
     var ask = Ask()
     @ObservationIgnored var askTask: Task<Void, Never>?
+    /// Ask about one conversation, in its header (S-122): shown while `threadAskKey` is that conversation's first id.
+    var threadAsk = Ask()
+    var threadAskKey: Int?
+    @ObservationIgnored var threadAskTask: Task<Void, Never>?
 
     /// The search field's search, off the main thread, for Ask: the `limit` newest matches with their opening words.
     func search(forAsk q: String, limit: Int = 20) async -> [AskSource] {

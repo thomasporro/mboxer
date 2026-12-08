@@ -29,6 +29,9 @@ struct HTMLView: NSViewRepresentable {
     var onHoverLink: ((String?) -> Void)? = nil
     /// Called once WebKit has laid out a loaded page (the reader hides its loading skeleton).
     var onLoaded: (() -> Void)? = nil
+    /// Opens and scrolls to one card (an Ask source, S-122) each time `nonce` changes, without reloading.
+    var reveal = CardReveal()
+    struct CardReveal: Equatable { var card = -1; var nonce = 0 }
 
     /// Runs in WebKit's isolated client world, so it works while the page's own JavaScript stays disabled. Escape closes
     /// an open sender-check panel (S-116).
@@ -96,6 +99,10 @@ struct HTMLView: NSViewRepresentable {
         if c.highlights != highlights {
             c.highlights = highlights
             c.applyHighlights(view)
+        }
+        if c.revealed != reveal.nonce {
+            c.revealed = reveal.nonce
+            c.reveal(view, card: reveal.card)
         }
         if c.attachmentHits != attachmentHits {
             c.attachmentHits = attachmentHits
@@ -196,6 +203,16 @@ struct HTMLView: NSViewRepresentable {
         }
 
         // App-side scripts; the page's own JavaScript stays disabled.
+        var revealed = 0
+
+        func reveal(_ webView: WKWebView, card: Int) {
+            let how = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? "auto" : "smooth"
+            webView.evaluateJavaScript("""
+                (function(k,inset){var c=document.querySelectorAll('.mbv-card')[k];if(!c)return;c.open=true;
+                window.scrollTo({top:c.getBoundingClientRect().top+window.scrollY-inset,behavior:'\(how)'});})(\(card),\(Int(topInset ?? 0)))
+                """)
+        }
+
         func applyInset(_ webView: WKWebView) {
             guard let topInset else { return }
             webView.evaluateJavaScript("""

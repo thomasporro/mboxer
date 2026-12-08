@@ -1514,7 +1514,7 @@ Acceptance:
   [1] linking to the emails of the thread (clicking one scrolls the page to that email's card, or selects it).
 - [self] ⌘K never shows "Ask about this conversation" any more; it is mailbox-wide only.
 - [self] Escape or the close button hides the question and answer; another conversation clears them.
-Status: todo
+Status: done
 
 ### S-123 Quick Find's search becomes filters
 As the user, I type "anna last month pdf" in ⌘K, choose Search, and the list's filter chips show From: Anna, the
