@@ -1618,6 +1618,16 @@ Acceptance:
   one asks, then deletes. The list and total refresh.
 Status: done
 
+### S-131 Clear sits with Save Search and sort, in Liquid Glass
+As the user, I find Clear next to Save Search… and the sort menu above the list, all three as glass capsules like the
+filter chips, so Clear never covers a chip.
+Screens: search, list
+Acceptance:
+- [snap] Clear (when anything filters), Save Search… (when it can save) and sort sit in the list header; the chips row has
+  no overlay.
+- [snap] When the list column is too narrow for their words, the three show icons only; the title keeps its width.
+Status: done
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).

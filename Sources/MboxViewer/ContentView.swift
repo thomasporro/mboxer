@@ -114,16 +114,13 @@ struct ContentView: View {
                             Text(c).scaledFont(.caption).foregroundStyle(.secondary).lineLimit(2)
                         }
                     }
+                    .layoutPriority(1)   // the title keeps its width; the buttons drop their words first
                     Spacer()
-                    if model.canSaveSearch {
-                        Button("Save Search…") { model.savedSearchSheet = .save }
-                            .buttonStyle(.borderless)
-                            .controlSize(.small)
-                            .foregroundStyle(.tint)
-                            .help("Save this search to the sidebar (⌘S)")
-                            .fixedSize()
+                    // icons only when the list column is too narrow for the words
+                    ViewThatFits(in: .horizontal) {
+                        ListActions(compact: false)
+                        ListActions(compact: true)
                     }
-                    SortMenu().scaledFont(.body).fixedSize()
                 }
                 .padding(.horizontal, Space.md)
                 .padding(.top, Space.sm)

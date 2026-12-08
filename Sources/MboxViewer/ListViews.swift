@@ -132,9 +132,43 @@ extension MessageMeta {
     }
 }
 
+/// Clear, Save Search… and sort above the list, as glass capsules like the filter chips; close together they blend (macOS 26).
+struct ListActions: View {
+    @Environment(AppModel.self) var model
+    let compact: Bool
+
+    var body: some View {
+        if compact { buttons.labelStyle(.iconOnly) } else { buttons }
+    }
+
+    var buttons: some View {
+        HStack(spacing: Space.sm) {
+            if !model.searchText.isEmpty || model.selectedYear != nil {   // S-128
+                Button { model.clearFilters() } label: { Label("Clear", systemImage: "xmark.circle.fill") }
+                    .chip(active: false)
+                    .help("Clear Filters: remove the search, every filter and the year (⌥⌘L)")
+                    .accessibilityLabel("Clear Filters")
+                    .transition(.opacity)
+            }
+            if model.canSaveSearch {
+                Button { model.savedSearchSheet = .save } label: { Label("Save Search…", systemImage: "bookmark") }
+                    .chip(active: false)
+                    .help("Save this search to the sidebar (⌘S)")
+                    .accessibilityLabel("Save Search")
+                    .transition(.opacity)
+            }
+            SortMenu(compact: compact).chip(active: false)
+        }
+        .glassGroup(spacing: Space.sm)
+        .fixedSize()
+        .animation(Motion.quick, value: model.searchText.isEmpty && model.selectedYear == nil)
+    }
+}
+
 /// Sort for two-line rows (the table sorts by its column headers); the button names the current order.
 struct SortMenu: View {
     @Environment(AppModel.self) var model
+    var compact = false
 
     static let options: [(name: String, order: KeyPathComparator<MessageMeta>)] = [
         ("Newest First", KeyPathComparator(\MessageMeta.sortDate, order: .reverse)),
@@ -153,11 +187,8 @@ struct SortMenu: View {
                 Toggle(o.name, isOn: Binding(get: { model.sortOrder.first == o.order }, set: { _ in model.sortOrder = [o.order] }))
             }
         } label: {
-            MenuLabel(title: current, icon: "arrow.up.arrow.down")
+            MenuLabel(title: compact ? "" : current, icon: "arrow.up.arrow.down")
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
         .help("Sort messages")
         .accessibilityLabel("Sort: \(current)")
     }
