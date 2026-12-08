@@ -33,7 +33,9 @@ Three targets plus two command lines and a Quick Look extension, dependencies po
   `ReaderView` (WKWebView wrapper; dark bodies and pictures applied by script), `Avatars` (sender pictures), `Style`.
   Long lists are AppKit tables with cells from plain values: `MessageTable` (`NativeTable.swift`, hosted SwiftUI cells) and
   `PeopleList` (`PeopleView.swift`, NSOutlineView of persons and their addresses); SwiftUI `Table` stalled on 20k rows.
-  `GalleryView` shows image attachments, off until Settings turns it on (`AppModel.galleryKey`; text in photos needs it);
+  `GalleryView` shows attachments, off until Settings turns it on (`AppModel.galleryKey`; text in photos needs it);
+  photo, document or other (`Gallery.kind`) and a document's type (`GalleryItem.DocumentType`) come from one extension
+  table, `DocumentType.byExtension`, which the Document Type menu and the `type:` operator in `Query.swift` share;
   `Thumbnails` caches CGImages (NSCache, 24 MB cap, 3 renders at once). Quick Look's panel takes the keys while open, so a
   local key monitor in `GalleryView` moves the selection with the arrows.
   `QuickFind` (⌘K) is the first feature sub-model: its own @Observable owned by AppModel, drawn as an overlay
