@@ -560,8 +560,10 @@ final class AppModel {
         let counts = Dictionary(grouping: items.compactMap(\.documentType), by: \.self).mapValues(\.count)
         galleryDocTypes = GalleryItem.DocumentType.allCases.compactMap { t in counts[t].map { (t, $0) } }
         if let t = galleryDocType, counts[t] == nil { return galleryDocType = nil }   // another mailbox lacks it; didSet comes back
-        let ids = Set(filtered.map(\.id)), kind = galleryKind, type = galleryDocType
-        galleryShown = items.filter { ids.contains($0.message) && (kind == nil || $0.kind == kind) && (type == nil || $0.documentType == type) }
+        let ids = Set(filtered.map(\.id)), kind = galleryKind, type = galleryDocType, query = SearchQuery(searchText)
+        galleryShown = items.filter {
+            ids.contains($0.message) && (kind == nil || $0.kind == kind) && (type == nil || $0.documentType == type) && query.matchesDocument($0.documentType)
+        }
         gallerySelection.formIntersection(galleryShown.map(\.id))
     }
 

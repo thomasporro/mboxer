@@ -14,19 +14,33 @@ public struct GalleryItem: Codable, Sendable, Hashable, Identifiable {
     public var id: Int64 { Int64(message) << 16 | Int64(part) }
 
     /// What a document is (S-149), from its file name; nil for photos and other files.
-    public enum DocumentType: Int, CaseIterable, Sendable { case pdf, text, spreadsheet, presentation, plainText }
-    public var documentType: DocumentType? {
-        guard kind == .document else { return nil }
-        switch (name as NSString).pathExtension.lowercased() {
-        case "pdf": return .pdf
-        case "doc", "docx", "odt", "rtf", "pages": return .text
-        case "xls", "xlsx", "ods", "csv", "numbers": return .spreadsheet
-        case "ppt", "pptx", "odp", "key": return .presentation
+    public enum DocumentType: Int, CaseIterable, Sendable {
+        case pdf, text, spreadsheet, presentation, plainText
+
+        /// For a file already known to be a document.
         // shortcut: the MIME type isn't saved, so a document without a known extension (text/*, mostly) is Plain Text;
         // save the type in GalleryItem (and bump Gallery.version) if Office files without extensions turn up
-        default: return .plainText
+        init(document name: String) {
+            switch (name as NSString).pathExtension.lowercased() {
+            case "pdf": self = .pdf
+            case "doc", "docx", "odt", "rtf", "pages": self = .text
+            case "xls", "xlsx", "ods", "csv", "numbers": self = .spreadsheet
+            case "ppt", "pptx", "odp", "key": self = .presentation
+            default: self = .plainText
+            }
         }
+
+        /// From a file name alone (search, S-150): nil unless the name says it's a document.
+        public init?(fileName: String) {
+            guard Gallery.kind(name: fileName, type: "") == .document else { return nil }
+            self.init(document: fileName)
+        }
+
+        /// The word after `type:` in Search (S-150).
+        public static let searchWords: [String: DocumentType] =
+            ["pdf": .pdf, "document": .text, "spreadsheet": .spreadsheet, "presentation": .presentation, "text": .plainText]
     }
+    public var documentType: DocumentType? { kind == .document ? DocumentType(document: name) : nil }
 }
 
 /// Every attachment of a mailbox, built once in the background and saved beside its index (`.gallery`).

@@ -136,6 +136,15 @@ import Testing
     #expect(ids("has:attachment") == [0])
     #expect(ids("filename:pdf") == [0])
     #expect(ids("filename:resume") == [0])              // accents folded
+    #expect(ids("type:pdf") == [0])                     // S-150: a PDF attached
+    #expect(ids("type:document") == [0])                // résumé.docx
+    #expect(ids("type:spreadsheet") == [])
+    #expect(ids("-type:pdf") == [1])
+    #expect(ids("type:spreadsheet OR type:pdf") == [0])
+    #expect(ids("type:foo") == [0, 1])                  // unknown type: ignored
+    let pdfs = SearchQuery("from:anna type:pdf")       // the Attachments page: the PDF, not the .docx beside it
+    #expect(pdfs.matchesDocument(.pdf) && !pdfs.matchesDocument(.text) && !pdfs.matchesDocument(nil))
+    #expect(SearchQuery("from:anna").matchesDocument(nil) && SearchQuery("-type:pdf").matchesDocument(.text))
     #expect(ids("subject:\"fattura marzo\"") == [0])
     #expect(ids("in:inbox") == [0])
     #expect(ids("in:sent") == [1])
