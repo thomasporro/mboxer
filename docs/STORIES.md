@@ -1548,6 +1548,34 @@ Acceptance:
   email immediately and fills the result in; no stall over 100 ms.
 Status: done
 
+## M18 Quick Find follows the list (user feedback, 2026-12-08)
+
+Same performance rule as M15: measure on the 3.9 GB mailbox, numbers in `docs/PERF.md`, no main-thread stall over 100 ms.
+
+### S-125 Quick Find lists conversations when the list does
+As the user, with Show: Conversations on, I type in ⌘K and see one row per conversation that has a match, not one per
+email, so the results look like my list.
+Screens: quick-find-threads
+Acceptance:
+- [self] With `groupThreads` on, the email rows are distinct conversations (no two rows share a thread); each row is the
+  conversation's newest matching email and shows the conversation's message count, like the list's thread badge.
+- [self] With `groupThreads` off, rows stay one per email (as today).
+- [self] Opening a row selects that conversation in the list and the reader shows the whole thread.
+- [manual] 8 rows within the S-117 budget (300 ms after the last key) on the 3.9 GB mailbox; no stall over 100 ms.
+Status: todo
+
+### S-126 Opening an email from Quick Find highlights what I searched
+As the user, I type words in ⌘K and press Return on an email: the reader shows it with those words highlighted, as a
+search in the field does, while the list keeps its own search.
+Screens: quick-find-highlight
+Acceptance:
+- [snap] The opened email's body has the typed words marked (same `mark.mbv-hit` style as a list search); filter words
+  (`person:`, dates, `has:attachment`) are not highlighted.
+- [self] The list's search field is unchanged; selecting another email in the list, or typing a search, drops the
+  Quick Find highlight.
+- [manual] Works for a conversation row too: the words are marked in every card that has them.
+Status: todo
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
