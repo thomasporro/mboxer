@@ -19,8 +19,12 @@ Three targets plus two command lines and a Quick Look extension, dependencies po
 - **Mboxer** (SwiftUI app): `Workspace.shared` (@Observable, @MainActor) holds one `AppModel` per open mailbox and
   which one shows; the window injects `workspace.current` as the environment model, and `ContentView`'s detail is keyed by
   the model so switching rebuilds it. Windows: main (`WorkspaceRoot`), `WelcomeView` (shown when nothing is open),
-  `SettingsView` (`SettingsRequest` opens a tab and highlights one setting). Text size is one `TextSize` step applied by
-  `.scaledFont`, `TextSize.controlSize` and the reader's page zoom.
+  `SettingsView` (`SettingsRequest` opens a tab and highlights one setting; the search index and shared parts live in
+  SettingsView.swift, each page in its own file: SettingsGeneral, SettingsPrivacy (Reading and Privacy), SettingsAbout,
+  ShortcutsSettings). Text size is one `TextSize` step applied by `.scaledFont`, `TextSize.controlSize` and the reader's
+  page zoom. Colours come from `ThemeStore` (Theme.swift): `.themed()` on every scene root sets the tint, and views use
+  `Palette` (accent, backdrop, pane). Strings go through `String(localized:)` or `String.LocalizationValue` parameters;
+  translations are Resources/Localization/<lang>.lproj, checked by tools/strings.sh.
   Each `AppModel` (@Observable, @MainActor) owns its mailbox, filter/sort state,
   the reader selection and exports; heavy work runs in detached tasks and every result checks it is still current
   (CancelFlag or the newest Task). `AppModel.swift` holds state, opening, filtering, the reader and body search;
