@@ -334,7 +334,8 @@ struct Sidebar: View {
                     let c = people || files ? l.count : count(l)
                     Label(all ? String(localized: "All Messages") : people ? String(localized: "People") : files ? String(localized: "Attachments") : l.name,
                           systemImage: all ? "tray.full" : people ? "person.2" : files ? "photo.on.rectangle" : GmailLabels.icon(l.name))
-                        .opacity(sc != nil && c == 0 ? 0.45 : 1)
+                        // People and Attachments show totals, not search matches (Attachments is 0 until first opened): never dimmed
+                        .opacity(sc != nil && c == 0 && !people && !files ? 0.45 : 1)
                         .badge(c).tag(Optional(l.name))
                 }
             }

@@ -285,3 +285,10 @@ Cause: S-151 named the new page `appearance`, the id the System/Light/Dark setti
 looks the id up among settings first, so the sidebar click opened the page as a search result and rang that row.
 Fix: the setting's id is now `lightDark`; no page id equals a setting id.
 Rule: a Settings page id is never also a setting id (the sidebar and search share one selection).
+
+## Attachments in the sidebar looked disabled during a search
+Symptom: with a search typed, the Attachments row in the sidebar was dimmed until clicked.
+Cause: during a search the sidebar dims rows with 0 matches. The Attachments count is the gallery's size, 0 until the
+page is first opened and the list loads; People's count is a total too, not a search count.
+Fix: the People and Attachments rows never dim; other rows still dim when the search finds nothing in them.
+Rule: only rows whose count is a search count dim during a search.
