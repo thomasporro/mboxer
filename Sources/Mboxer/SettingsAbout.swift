@@ -7,12 +7,12 @@ import SwiftUI
 struct AboutSettings: View {
     let info = Bundle.main.infoDictionary ?? [:]
     static let author = URL(string: "https://github.com/thomasporro")!
-    static let repo = URL(string: "https://github.com/thomasporro/mbox-viewer")!
+    static let repo = URL(string: "https://github.com/thomasporro/mboxer")!
     @State private var stars: Int?
 
     /// The repo's star count from GitHub's public API; nil while the repo is private or offline.
     static func fetchStars() async -> Int? {
-        guard let api = URL(string: "https://api.github.com/repos/thomasporro/mbox-viewer"),
+        guard let api = URL(string: "https://api.github.com/repos/thomasporro/mboxer"),
               let (data, response) = try? await URLSession.shared.data(from: api),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }

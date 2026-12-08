@@ -1,7 +1,23 @@
 # Mboxer
 
 Read-only viewer for large mbox files: Gmail Takeout, Apple Mail exports, Thunderbird folders and other mail apps.
-macOS 14 or later, Apple silicon and Intel.
+macOS 14 or later, Apple silicon and Intel. Free and open source (MIT).
+
+## Install
+
+```sh
+brew install --cask thomasporro/tap/mboxer
+```
+
+This installs `Mboxer.app` and links the `mbox` command line. Or download `Mboxer.dmg` from
+[Releases](https://github.com/thomasporro/mboxer/releases) and drag the app to Applications.
+
+Mboxer is not signed with an Apple Developer ID or notarized. The Homebrew cask clears the download quarantine for you.
+From the dmg, the first double-click is refused: **right-click the app, choose Open, then Open again**, or run
+`xattr -dr com.apple.quarantine /Applications/Mboxer.app`. If macOS still blocks it, open System Settings ›
+Privacy & Security and click **Open Anyway**.
+
+## What it does
 
 - Open an `.mbox` by double-clicking it in Finder, with **File › Open…** (⌘O), or by dragging it onto the window.
   An Apple Mail export (a `Name.mbox` folder) opens the same way, or with Finder's Open With; a Thunderbird folder file
@@ -33,15 +49,20 @@ macOS 14 or later, Apple silicon and Intel.
 - Use the export button in the reader header for the open message or conversation, or select messages and use **Export Selected** (⇧⌘E) to save one .eml per message; large exports run in the
   background with progress and a Cancel button.
 - The status bar shows how many messages failed to parse.
+- **Settings › General › Theme**: System, Paper, Midnight, Nord, Solarized, Forest or Rose, each in light and dark.
+- **Settings › General › Language**: English or Italian (Italiano), or follow the system. More translations are welcome:
+  see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Command line for agents (`mbox`)
 
 `mbox` lets Claude Code, Codex or a script read your mailboxes with few tokens: search with the same Gmail-style queries,
-read messages and conversations without quoted history, read attachment text (PDF, Word, text), count, list people and
-invitations, export, and manage saved searches. It never changes a mailbox and uses the app's indexes.
+read messages and conversations without quoted history, read attachment text (PDF, Word, text, and photos or scans via
+OCR), list every attachment (`files`), check whether a sender is genuine (`trust`), count, list people and invitations,
+export, manage saved searches, and list or delete the app's indexes (`indexes`). It never changes a mailbox and uses the
+app's indexes. It also opens Takeout `.zip`/`.tgz` archives directly.
 
 ```sh
-scripts/install-cli.sh          # links ~/.local/bin/mbox to Mboxer.app/Contents/Helpers/mbox
+scripts/install-cli.sh          # links ~/.local/bin/mbox (Homebrew already links it)
 mbox help                       # every command, one line each
 mbox search from:anna has:attachment --limit 5
 mbox show 1832                  # short headers + text; quoted history and long links cut
@@ -51,12 +72,6 @@ mbox open 1832                  # show that message in the app
 It reads the mailbox last opened in the app unless you pass `--box <path or name>` or set `MBOX`. Agents learn it from
 `.agents/skills/mbox/SKILL.md` (copy it to `~/.claude/skills/mbox/` to use it from any folder). For Claude Desktop:
 `claude mcp add --scope user mbox -- /Applications/Mboxer.app/Contents/Helpers/mbox mcp`.
-
-## Installing (unsigned app)
-
-The app is ad-hoc signed, not notarized. The first time, Gatekeeper will refuse a double-click:
-**right-click the app (or Control-click), choose Open, then Open again** in the dialog.
-If macOS still blocks it, open System Settings › Privacy & Security and click **Open Anyway**.
 
 ## Building
 
@@ -68,3 +83,12 @@ swift run -c release mbox --box <file.mbox> help       # the agent CLI without i
 ```
 
 Icon: `Icon/AppIcon.icon` (Icon Composer file, SVG layers). `tools/make_icon.sh` compiles it to `Resources/Assets.car` and `Resources/AppIcon.icns` (`build.sh` runs it when the icon changed); `tools/icon_review.sh` renders every look into one contact sheet. `tools/icon_variants.sh` renders the Dock colours picked in Settings › General into `Resources/AppIconVariants`.
+
+## Contributing
+
+Build, test, translation and release steps are in [CONTRIBUTING.md](CONTRIBUTING.md). The Homebrew cask and how to
+publish it are in [packaging/homebrew](packaging/homebrew/README.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE). Bundled third-party material: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

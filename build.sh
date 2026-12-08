@@ -1,7 +1,11 @@
 #!/bin/sh
 # Builds Mboxer.app (release, universal arm64 + x86_64, ad-hoc signed) and Mboxer.dmg in ./dist.
+# Not signed with a Developer ID and not notarized: the ad-hoc signature only lets Apple Silicon run it
+# (README › Installing says how to open it the first time). VERSION=1.2 ./build.sh sets the version.
 set -eu
 cd "$(dirname "$0")"
+VERSION="${VERSION:-1.2}"
+BUILD="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
 
 ARCHS="--arch arm64 --arch x86_64"
 swift build -c release $ARCHS --product Mboxer
@@ -90,6 +94,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" -c "Set :CFBundleVersion $BUILD" "$APP/Contents/Info.plist"
 # Which build this is (S-129): Settings › About shows the date and commit.
 /usr/libexec/PlistBuddy -c "Add :MBVBuildDate string $(date +%Y-%m-%d)" -c "Add :MBVCommit string $(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo '+')" "$APP/Contents/Info.plist"
 codesign --force --sign - "$APP/Contents/Helpers/mbox"
