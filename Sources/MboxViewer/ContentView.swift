@@ -413,6 +413,7 @@ struct Reader: View {
             .onChange(of: current?.map(\.id)) { _, ids in
                 if ids != nil { shown = current }
                 if let s = model.summary, ids?.first != s.key { model.closeSummary() }   // another conversation
+                if let k = model.threadAskKey, ids?.first != k { model.closeThreadAsk() }
             }
             .onAppear { shown = current }
         } else {

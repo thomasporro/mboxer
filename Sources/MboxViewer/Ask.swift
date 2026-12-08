@@ -21,16 +21,36 @@ struct MailFilter {
 extension AppModel {
     /// Ask: the question becomes a search (shown, so it can be checked and run), the search runs here, and the model
     /// answers from the 20 newest matches only, citing them. On this Mac only.
-    /// `scope`: answer from these emails only (one conversation, S-118), with no search.
-    func askQuestion(_ question: String, about scope: [Int]? = nil) {
+    func askQuestion(_ question: String) {
         guard #available(macOS 26, *) else { return }
         askTask?.cancel()
         ask = Ask(question: question, busy: true)
-        askTask = Task { await runAsk(question, scope) }
+        askTask = Task { await runAsk(question, nil, \.ask) }
     }
 
+    /// Ask about one conversation (S-122): answers from its emails only, with no search, in its header.
+    func askConversation(_ question: String, ids: [Int]) {
+        guard #available(macOS 26, *) else { return }
+        threadAskTask?.cancel()
+        threadAsk = Ask(question: question, busy: true)
+        threadAskTask = Task { await runAsk(question, ids, \.threadAsk) }
+    }
+
+    func openThreadAsk(_ key: Int) {
+        if threadAskKey != key { closeThreadAsk() }
+        threadAskKey = key
+    }
+
+    /// Closing it, or showing another conversation, stops an answer still being written.
+    func closeThreadAsk() {
+        threadAskTask?.cancel()
+        threadAsk = Ask()
+        threadAskKey = nil
+    }
+
+    /// `scope`: answer from these emails only, with no search. `out`: where the answer streams.
     @available(macOS 26, *)
-    private func runAsk(_ question: String, _ scope: [Int]?) async {
+    private func runAsk(_ question: String, _ scope: [Int]?, _ out: ReferenceWritableKeyPath<AppModel, Ask>) async {
         do {
             var query = "", sources: [AskSource]
             if let scope {
@@ -45,12 +65,12 @@ extension AppModel {
                 }
                 query = filter.query
             }
-            guard !Task.isCancelled, ask.question == question else { return }
-            ask.query = query
-            ask.sources = sources
+            guard !Task.isCancelled, self[keyPath: out].question == question else { return }
+            self[keyPath: out].query = query
+            self[keyPath: out].sources = sources
             guard !sources.isEmpty else {
-                ask.answer = "No emails match. Try other words, or search by hand."
-                ask.busy = false
+                self[keyPath: out].answer = "No emails match. Try other words, or search by hand."
+                self[keyPath: out].busy = false
                 return
             }
             let list = sources.enumerated().map { i, s in
@@ -61,15 +81,15 @@ extension AppModel {
                 language of the question. Cite the emails you used like [2]. If they don't answer it, say so.
                 """)
             for try await snap in answerer.streamResponse(to: "Question: \(question)\n\nEmails, newest first:\n\(list)") {
-                guard ask.question == question else { return }
-                ask.answer = snap.content
+                guard self[keyPath: out].question == question else { return }
+                self[keyPath: out].answer = snap.content
             }
-            ask.busy = false
+            self[keyPath: out].busy = false
         } catch is CancellationError {
         } catch {
-            guard ask.question == question else { return }
-            ask.error = Summariser.message(for: error, refused: "This question can't be answered.")
-            ask.busy = false
+            guard self[keyPath: out].question == question else { return }
+            self[keyPath: out].error = Summariser.message(for: error, refused: "This question can't be answered.")
+            self[keyPath: out].busy = false
         }
     }
 
