@@ -85,6 +85,19 @@ final class Workspace {
         IndexStore.delete(of: urls)
     }
 
+    /// Settings › Stored on This Mac (S-130): one mailbox's index by the path it was made from. An open mailbox goes
+    /// through `deleteIndex(of:)` (it closes first); a closed one asks here.
+    func deleteIndex(path: String, name: String, size: String) {
+        if let m = models.first(where: { $0.file?.url.path == path }) { return deleteIndex(of: m) }
+        let alert = NSAlert()
+        alert.messageText = "Delete the index of “\(name)”?"
+        alert.informativeText = "Its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index."
+        alert.addButton(withTitle: "Delete Index").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        IndexStore.delete(path: path)
+    }
+
     func select(_ index: Int) {
         if models.indices.contains(index) { current = models[index] }
     }

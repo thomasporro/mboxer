@@ -1616,7 +1616,7 @@ Acceptance:
   mailbox's files and manifest entry, and keeps an index another path still uses.
 - [self] Deleting the index of an open mailbox asks, closes it first (as the sidebar's Delete Index… does); a closed
   one asks, then deletes. The list and total refresh.
-Status: todo
+Status: done
 
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
