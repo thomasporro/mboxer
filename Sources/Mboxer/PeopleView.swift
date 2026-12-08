@@ -299,7 +299,9 @@ struct PersonDetail: View {
                 }
                 .chartYAxis { AxisMarks(position: .leading) }
                 .frame(maxWidth: 560, minHeight: 160, maxHeight: 220)
-                Button("Show Messages") { model.showMessages(of: p) }
+                Button("Show Messages") {   // the person selected now: Return could fire a button drawn for the one before
+                    if let id = model.selectedPerson, let now = model.people.find(id) { model.showMessages(of: now) }
+                }
                     .keyboardShortcut(.defaultAction)
                     .help(p.addresses.isEmpty ? "Search all mail for messages from or to \(p.address)"
                                               : "Search all mail for messages from or to any of these addresses")

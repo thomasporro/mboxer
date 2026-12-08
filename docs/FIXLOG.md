@@ -269,3 +269,12 @@ any overlap with `visibleRect` (which includes the part under the header) as vis
 Fix: `AppModel.listReveal` names the opened row; the table and the two-line list center it once, then clear it. The
 check logs where the row sits (0.54 now, 0.96 before).
 Rule: check "in view" by position in the visible list, not by overlap with `visibleRect`.
+
+## People: Return showed the person picked before
+Symptom: on People, picking a person with the arrows and Return filtered by the person picked the time before.
+Cause: not reproduced on the fixture (the snapshot check passes before and after). Return is the detail pane's default
+button, whose action captured the person when the pane was drawn; a button drawn for an earlier person (a pane kept
+from before Show Messages, or one not yet redrawn) shows that one.
+Fix: Show Messages reads the selected person from the model when pressed. The `people` snapshot clicks, presses ↓ and
+Return with real key events and checks the search names the selected person.
+Rule: a default or shortcut button acts on the model's current state at press time, never on values captured in body.

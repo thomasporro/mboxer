@@ -239,6 +239,7 @@ enum Snapshot {
                 if let window { capture(window, "\(dir)/\(page)-\(mode).png") } else { log("SNAPSHOT \(page)-\(mode): no window; \(NSApp.windows.map { "\(type(of: $0)) \($0.title) vis=\($0.isVisible) main=\($0.canBecomeMain)" })") }
                 if page == "gallery-narrow", let fullSize { mainWindow?.setContentSize(fullSize) }
                 if page == "search", mode == "light" { await sidebarClicks() }   // after the capture: the clicks change the page
+                if page == "people", mode == "light" { await peopleReturn(model) }
                 settings?.close()
                 original?.close()
                 welcome?.close()
@@ -299,6 +300,43 @@ enum Snapshot {
             if outline.selectedRow != row { stuck.append(row) }
         }
         log("SNAPSHOT sidebar clicks: \(clicked) rows, " + (stuck.isEmpty ? "all select" : "STUCK rows \(stuck.map(String.init).joined(separator: ", "))"))
+    }
+
+    /// People with the keyboard: click a person, Return shows their messages; back on People, ↓ then Return must show
+    /// the next person's, not the first one's again (the bug: Return kept the person picked first).
+    static func peopleReturn(_ model: AppModel) async {
+        guard let w = mainWindow, let table = w.contentView.flatMap({ tables(in: $0) })?.compactMap({ $0 as? NSOutlineView })
+            .first(where: { $0.tableColumns.count > 2 }), table.numberOfRows > 1 else { return log("SNAPSHOT people return: no table") }
+        func key(_ code: UInt16, _ chars: String) {
+            for t in [NSEvent.EventType.keyDown, .keyUp] {
+                if let e = NSEvent.keyEvent(with: t, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                            windowNumber: w.windowNumber, context: nil, characters: chars, charactersIgnoringModifiers: chars,
+                                            isARepeat: false, keyCode: code) { NSApp.sendEvent(e) }
+            }
+        }
+        func person(_ row: Int) -> Person? { (table.item(atRow: row) as AnyObject?).flatMap { Mirror(reflecting: $0).children.first { $0.label == "person" }?.value as? Person } }
+        var shown: [String] = []
+        for step in 0 ..< 3 {
+            model.showPeople = true
+            try? await Task.sleep(for: .milliseconds(600))
+            if step != 1 {
+                let r = table.rect(ofRow: step == 0 ? 0 : 2), at = table.convert(NSPoint(x: r.midX, y: r.midY), to: nil)
+                for t in [NSEvent.EventType.leftMouseUp, .leftMouseDown] {
+                    guard let e = NSEvent.mouseEvent(with: t, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                     windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { continue }
+                    if t == .leftMouseUp { NSApp.postEvent(e, atStart: false) } else { w.sendEvent(e) }
+                }
+            } else {
+                w.makeFirstResponder(table)
+                key(125, String(UnicodeScalar(NSDownArrowFunctionKey)!))
+            }
+            let want = person(table.selectedRow)?.address ?? "?"
+            key(36, "\r")   // at once, as a person types ↓ Return: no time for the detail pane to redraw
+            try? await Task.sleep(for: .milliseconds(400))
+            shown.append(model.searchText.contains(want) ? "ok" : "WRONG (wanted \(want), got \(model.searchText.prefix(60)))")
+        }
+        model.searchText = ""
+        log("SNAPSHOT people return: click+Return \(shown[0]), ↓+Return \(shown[1]), click another+Return \(shown[2])")
     }
 
     static var mainWindow: NSWindow? {
