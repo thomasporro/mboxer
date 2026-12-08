@@ -31,6 +31,8 @@ final class AppModel {
         var counts: [URL: Int] = [:]   // from saved indexes; missing until a mailbox is indexed
     }
     private(set) var folder: MailboxFolder?
+    /// What the user picked (a folder, several files, a Takeout archive): reopened as such at the next launch (S-145).
+    var picked: [URL] = []
     private(set) var messages: [MessageMeta] = []   // in sortOrder
     private(set) var filtered: [MessageMeta] = []
     /// Changes with every new result set: the AppKit table reloads, the two-line SwiftUI list is rebuilt via `.id`
@@ -276,6 +278,7 @@ final class AppModel {
     func close() {
         reset()
         folder = nil
+        picked = []
     }
 
     /// Everything but the open folder, so switching mailboxes keeps it.

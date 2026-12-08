@@ -247,11 +247,31 @@ enum Snapshot {
                 model.closeThreadAsk()
                 if page == "indexing" || page == "unpacking" { model.close() }
                 if let second { Workspace.shared.close(second) }
+                if page == "mailboxes", mode == "light", let fixture { await restoreCheck(fixture.deletingLastPathComponent(), shown: model) }
             }
         }
         model.groupThreads = savedGroup
         log("SNAPSHOT done \(dir)")
         NSApp.terminate(nil)
+    }
+
+    /// S-145: a folder of mailboxes, saved and restored (in a scratch defaults domain), comes back as the whole folder
+    /// showing the mailbox it showed; a path gone since quit is skipped.
+    static func restoreCheck(_ dir: URL, shown model: AppModel) async {
+        let ws = Workspace.shared, suite = "mboxer-snapshot-\(UUID().uuidString)"
+        guard let d = UserDefaults(suiteName: suite) else { return }
+        defer { d.removePersistentDomain(forName: suite); ws.current = model }
+        let m = ws.open([dir])
+        let count = m.folder?.mailboxes.count ?? 0, other = m.folder?.mailboxes.last
+        if let other { m.switchMailbox(other) }
+        ws.save(to: d)
+        d.set((d.array(forKey: "openMailboxGroups") ?? []) + [["open": ["/gone/since/quit.mbox"]]], forKey: "openMailboxGroups")
+        ws.close(m)
+        let before = ws.models.count
+        ws.restore(from: d)
+        let back = ws.model(for: dir)
+        log("SNAPSHOT restore folder: \(back?.folder?.mailboxes.count ?? 0) of \(count) mailboxes, shows the saved one \(back?.openedURL == other), models +\(ws.models.count - before) (1 expected)")
+        if let back { ws.close(back) }
     }
 
     /// Clicks every sidebar row from Mailboxes down, with real mouse events. A row whose ForEach id is not its
