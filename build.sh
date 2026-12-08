@@ -107,4 +107,10 @@ ln -s /Applications "$STAGE/Applications"
 cp README.md "$STAGE/README.md"
 hdiutil create -volname Mboxer -srcfolder "$STAGE" -ov -format UDZO "$DIST/Mboxer.dmg"
 rm -rf "$STAGE"
+# The Dock draws the bundle's icon before the app can set its colour (AppIcon.swift), so a fresh bundle flashes
+# indigo. Put this Mac's picked colour on dist's bundle now, after the DMG, which keeps the default.
+ICON="$(defaults read local.mboxer appIcon 2>/dev/null || true)"
+if [ -n "$ICON" ] && [ -f "$APP/Contents/Resources/AppIcon-$ICON.heic" ]; then
+  osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSWorkspace.sharedWorkspace.setIconForFileOptions(\$.NSImage.alloc.initWithContentsOfFile('$PWD/$APP/Contents/Resources/AppIcon-$ICON.heic'), '$PWD/$APP', 0)" >/dev/null
+fi
 echo "Built $DIST/Mboxer.dmg"
