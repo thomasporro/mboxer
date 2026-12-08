@@ -400,3 +400,11 @@ func chooseFolder(prompt: String) async -> URL? {
     panel.prompt = prompt
     return await runSheet(panel)
 }
+
+extension AppModel {
+    /// Clear Filters (S-128): the search with its chips, and the year; the mailbox or label stays.
+    func clearFilters() {
+        searchText = ""
+        selectedYear = nil
+    }
+}

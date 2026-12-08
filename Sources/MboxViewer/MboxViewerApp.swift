@@ -158,6 +158,9 @@ struct AppCommands: Commands {
             Button("Quick Find…") { withAnimation(Motion.ui) { model.quickFind.show() } }   // S-117
                 .keyboardShortcut("k")
                 .disabled(model.file == nil)
+            Button("Clear Filters") { model.clearFilters() }   // S-128
+                .keyboardShortcut("l", modifiers: [.command, .option])
+                .disabled(model.searchText.isEmpty && model.selectedYear == nil)
             Button("Find in Message…") { model.showFind = true }
                 .keyboardShortcut("f", modifiers: [.command, .option])
                 .disabled(model.selection.count != 1)
