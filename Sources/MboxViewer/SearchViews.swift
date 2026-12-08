@@ -122,6 +122,23 @@ struct FilterChips: View {
             .padding(.vertical, 4)
             .glassGroup(spacing: Space.sm)
         }
+        // pinned outside the scrolling chips, so it shows however many chips there are (S-128)
+        .overlay(alignment: .trailing) {
+            if !model.searchText.isEmpty || model.selectedYear != nil {
+                Button { model.clearFilters() } label: { Label("Clear", systemImage: "xmark.circle.fill") }
+                    .chip(active: false)
+                    .help("Clear Filters: remove the search, every filter and the year (⌥⌘L)")
+                    .accessibilityLabel("Clear Filters")
+                    .padding(.leading, Space.xl)
+                    .padding(.trailing, Space.md)
+                    .background(alignment: .leading) {   // fade the chips scrolling under it
+                        Rectangle().fill(.background)
+                            .mask(LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .init(x: 0.35, y: 0.5)))
+                    }
+                    .transition(.opacity)
+            }
+        }
+        .animation(Motion.quick, value: model.searchText.isEmpty && model.selectedYear == nil)
         .padding(.bottom, 4)
     }
 

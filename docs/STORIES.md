@@ -1586,6 +1586,38 @@ Acceptance:
 - [unit] `SearchIntent.parse` leaves text with `@word` or `-word` alone.
 Status: done
 
+## M19 Housekeeping (user feedback, 2026-12-08)
+
+### S-128 Clear every filter with one button
+As the user, I click Clear beside the filter chips (or press ⌥⌘L) and the list shows every email of the mailbox again.
+Screens: search
+Acceptance:
+- [snap] With a search, a chip on or a year picked, a Clear button sits at the end of the chips row, pinned outside
+  the scrolling chips; it is absent when nothing filters the list.
+- [self] Clear (and Edit › Clear Filters, ⌥⌘L) empties the search and the year; the mailbox and label stay.
+Status: done
+
+### S-129 About MboxViewer says who made it and which build it is
+As the user, I open Settings › About (or MboxViewer › About MboxViewer) and see the version, build date and commit,
+the maker and the copyright.
+Screens: settings (About)
+Acceptance:
+- [snap] Settings › About: icon, name, version; rows for Build (date · commit), Made by, Runs on, Reads; copyright.
+- [self] `build.sh` writes the copyright, build date and commit into Info.plist; the standard About panel shows the
+  copyright.
+Status: todo
+
+### S-130 Delete one mailbox's index from Settings
+As the user, I open Settings › Privacy › Stored on This Mac and see each mailbox with an index on this Mac, its size,
+and a Delete button, so I can free space one mailbox at a time.
+Screens: settings (Privacy)
+Acceptance:
+- [unit] `IndexStore.stored()` lists each mailbox path with the bytes of its index files; `delete(path:)` removes that
+  mailbox's files and manifest entry, and keeps an index another path still uses.
+- [self] Deleting the index of an open mailbox asks, closes it first (as the sidebar's Delete Index… does); a closed
+  one asks, then deletes. The list and total refresh.
+Status: todo
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
