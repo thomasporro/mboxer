@@ -5,16 +5,16 @@ import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let workspace = Workspace.shared
+    let workspace: Workspace = { Rename.migrate(); return .shared }()   // before anything reads settings or indexes
     var model: AppModel { workspace.current }
 
-    /// Finder "Open With", double-click on a .mbox, dropping on the Dock icon, or a `mboxviewer://` link from `mbox open`.
+    /// Finder "Open With", double-click on a .mbox, dropping on the Dock icon, or a `mboxer://` link from `mbox open`.
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first else { return }
-        if url.scheme == "mboxviewer" { model.reveal(url) } else { workspace.open(urls.filter(\.isFileURL)) }
+        if url.scheme == "mboxer" { model.reveal(url) } else { workspace.open(urls.filter(\.isFileURL)) }
     }
 
-    /// A Spotlight result (S-062): its identifier is the `mboxviewer://open` link of the email.
+    /// A Spotlight result (S-062): its identifier is the `mboxer://open` link of the email.
     func application(_ application: NSApplication, continue userActivity: NSUserActivity,
                      restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
         guard userActivity.activityType == CSSearchableItemActionType,
@@ -33,9 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task.detached(priority: .background) { try? await Task.sleep(for: .seconds(10)); IndexStore.prune() }
         }
         guard model.file == nil, !model.indexing else { return }  // already opened via Finder
-        // `MboxViewer <file.mbox>` (or MBOXVIEWER_FIXTURE, which snapshots use: on macOS 27 a path argument leaves a
+        // `Mboxer <file.mbox>` (or MBOXER_FIXTURE, which snapshots use: on macOS 27 a path argument leaves a
         // bundled app with no window) opens that file; otherwise reopen the last mailbox.
-        let launchPath = ProcessInfo.processInfo.environment["MBOXVIEWER_FIXTURE"]
+        let launchPath = ProcessInfo.processInfo.environment["MBOXER_FIXTURE"]
             ?? CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0) })
         if let launchPath, PerfProbe.mode != nil {   // after launch settles, so launch work isn't counted as opening
             Task { try? await Task.sleep(for: .seconds(2)); model.open(URL(fileURLWithPath: launchPath)) }
@@ -58,11 +58,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct MboxViewerApp: App {
+struct MboxerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        Window("MboxViewer", id: "main") {
+        Window("Mboxer", id: "main") {
             WorkspaceRoot()
                 .frame(minWidth: 900, minHeight: 600)
         }

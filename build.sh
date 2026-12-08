@@ -1,13 +1,13 @@
 #!/bin/sh
-# Builds MboxViewer.app (release, universal arm64 + x86_64, ad-hoc signed) and MboxViewer.dmg in ./dist.
+# Builds Mboxer.app (release, universal arm64 + x86_64, ad-hoc signed) and Mboxer.dmg in ./dist.
 set -eu
 cd "$(dirname "$0")"
 
 ARCHS="--arch arm64 --arch x86_64"
-swift build -c release $ARCHS --product MboxViewer
+swift build -c release $ARCHS --product Mboxer
 swift build -c release $ARCHS --product mbox
 swift build -c release $ARCHS --product MboxQuickLook
-BIN="$(swift build -c release $ARCHS --show-bin-path)/MboxViewer"
+BIN="$(swift build -c release $ARCHS --show-bin-path)/Mboxer"
 CLI="$(swift build -c release $ARCHS --show-bin-path)/mbox"
 QL="$(swift build -c release $ARCHS --show-bin-path)/MboxQuickLook"
 # The universal (xcbuild) link records the deployment target as the SDK version, which makes macOS 26+
@@ -15,11 +15,11 @@ QL="$(swift build -c release $ARCHS --show-bin-path)/MboxQuickLook"
 vtool -set-build-version macos 14.0 "$(xcrun --sdk macosx --show-sdk-version)" -replace -output "$BIN" "$BIN"
 
 DIST=dist
-APP=$DIST/MboxViewer.app
+APP=$DIST/Mboxer.app
 STAGE=$DIST/dmg
-rm -rf "$APP" "$STAGE" "$DIST/MboxViewer.dmg"
+rm -rf "$APP" "$STAGE" "$DIST/Mboxer.dmg"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources" "$STAGE"
-cp "$BIN" "$APP/Contents/MacOS/MboxViewer"
+cp "$BIN" "$APP/Contents/MacOS/Mboxer"
 # The `mbox` command line for agents (README, Command line); scripts/install-cli.sh puts it on PATH.
 cp "$CLI" "$APP/Contents/Helpers/mbox"
 # The icon: Icon/AppIcon.icon -> Resources/Assets.car (Liquid Glass) + AppIcon.icns + colour variants, rebuilt when it changed.
@@ -39,10 +39,10 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>MboxViewer</string>
-    <key>CFBundleDisplayName</key><string>MboxViewer</string>
-    <key>CFBundleIdentifier</key><string>local.mboxviewer</string>
-    <key>CFBundleExecutable</key><string>MboxViewer</string>
+    <key>CFBundleName</key><string>Mboxer</string>
+    <key>CFBundleDisplayName</key><string>Mboxer</string>
+    <key>CFBundleIdentifier</key><string>local.mboxer</string>
+    <key>CFBundleExecutable</key><string>Mboxer</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIconName</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
@@ -58,7 +58,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
             <key>CFBundleTypeName</key><string>Mailbox</string>
             <key>CFBundleTypeRole</key><string>Viewer</string>
             <key>LSHandlerRank</key><string>Default</string>
-            <key>LSItemContentTypes</key><array><string>local.mboxviewer.mbox</string><string>com.apple.mail.mbox</string></array>
+            <key>LSItemContentTypes</key><array><string>local.mboxer.mbox</string><string>com.apple.mail.mbox</string></array>
         </dict>
         <dict>
             <key>CFBundleTypeName</key><string>Google Takeout Archive</string>
@@ -70,14 +70,14 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleURLTypes</key>
     <array>
         <dict>
-            <key>CFBundleURLName</key><string>local.mboxviewer.open</string>
-            <key>CFBundleURLSchemes</key><array><string>mboxviewer</string></array>
+            <key>CFBundleURLName</key><string>local.mboxer.open</string>
+            <key>CFBundleURLSchemes</key><array><string>mboxer</string></array>
         </dict>
     </array>
     <key>UTImportedTypeDeclarations</key>
     <array>
         <dict>
-            <key>UTTypeIdentifier</key><string>local.mboxviewer.mbox</string>
+            <key>UTTypeIdentifier</key><string>local.mboxer.mbox</string>
             <key>UTTypeDescription</key><string>Mailbox</string>
             <key>UTTypeConformsTo</key><array><string>public.data</string></array>
             <key>UTTypeTagSpecification</key>
@@ -97,6 +97,6 @@ codesign --verify --strict "$APP"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 cp README.md "$STAGE/README.md"
-hdiutil create -volname MboxViewer -srcfolder "$STAGE" -ov -format UDZO "$DIST/MboxViewer.dmg"
+hdiutil create -volname Mboxer -srcfolder "$STAGE" -ov -format UDZO "$DIST/Mboxer.dmg"
 rm -rf "$STAGE"
-echo "Built $DIST/MboxViewer.dmg"
+echo "Built $DIST/Mboxer.dmg"

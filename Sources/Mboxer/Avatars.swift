@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Sender pictures from the internet (Settings › Load sender pictures, off by default): the Gravatar
 /// for the address, else the BIMI logo the sender's company publishes in DNS. Each address is looked up
-/// once; pictures and "none found" are cached in ~/Library/Caches/MboxViewer/Avatars.
+/// once; pictures and "none found" are cached in ~/Library/Caches/Mboxer/Avatars.
 @MainActor final class AvatarStore: ObservableObject {
     static let shared = AvatarStore()
     @Published private(set) var png: [String: Data] = [:]   // lowercased address -> 128 px PNG
@@ -15,7 +15,7 @@ import SwiftUI
     private var loads: [String: Task<Void, Never>] = [:]
     private let gate = Gate(6)
     let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("MboxViewer/Avatars", isDirectory: true)
+        .appendingPathComponent("Mboxer/Avatars", isDirectory: true)
     private let session = URLSession(configuration: .ephemeral)
 
     /// Webmail domains publish their own logo via BIMI; it says nothing about the person.

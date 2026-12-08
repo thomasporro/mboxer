@@ -25,7 +25,7 @@
 | Starred | A message with Gmail's star (label Starred / Speciali), or flagged in Thunderbird or another mail app | flagged, favorite |
 | Unreadable message | A message whose headers could not be read | failed to parse, corrupt |
 | Folder of mailboxes | A folder holding several mailboxes (or several mailboxes opened together); the sidebar lists them under the folder's name | archive, collection, library |
-| Welcome window | The window shown when no mailbox is open: Open Mailbox…, Get Your Gmail Archive…, and recent mailboxes (Window › Welcome to MboxViewer, ⇧⌘1) | start screen, launcher, splash |
+| Welcome window | The window shown when no mailbox is open: Open Mailbox…, Get Your Gmail Archive…, and recent mailboxes (Window › Welcome to Mboxer, ⇧⌘1) | start screen, launcher, splash |
 | Open Mailboxes | Every mailbox open in the window at once; the sidebar section lists them, ⌘1…⌘9 switch | tabs, workspaces, projects |
 | Close Mailbox | Stop showing one open mailbox; it stays in Recent Mailboxes | Remove, Eject |
 | Recent Mailboxes | Mailboxes opened before, newest first | History |
@@ -37,12 +37,12 @@
 | Forwarded email | An email carried inside another as an attachment (message/rfc822), shown as an inset card | attached message, embedded email |
 | Invitation | A calendar event sent by email (.ics); also its cancellations and replies | meeting request, invite, event file |
 | winmail.dat | Outlook's container for formatting and attached files; the files inside show as attachments | TNEF, Outlook attachment |
-| Signed | The sender added a digital signature (S/MIME or PGP); MboxViewer shows it but doesn't check it | verified, trusted |
-| Encrypted | Only the recipient's key can read the email; MboxViewer can't show its text | locked, secure, protected |
+| Signed | The sender added a digital signature (S/MIME or PGP); Mboxer shows it but doesn't check it | verified, trusted |
+| Encrypted | Only the recipient's key can read the email; Mboxer can't show its text | locked, secure, protected |
 | Saved search | A search query (and optional mailbox or label) saved in the sidebar under Saved Searches | smart mailbox, bookmark, filter preset |
 | Match | A message that fits the active search, or a highlighted word in the reader body | hit, occurrence |
 | Original | A message's headers and text exactly as stored in the mailbox; Show Original opens it in a window | raw source, source, headers |
-| Mailbox (.mbox) | Several messages exported as one mailbox file that Mail, Thunderbird and MboxViewer open | archive, bundle, backup |
+| Mailbox (.mbox) | Several messages exported as one mailbox file that Mail, Thunderbird and Mboxer open | archive, bundle, backup |
 | Spreadsheet (.csv) | The list's messages as rows (date, from, to, subject, labels, attachments, size) for Numbers or Excel | table, report, CSV export |
 | Export List | Export every message the list shows (a label, a search, a year) | Export All, Export View |
 | Duplicate | The same email in more than one mailbox of a folder; shown once, with every copy's labels | copy, double, dupe |

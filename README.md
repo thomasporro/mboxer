@@ -1,4 +1,4 @@
-# MboxViewer
+# Mboxer
 
 Read-only viewer for large mbox files: Gmail Takeout, Apple Mail exports, Thunderbird folders and other mail apps.
 macOS 14 or later, Apple silicon and Intel.
@@ -8,7 +8,7 @@ macOS 14 or later, Apple silicon and Intel.
   (`Inbox`, no extension) opens with File › Open. The window subtitle says where the mailbox came from ("From Gmail").
   The file is never modified. The last mailbox reopens at launch.
 - The first open scans the file once and saves an index in
-  `~/Library/Application Support/MboxViewer/Indexes`; later opens of the same unchanged file are instant.
+  `~/Library/Application Support/Mboxer/Indexes`; later opens of the same unchanged file are instant.
   A body-search index (about 100 MB for a 4 GB mailbox) is built in the background the first time.
 - Sidebar: Gmail labels (`X-Gmail-Labels`) or Thunderbird tags with counts; read, starred and deleted state from Thunderbird
   (`X-Mozilla-Status`) and other mail apps (`Status:`). Messages deleted there but not compacted are under Deleted, not All Messages.
@@ -23,7 +23,7 @@ macOS 14 or later, Apple silicon and Intel.
   this week) keep the list readable; Gmail's built-in labels are hidden from rows, your own labels show as coloured tags.
 - Sidebar: Mailboxes (Inbox, Sent, Starred…), Categories and your Labels, each with counts.
 - **Settings** (⌘,): show emails formatted (HTML) or as plain text, two-line rows with a text preview, reader beside the list instead of below,
-  dark background for simple emails in Dark Mode, always load remote images, load sender pictures (Gravatar, else the company logo published via BIMI; off by default, cached in ~/Library/Caches/MboxViewer/Avatars).
+  dark background for simple emails in Dark Mode, always load remote images, load sender pictures (Gravatar, else the company logo published via BIMI; off by default, cached in ~/Library/Caches/Mboxer/Avatars).
 - **Settings › List shows: One row per conversation** shows one row per Gmail thread with its message count; selecting
   one shows every email as its own card (newest on top and open; click a card to open or close it).
   Quoted history inside each email is folded behind •••. Single emails use the same glass card.
@@ -41,7 +41,7 @@ read messages and conversations without quoted history, read attachment text (PD
 invitations, export, and manage saved searches. It never changes a mailbox and uses the app's indexes.
 
 ```sh
-scripts/install-cli.sh          # links ~/.local/bin/mbox to MboxViewer.app/Contents/Helpers/mbox
+scripts/install-cli.sh          # links ~/.local/bin/mbox to Mboxer.app/Contents/Helpers/mbox
 mbox help                       # every command, one line each
 mbox search from:anna has:attachment --limit 5
 mbox show 1832                  # short headers + text; quoted history and long links cut
@@ -50,7 +50,7 @@ mbox open 1832                  # show that message in the app
 
 It reads the mailbox last opened in the app unless you pass `--box <path or name>` or set `MBOX`. Agents learn it from
 `.agents/skills/mbox/SKILL.md` (copy it to `~/.claude/skills/mbox/` to use it from any folder). For Claude Desktop:
-`claude mcp add --scope user mbox -- /Applications/MboxViewer.app/Contents/Helpers/mbox mcp`.
+`claude mcp add --scope user mbox -- /Applications/Mboxer.app/Contents/Helpers/mbox mcp`.
 
 ## Installing (unsigned app)
 
@@ -61,7 +61,7 @@ If macOS still blocks it, open System Settings › Privacy & Security and click 
 ## Building
 
 ```sh
-./build.sh          # -> dist/MboxViewer.app (universal) and dist/MboxViewer.dmg
+./build.sh          # -> dist/Mboxer.app (universal) and dist/Mboxer.dmg
 swift test          # parser and index tests
 swift run -c release mboxcheck <file.mbox> --labels   # CLI check: counts only, no bodies
 swift run -c release mbox --box <file.mbox> help       # the agent CLI without installing

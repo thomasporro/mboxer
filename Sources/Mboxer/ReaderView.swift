@@ -7,7 +7,7 @@ import WebKit
 struct HTMLView: NSViewRepresentable {
     let html: String
     var remoteImages = false
-    /// Called for clicked mboxviewer-… links (attachments in the conversation view).
+    /// Called for clicked mboxer-… links (attachments in the conversation view).
     var onLink: ((URL) -> Void)? = nil
     /// After loading, scroll to the open card (the newest email of a conversation).
     var scrollToOpenCard = false
@@ -39,7 +39,7 @@ struct HTMLView: NSViewRepresentable {
     /// an open sender-check panel (S-116).
     private static let hoverScript = """
     document.addEventListener('mouseover',function(e){var a=e.target.closest&&e.target.closest('a[href]');
-    var h=a&&!/^mboxviewer-/.test(a.href)?a.href:'';window.webkit.messageHandlers.hoverLink.postMessage(h)},true);
+    var h=a&&!/^mboxer-/.test(a.href)?a.href:'';window.webkit.messageHandlers.hoverLink.postMessage(h)},true);
     document.documentElement.addEventListener('mouseleave',function(){window.webkit.messageHandlers.hoverLink.postMessage('')});
     document.addEventListener('keydown',function(e){if(e.key==='Escape'){document.querySelectorAll('.mbv-tt:checked').forEach(function(c){c.checked=false})}});
     """
@@ -57,7 +57,7 @@ struct HTMLView: NSViewRepresentable {
     @MainActor static func ruleList(remoteImages: Bool) async -> WKContentRuleList? {
         if let r = rules[remoteImages] { return r }
         let r = try? await WKContentRuleListStore.default().compileContentRuleList(
-            forIdentifier: remoteImages ? "MboxViewerBlockRemoteButImages" : "MboxViewerBlockRemote",
+            forIdentifier: remoteImages ? "MboxerBlockRemoteButImages" : "MboxerBlockRemote",
             encodedContentRuleList: remoteImages ? blockRemoteButImages : blockRemote)
         rules[remoteImages] = r
         return r
@@ -154,7 +154,7 @@ struct HTMLView: NSViewRepresentable {
             webView.evaluateJavaScript("""
                 (function(h){document.querySelectorAll('.mbv-att').forEach(function(s){var a=s.querySelector('a.mbv-open');if(!a)return;
                 if(a.dataset.title===undefined){a.dataset.title=a.title;a.dataset.aria=a.getAttribute('aria-label')||'';}
-                var w=h[a.getAttribute('href').replace('mboxviewer-open:','')];s.classList.toggle('mbv-att-hit',!!w);
+                var w=h[a.getAttribute('href').replace('mboxer-open:','')];s.classList.toggle('mbv-att-hit',!!w);
                 a.title=w?'Contains “'+w+'”':a.dataset.title;a.setAttribute('aria-label',w?a.dataset.aria+', matches search':a.dataset.aria);});})(\(json))
                 """)
         }
@@ -248,7 +248,7 @@ struct HTMLView: NSViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             if action.navigationType == .linkActivated, let url = action.request.url {
-                if url.scheme?.hasPrefix("mboxviewer-") == true {
+                if url.scheme?.hasPrefix("mboxer-") == true {
                     onLink?(url)
                     decisionHandler(.cancel)
                     return

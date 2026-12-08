@@ -6,8 +6,8 @@ import SwiftUI
 @MainActor @Observable
 final class SettingsRequest {
     static let shared = SettingsRequest()
-    var tab = ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS"] ?? "general"
-    var highlight: String? = ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS_HIGHLIGHT"]
+    var tab = ProcessInfo.processInfo.environment["MBOXER_SETTINGS"] ?? "general"
+    var highlight: String? = ProcessInfo.processInfo.environment["MBOXER_SETTINGS_HIGHLIGHT"]
 
     func show(_ tab: String, highlight: String? = nil) {
         self.tab = tab
@@ -59,7 +59,7 @@ private struct SettingsPage: Identifiable {
         SettingsPage(id: "shortcuts", title: "Shortcuts", symbol: "keyboard.fill", color: .teal, settings:   // S-135
             Shortcuts.all.map { Setting(id: "shortcut.\($0.id)", title: $0.title, also: [$0.menu, "Shortcut", "Keyboard", "Keys"]) }),
         SettingsPage(id: "about", title: "About", symbol: "info", color: .gray, settings: [
-            Setting(id: "version", title: "Version", also: ["Info", "MboxViewer"]),
+            Setting(id: "version", title: "Version", also: ["Info", "Mboxer"]),
             Setting(id: "build", title: "Build", also: ["Commit", "Date"]),
             Setting(id: "creator", title: "Made by", also: ["Creator", "Author", "Copyright", "Thomas Porro", "GitHub"]),
             Setting(id: "repo", title: "Source code", also: ["GitHub", "Repository", "Stars", "Open source"]),
@@ -77,7 +77,7 @@ private struct SettingsPage: Identifiable {
 /// settings under their pages; choosing one opens its page and rings its row.
 struct SettingsView: View {
     @State private var request = SettingsRequest.shared
-    @State private var query = ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS_SEARCH"] ?? ""
+    @State private var query = ProcessInfo.processInfo.environment["MBOXER_SETTINGS_SEARCH"] ?? ""
 
     var body: some View {
         let page = SettingsPage.all.first { $0.id == request.tab } ?? SettingsPage.all[0]
@@ -413,7 +413,7 @@ private struct AboutSettings: View {
                         .resizable()
                         .frame(width: 96, height: 96)   // grid: ok app icon
                         .accessibilityHidden(true)
-                    Text("MboxViewer").font(.title2.bold())
+                    Text("Mboxer").font(.title2.bold())
                     Text(version).font(.callout).foregroundStyle(.secondary)
                     if let c = info["NSHumanReadableCopyright"] as? String {
                         Text(c).font(.caption).foregroundStyle(.secondary)
@@ -444,7 +444,7 @@ private struct AboutSettings: View {
                 LabeledContent("Reads", value: "mbox, Gmail Takeout, Apple Mail, Thunderbird")
                     .settingHighlight("formats")
             } footer: {
-                Text("MboxViewer only reads your mailboxes; it never changes or moves them. This page asks GitHub for the star count.").settingsFooter()
+                Text("Mboxer only reads your mailboxes; it never changes or moves them. This page asks GitHub for the star count.").settingsFooter()
             }
         }
         .formStyle(.grouped)

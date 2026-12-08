@@ -28,7 +28,7 @@ extension Commands {
         Command(name: "saved run", summary: "Run a saved search (same options as search).",
                 params: [pos("search", "saved search id or name")] + searchParams.filter { $0.name != "query" && $0.name != "label" },
                 example: "mbox saved run Invoices --limit 5", run: runSavedRun),
-        Command(name: "open", summary: "Show a message, or a search, in the MboxViewer window (for the user to see).",
+        Command(name: "open", summary: "Show a message, or a search, in the Mboxer window (for the user to see).",
                 params: [pos("id", "message to select", required: false), p("query", "search to run in the window"), label],
                 example: "mbox open 1832", readOnly: false, run: runOpen),
     ]
@@ -145,11 +145,11 @@ extension Commands {
         if let q = a.string("query") { items.append(URLQueryItem(name: "q", value: q)) }
         if let l = a.string("label") { items.append(URLQueryItem(name: "label", value: try box.label(l))) }
         var c = URLComponents()
-        c.scheme = "mboxviewer"
+        c.scheme = "mboxer"
         c.host = "open"
         c.queryItems = items
         guard let url = c.url else { throw CLIError.invalid("could not build the link") }
         try ctx.openURL(url)
-        return Output(text: "shown in MboxViewer", json: ["url": url.absoluteString])
+        return Output(text: "shown in Mboxer", json: ["url": url.absoluteString])
     }
 }

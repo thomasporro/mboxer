@@ -340,7 +340,7 @@ public enum Archive {
             case 8:
                 try inflate(d, from: start, count: e.compressed, done: done, total: total, progress: progress, isCancelled: isCancelled) { try out.write($0) }
             default:
-                throw Failure(message: "“\(name)” is compressed in a way MboxViewer can't read. Unzip it in Finder, then open the .mbox file.")
+                throw Failure(message: "“\(name)” is compressed in a way Mboxer can't read. Unzip it in Finder, then open the .mbox file.")
             }
             try out.end()
             done += e.compressed

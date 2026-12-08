@@ -34,7 +34,7 @@ import MboxCore
     var sent: URL?
     #expect(mbox("open", "4", "--query", "fattura", opened: { sent = $0 }).code == 0)
     let parts = try #require(sent.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) })
-    #expect(parts.scheme == "mboxviewer" && parts.host == "open")
+    #expect(parts.scheme == "mboxer" && parts.host == "open")
     #expect(parts.queryItems?.first { $0.name == "id" }?.value == "4")
     #expect(parts.queryItems?.first { $0.name == "q" }?.value == "fattura")
 }

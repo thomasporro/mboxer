@@ -1,6 +1,6 @@
 # Architecture
 
-Three targets plus two command lines and a Quick Look extension, dependencies point one way: MboxViewer → MboxCore, MboxCLI → MboxCore, mbox → MboxCLI, mboxcheck → MboxCore, MboxQuickLook → MboxCore.
+Three targets plus two command lines and a Quick Look extension, dependencies point one way: Mboxer → MboxCore, MboxCLI → MboxCore, mbox → MboxCLI, mboxcheck → MboxCore, MboxQuickLook → MboxCore.
 
 - **MboxCore** (library, no UI, fully unit-tested in Tests/MboxCoreTests): mbox scanning (`Mbox.swift`; parsed parts are slices
   of the memory-mapped file), the binary on-disk index keyed by size+mtime+head hash, with `paths.json` (which index each path uses) and 90-day pruning (`IndexStore.swift`), folders of mailboxes (`MailboxSource.mailboxes(in:)`), MIME parsing, forwarded emails and S/MIME/PGP security state (`MIME.swift`), iCalendar event parsing (`CalendarEvent.swift`), Outlook `winmail.dat` TNEF unpacking (`TNEF.swift`), Gmail-style queries (`Query.swift`), the body-search index
@@ -16,7 +16,7 @@ Three targets plus two command lines and a Quick Look extension, dependencies po
   from Thunderbird and `Status:` headers plus the one unread rule for list and Search (`MailFlags.swift`), a mailbox's Quick Look
   summary (`MailboxSummary.swift`) and its Spotlight items (`SpotlightItems.swift`).
   Everything here takes plain values and is safe off the main thread.
-- **MboxViewer** (SwiftUI app): `Workspace.shared` (@Observable, @MainActor) holds one `AppModel` per open mailbox and
+- **Mboxer** (SwiftUI app): `Workspace.shared` (@Observable, @MainActor) holds one `AppModel` per open mailbox and
   which one shows; the window injects `workspace.current` as the environment model, and `ContentView`'s detail is keyed by
   the model so switching rebuilds it. Windows: main (`WorkspaceRoot`), `WelcomeView` (shown when nothing is open),
   `SettingsView` (`SettingsRequest` opens a tab and highlights one setting). Text size is one `TextSize` step applied by
@@ -50,14 +50,14 @@ Three targets plus two command lines and a Quick Look extension, dependencies po
   is read-only, so there is no writer to protect, and an agent can query any mailbox without changing the user's window.
   Output is built for few tokens: `Fmt` (tab-separated tables, short dates), `TextRender` (HTML to text, quotes and
   signature cut, long links to `[n host]`, cut at `--max` with a note), `Render` (one message, events, attachments).
-  Shared state with the app is only preferences (`AppPrefs`: recent mailboxes, saved searches in `local.mboxviewer`) and
-  `mboxviewer://open` (`AgentLink.swift`), which shows a result in the window. `build.sh` ships it as
-  `MboxViewer.app/Contents/Helpers/mbox`; `scripts/install-cli.sh` links `~/.local/bin/mbox`.
+  Shared state with the app is only preferences (`AppPrefs`: recent mailboxes, saved searches in `local.mboxer`) and
+  `mboxer://open` (`AgentLink.swift`), which shows a result in the window. `build.sh` ships it as
+  `Mboxer.app/Contents/Helpers/mbox`; `scripts/install-cli.sh` links `~/.local/bin/mbox`.
 - **Snapshot mode** (`Snapshot.swift`, `scripts/snap.sh`): renders every page from `Tests/Fixtures/sample.mbox`, run from a
-  `.build/snap/MboxViewer.app` bundle stamped with the real SDK so Liquid Glass draws. Perf probes: `MBOXVIEWER_TYPE_TEST`
-  and `MBOXVIEWER_PEOPLE_TEST` (`PerfProbe.swift`) print main-thread stalls.
+  `.build/snap/Mboxer.app` bundle stamped with the real SDK so Liquid Glass draws. Perf probes: `MBOXER_TYPE_TEST`
+  and `MBOXER_PEOPLE_TEST` (`PerfProbe.swift`) print main-thread stalls.
 - **Grid** (`Grid.swift`, `tools/grid-lint.sh`, `tools/check-layout.swift`): spacing comes from `Space` (4 pt steps);
-  snapshots write `<page>-<mode>-layout.json` from `.gridProbe`s; `MBOXVIEWER_GRID=1` draws the grid. The reader page is HTML,
+  snapshots write `<page>-<mode>-layout.json` from `.gridProbe`s; `MBOXER_GRID=1` draws the grid. The reader page is HTML,
   so its card CSS follows the same steps by hand (comment in `ConversationHTML.css`).
 
 Rules: table/list cells take plain values, never the environment model (docs/FIXLOG.md).

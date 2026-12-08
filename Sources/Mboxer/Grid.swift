@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The spacing scale. Every padding, spacing, and size sits on a 4 pt grid.
-///   MBOXVIEWER_GRID=1 MboxViewer     draw the grid, margins, and probes over the window
+///   MBOXER_GRID=1 Mboxer     draw the grid, margins, and probes over the window
 /// Snapshot mode also writes <page>-<mode>-layout.json, which tools/check-layout.swift checks.
 enum Space {
     static let xs: CGFloat = 4
@@ -33,7 +33,7 @@ extension View {
 @Observable
 final class GridProbes {
     static let shared = GridProbes()
-    static let enabled = ProcessInfo.processInfo.environment["MBOXVIEWER_SNAPSHOT"] != nil
+    static let enabled = ProcessInfo.processInfo.environment["MBOXER_SNAPSHOT"] != nil
         || GridOverlay.enabled
 
     enum Kind: String, Codable { case area, probe }
@@ -104,7 +104,7 @@ private struct GridProbeModifier: ViewModifier {
 
 /// Draws the 8 pt grid, each area's inset, and each probe over the window.
 struct GridOverlay: View {
-    static let enabled = ProcessInfo.processInfo.environment["MBOXVIEWER_GRID"] == "1"
+    static let enabled = ProcessInfo.processInfo.environment["MBOXER_GRID"] == "1"
 
     var body: some View {
         let probes = Array(GridProbes.shared.probes.values)

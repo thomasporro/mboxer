@@ -8,9 +8,9 @@ public enum IndexStore {
 
     public static var directory: URL {
         // Perf runs (scripts/perf.sh) index into a scratch folder, so a cold run never deletes the user's caches.
-        if let dir = ProcessInfo.processInfo.environment["MBOXVIEWER_INDEX_DIR"] { return URL(fileURLWithPath: dir, isDirectory: true) }
+        if let dir = ProcessInfo.processInfo.environment["MBOXER_INDEX_DIR"] { return URL(fileURLWithPath: dir, isDirectory: true) }
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("MboxViewer/Indexes", isDirectory: true)
+            .appendingPathComponent("Mboxer/Indexes", isDirectory: true)
     }
 
     static func fnv(_ bytes: UnsafeRawBufferPointer, _ seed: UInt64 = 0xcbf29ce484222325) -> UInt64 {

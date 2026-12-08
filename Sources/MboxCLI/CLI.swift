@@ -14,6 +14,7 @@ public enum CLI {
     }
 
     public static func main(_ argv: [String]) -> Int32 {
+        Rename.migrate()
         if argv.first == "mcp" {
             MCP.serve(prefs: AppPrefs())
             return 0
@@ -35,7 +36,7 @@ public enum CLI {
         try p.run()
         p.waitUntilExit()
         guard p.terminationStatus == 0 else {
-            throw CLIError.invalid("MboxViewer did not open the link. Install the app (it registers mboxviewer://) and try again")
+            throw CLIError.invalid("Mboxer did not open the link. Install the app (it registers mboxer://) and try again")
         }
     }
 
@@ -156,7 +157,7 @@ public enum CLI {
     static func help() -> String {
         let width = (Commands.all.map(\.name.count).max() ?? 0) + 2
         var lines = ["mbox: read mailboxes (mbox, Gmail Takeout, Apple Mail, Thunderbird). Never changes them.",
-                     "Mailbox: --box <path|name> (else $MBOX, else the one last opened in MboxViewer). Ids are numbers from search.",
+                     "Mailbox: --box <path|name> (else $MBOX, else the one last opened in Mboxer). Ids are numbers from search.",
                      "Output: tab-separated, cut to save tokens (notes in [ ] say how to get more). --json for JSON.", ""]
         lines += Commands.all.map { "  " + $0.name.padding(toLength: width, withPad: " ", startingAt: 0) + $0.summary }
         lines += ["", queryHelp, "One command: mbox help <command>. Exit: 0 ok, 1 error, 2 usage, 3 not found."]
@@ -188,7 +189,7 @@ public enum CLI {
                 "inputSchema": ["type": "object", "properties": properties, "required": c.params.filter(\.required).map(\.name)]]
     }
 
-    /// The app's version when run from inside MboxViewer.app (Contents/Helpers/mbox), else "dev".
+    /// The app's version when run from inside Mboxer.app (Contents/Helpers/mbox), else "dev".
     static var version: String {
         var size: UInt32 = 0
         _NSGetExecutablePath(nil, &size)

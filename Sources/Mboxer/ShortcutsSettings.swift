@@ -5,7 +5,7 @@ import SwiftUI
 /// Doubles as the cheat sheet (Help › Keyboard Shortcuts).
 struct ShortcutsSettings: View {
     @AppStorage(Shortcuts.key) private var raw = ""
-    @State private var query = ProcessInfo.processInfo.environment["MBOXVIEWER_SHORTCUTS_SEARCH"] ?? ""
+    @State private var query = ProcessInfo.processInfo.environment["MBOXER_SHORTCUTS_SEARCH"] ?? ""
     @State private var recording: String?
     @State private var monitor: Any?
     @State private var hint: String?

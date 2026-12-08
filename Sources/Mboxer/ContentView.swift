@@ -32,7 +32,7 @@ struct ContentView: View {
                 .controlSize(TextSize.controlSize(textStep))
         }
         // text size goes on the columns, not the split view: the toolbar keeps the system's size and round glass (S-132)
-        .navigationTitle(model.file == nil ? "MboxViewer" : model.mailboxName)
+        .navigationTitle(model.file == nil ? "Mboxer" : model.mailboxName)
         .navigationSubtitle(model.source?.subtitle ?? "")   // where the mailbox came from (S-041)
         .toolbar { toolbarItems }
         .dropDestination(for: URL.self) { urls, _ in
@@ -41,7 +41,7 @@ struct ContentView: View {
             Workspace.shared.open(files)
             return true
         } isTargeted: { dropping = $0 }
-        .overlay { if GridOverlay.enabled { GridOverlay() } }   // MBOXVIEWER_GRID=1: grid, areas and probes
+        .overlay { if GridOverlay.enabled { GridOverlay() } }   // MBOXER_GRID=1: grid, areas and probes
         .overlay {
             if dropping {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -66,8 +66,8 @@ struct ContentView: View {
         .quickLookPreview($model.previewURL)
         .sheet(item: $model.savedSearchSheet) { SaveSearchSheet(mode: $0) }
         .overlay { if model.quickFind.shown { QuickFindPanel().transition(Motion.pop) } }   // ⌘K (S-117)
-        .onAppear {   // test hook: MBOXVIEWER_SETTINGS=<tab> opens Settings on that tab
-            if ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS"] != nil { openSettings() }
+        .onAppear {   // test hook: MBOXER_SETTINGS=<tab> opens Settings on that tab
+            if ProcessInfo.processInfo.environment["MBOXER_SETTINGS"] != nil { openSettings() }
         }
         .onReceive(NotificationCenter.default.publisher(for: Snapshot.openSettings)) { _ in openSettings() }
         .onReceive(NotificationCenter.default.publisher(for: Snapshot.openWelcome)) { _ in openWindow(id: WelcomeView.id) }

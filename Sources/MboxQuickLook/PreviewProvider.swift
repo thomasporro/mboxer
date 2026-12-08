@@ -15,7 +15,7 @@ final class PreviewProvider: QLPreviewProvider, QLPreviewingController {
     /// The entitlements allow reading it.
     static var indexDir: URL {
         let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
-        return URL(fileURLWithPath: home).appendingPathComponent("Library/Application Support/MboxViewer/Indexes", isDirectory: true)
+        return URL(fileURLWithPath: home).appendingPathComponent("Library/Application Support/Mboxer/Indexes", isDirectory: true)
     }
 
     static func esc(_ s: String) -> String {

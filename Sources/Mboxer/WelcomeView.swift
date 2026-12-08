@@ -2,10 +2,10 @@ import MboxCore
 import SwiftUI
 
 /// The first window when no mailbox is open, as Xcode's: the app and its actions on the left, recent mailboxes on the
-/// right (S-086). Opening a mailbox closes it and shows the main window; Window › Welcome to MboxViewer (⇧⌘1) reopens it.
+/// right (S-086). Opening a mailbox closes it and shows the main window; Window › Welcome to Mboxer (⇧⌘1) reopens it.
 struct WelcomeView: View {
     static let id = "welcome"
-    static let title = "Welcome to MboxViewer"
+    static let title = "Welcome to Mboxer"
     static let showKey = "showWelcome"
     @AppStorage(Shortcuts.key) private var customShortcuts = ""   // Open Mailbox… may have its own shortcut (S-135)
 
@@ -32,7 +32,7 @@ struct WelcomeView: View {
                 .resizable()
                 .frame(width: 128, height: 128)   // grid: ok app icon size
                 .accessibilityHidden(true)
-            Text("MboxViewer").font(.system(size: 34, weight: .bold))   // grid: ok welcome title, as Xcode's
+            Text("Mboxer").font(.system(size: 34, weight: .bold))   // grid: ok welcome title, as Xcode's
                 .padding(.top, Space.sm)
             Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")")
                 .foregroundStyle(.secondary)
@@ -46,7 +46,7 @@ struct WelcomeView: View {
             }
             .frame(width: 380)   // grid: ok action column, as Xcode's
             Spacer(minLength: Space.lg)
-            Toggle("Show this window when MboxViewer opens", isOn: $showAtLaunch)
+            Toggle("Show this window when Mboxer opens", isOn: $showAtLaunch)
                 .toggleStyle(.checkbox)
                 .controlSize(.small)
                 .foregroundStyle(.secondary)

@@ -5,6 +5,6 @@
     <key>com.apple.security.app-sandbox</key><true/>
     <!-- The app's saved indexes give an exact count and the newest emails without reading a 4 GB file. -->
     <key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
-    <array><string>/Library/Application Support/MboxViewer/Indexes/</string></array>
+    <array><string>/Library/Application Support/Mboxer/Indexes/</string></array>
 </dict>
 </plist>
