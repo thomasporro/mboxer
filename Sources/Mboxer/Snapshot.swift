@@ -237,6 +237,7 @@ enum Snapshot {
                     : page == "welcome" ? welcome : main
                 if let window { capture(window, "\(dir)/\(page)-\(mode).png") } else { log("SNAPSHOT \(page)-\(mode): no window; \(NSApp.windows.map { "\(type(of: $0)) \($0.title) vis=\($0.isVisible) main=\($0.canBecomeMain)" })") }
                 if page == "gallery-narrow", let fullSize { mainWindow?.setContentSize(fullSize) }
+                if page == "search", mode == "light" { await sidebarClicks() }   // after the capture: the clicks change the page
                 settings?.close()
                 original?.close()
                 welcome?.close()
@@ -251,6 +252,32 @@ enum Snapshot {
         model.groupThreads = savedGroup
         log("SNAPSHOT done \(dir)")
         NSApp.terminate(nil)
+    }
+
+    /// Clicks every sidebar row from Mailboxes down, with real mouse events. A row whose ForEach id is not its
+    /// selection tag snaps back to the old row, so a click on it does nothing (saved searches did).
+    static func sidebarClicks() async {
+        guard let w = mainWindow, let outline = w.contentView.flatMap({ tables(in: $0) })?.compactMap({ $0 as? NSOutlineView }).first
+        else { return log("SNAPSHOT sidebar clicks: no sidebar") }
+        func isHeader(_ r: Int) -> Bool { outline.item(atRow: r).map { outline.delegate?.outlineView?(outline, isGroupItem: $0) ?? false } ?? false }
+        // Open Mailboxes and the folder's mailboxes come first and switch mailbox instead of staying selected.
+        let headers = (0 ..< outline.numberOfRows).filter(isHeader)
+        guard headers.count > 1 else { return log("SNAPSHOT sidebar clicks: no sections") }
+        var clicked = 0, stuck: [Int] = []
+        for row in (headers[1] ..< outline.numberOfRows) where !isHeader(row) {
+            outline.scrollRowToVisible(row)
+            let r = outline.rect(ofRow: row), at = outline.convert(NSPoint(x: r.midX, y: r.midY), to: nil)
+            func mouse(_ t: NSEvent.EventType) -> NSEvent? {
+                NSEvent.mouseEvent(with: t, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                   windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+            }
+            if let up = mouse(.leftMouseUp) { NSApp.postEvent(up, atStart: false) }   // queued first: the table's mouse-down loop waits for it
+            if let down = mouse(.leftMouseDown) { w.sendEvent(down) }
+            try? await Task.sleep(for: .milliseconds(300))
+            clicked += 1
+            if outline.selectedRow != row { stuck.append(row) }
+        }
+        log("SNAPSHOT sidebar clicks: \(clicked) rows, " + (stuck.isEmpty ? "all select" : "STUCK rows \(stuck.map(String.init).joined(separator: ", "))"))
     }
 
     static var mainWindow: NSWindow? {
