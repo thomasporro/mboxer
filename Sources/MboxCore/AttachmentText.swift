@@ -39,3 +39,27 @@ extension ParsedMessage {
     /// Text of every attachment that has some, forwarded emails' attachments included.
     public var attachmentText: String { allAttachments.compactMap(\.documentText).joined(separator: "\n") }
 }
+
+extension ParsedMessage {
+    /// A list row's snippet when the search hit is only inside an attachment (S-147): "📎 Invoice.pdf: …words around
+    /// it…", with the range of the word that matched. nil when the message text has a hit, or no attachment does.
+    public func attachmentSnippet(_ terms: [String]) -> (text: String, hit: Range<String.Index>)? {
+        guard !terms.isEmpty else { return nil }
+        let body = MboxSearch.normalize(searchText)
+        guard !terms.contains(where: body.contains) else { return nil }
+        let firstWords = terms.map { String($0.split(separator: " ").first ?? Substring($0)) }
+        for part in allAttachments {
+            guard let doc = part.documentText else { continue }
+            let folded = MboxSearch.normalize(doc)
+            guard terms.contains(where: folded.contains) else { continue }
+            let words = doc.split(whereSeparator: \.isWhitespace)
+            guard let i = words.firstIndex(where: { w in firstWords.contains { MboxSearch.normalize(String(w)).contains($0) } }) else { continue }
+            let from = max(0, i - 6), to = min(words.count, i + 20)
+            let head = "📎 \(part.displayName): " + (from > 0 ? "…" : "") + words[from ..< i].joined(separator: " ") + (i > from ? " " : "")
+            let text = head + words[i] + (i + 1 < to ? " " : "") + words[(i + 1) ..< to].joined(separator: " ") + (to < words.count ? "…" : "")
+            let start = text.index(text.startIndex, offsetBy: head.count)
+            return (text, start ..< text.index(start, offsetBy: words[i].count))
+        }
+        return nil
+    }
+}

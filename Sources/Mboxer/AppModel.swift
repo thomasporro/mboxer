@@ -31,6 +31,8 @@ final class AppModel {
         var counts: [URL: Int] = [:]   // from saved indexes; missing until a mailbox is indexed
     }
     private(set) var folder: MailboxFolder?
+    /// What the user picked (a folder, several files, a Takeout archive): reopened as such at the next launch (S-145).
+    var picked: [URL] = []
     private(set) var messages: [MessageMeta] = []   // in sortOrder
     private(set) var filtered: [MessageMeta] = []
     /// Changes with every new result set: the AppKit table reloads, the two-line SwiftUI list is rebuilt via `.id`
@@ -65,7 +67,8 @@ final class AppModel {
     private(set) var bodyIndexProgress: Double?      // non-nil while the body index builds
     private(set) var attachmentIndexProgress: Double?   // then the attachment-text index (S-074)
     private(set) var imageTextProgress: Double?   // then text recognised in photos and scans (S-099)
-    nonisolated static let imageTextKey = "recognizeImageText"   // Settings › Privacy, on by default, only with the gallery
+    nonisolated static let imageTextKey = "recognizeImageText"   // Settings › Privacy, photos, on by default, only with the gallery
+    nonisolated static let scanTextKey = "recognizeScans"   // and scanned PDFs, a switch of their own
     nonisolated static let galleryKey = "showAttachmentsGallery"   // Settings › Privacy, off by default (S-112)
     nonisolated static var galleryOn: Bool { UserDefaults.standard.bool(forKey: galleryKey) }
     var exportProgress: (done: Int, total: Int)?   // set by the model only (AppModel+Actions)
@@ -276,6 +279,7 @@ final class AppModel {
     func close() {
         reset()
         folder = nil
+        picked = []
     }
 
     /// Everything but the open folder, so switching mailboxes keeps it.
@@ -714,7 +718,14 @@ final class AppModel {
         }
     }
 
-    private static var imageTextOn: Bool { galleryOn && UserDefaults.standard.object(forKey: imageTextKey) as? Bool ?? true }
+    private static var photosOn: Bool { UserDefaults.standard.object(forKey: imageTextKey) as? Bool ?? true }
+    private static var scansOn: Bool { UserDefaults.standard.object(forKey: scanTextKey) as? Bool ?? true }
+    /// `mbox` in the app bundle reads photos in its own process; nil in builds without it.
+    nonisolated static let imageTextHelper: URL? = {
+        let url = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/mbox")
+        return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil
+    }()
+    private static var imageTextOn: Bool { galleryOn && (photosOn || scansOn) }
 
     /// Reads words in photos and scans once the text indexes are ready, at most half the cores: at open, or as soon as
     /// Settings turns the gallery or image text on (S-120). A saved result loads instead of reading again.
@@ -724,15 +735,12 @@ final class AppModel {
         guard let f = file, attachmentIndex != nil, Self.imageTextOn else { if let chain { finishImageText(nil, chain) }; return }
         let flag = chain ?? CancelFlag()
         bodyIndexFlag = flag   // close() and stopImageText() cancel it
-        let metas = byID
+        let metas = byID, photos = Self.photosOn, scans = Self.scansOn
         Task.detached(priority: .utility) { [weak self] in
             var images = BodyIndex.load(for: f, expectedCount: metas.count, kind: .images)
             if images == nil {
                 await self?.setImageTextProgress(0, flag)
-                var shown = -1
-                images = try? BodyIndex.build(f, metas, kind: .images, progress: { p in
-                    guard Int(p * 100) != shown else { return }
-                    shown = Int(p * 100)
+                images = ImageTextHelper.read(f, metas, photos: photos, scans: scans, helper: Self.imageTextHelper, progress: { [weak self] p in
                     Task { @MainActor in self?.setImageTextProgress(p, flag) }
                 }, isCancelled: { flag.cancelled })
             }
@@ -835,30 +843,40 @@ final class Gate {
     }
 }
 
-/// First words of each message's text for two-line rows, parsed off the main thread when a row asks.
+/// First words of each message's text for two-line rows, parsed off the main thread when a row asks; while searching,
+/// a message with attachments whose hit is only inside one shows that instead (S-147).
 /// Not observable: each row keeps its own snippet, so one arriving never redraws the others.
 @MainActor
 final class SnippetStore {
-    private var cache: [Int: String] = [:]
+    private var cache: [Int: AttributedString] = [:]
+    private var hits: [Int: AttributedString] = [:]   // rows with attachments, for `hitTerms`
+    private var hitTerms: [String] = []
     private let gate = Gate(4)
     var file: MboxFile? {
-        didSet { cache = [:] }
+        didSet { cache = [:]; hits = [:] }
     }
 
-    func cached(_ id: Int) -> String? { cache[id] }
+    func cached(_ id: Int, terms: [String]) -> AttributedString? { (!terms.isEmpty && terms == hitTerms ? hits[id] : nil) ?? cache[id] }
 
     /// Call from the row's `.task`: a row scrolled away before its turn is skipped.
-    func load(_ m: MessageMeta) async -> String? {
-        if let s = cache[m.id] { return s }
+    func load(_ m: MessageMeta, terms: [String]) async -> AttributedString? {
+        if terms != hitTerms { hitTerms = terms; hits = [:] }
+        let check = !terms.isEmpty && !m.attachments.isEmpty
+        if let s = check ? hits[m.id] : cache[m.id] { return s }
         await gate.enter()
         defer { gate.leave() }
         guard !Task.isCancelled, let file else { return nil }
         let s = await Task.detached(priority: .utility) {
-            let text = ParsedMessage(data: file.rawMessage(m), forDisplay: false).searchText
-            return String(text.split(whereSeparator: \.isWhitespace).prefix(40).joined(separator: " ").prefix(200))
+            let msg = ParsedMessage(data: file.rawMessage(m), forDisplay: false)
+            if check, let (text, hit) = msg.attachmentSnippet(terms) {
+                var word = AttributedString(text[hit])
+                word.inlinePresentationIntent = .stronglyEmphasized
+                return AttributedString(text[..<hit.lowerBound]) + word + AttributedString(text[hit.upperBound...])
+            }
+            return AttributedString(String(msg.searchText.split(whereSeparator: \.isWhitespace).prefix(40).joined(separator: " ").prefix(200)))
         }.value
         guard file === self.file else { return nil }   // mailbox changed meanwhile
-        cache[m.id] = s
+        if !check { cache[m.id] = s } else if terms == hitTerms { hits[m.id] = s }
         return s
     }
 }

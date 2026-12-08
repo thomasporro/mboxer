@@ -128,7 +128,26 @@ if args.contains("--bench-ocr") {
     nonisolated(unsafe) var running = true
     Thread.detachNewThread { while running { peak = max(peak, footprint()); Thread.sleep(forTimeInterval: 0.25) } }
     let t = Date()
-    _ = try BodyIndex.build(f, metas, kind: .images)
+    if let helper = opt("--helper") {   // S-148: in `mbox _read-images`, as the app does, with the helper's own peak
+        nonisolated(unsafe) var childPeak = 0
+        Thread.detachNewThread {
+            while running {
+                var pids = [pid_t](repeating: 0, count: 16)
+                let n = Int(proc_listchildpids(getpid(), &pids, Int32(16 * MemoryLayout<pid_t>.size)))
+                for pid in pids.prefix(max(0, n)) where pid > 0 {
+                    var info = rusage_info_v4()
+                    let r = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                        proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) } }
+                    if r == 0 { childPeak = max(childPeak, Int(info.ri_lifetime_max_phys_footprint) >> 20) }
+                }
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+        }
+        let ok = ImageTextHelper.run(URL(fileURLWithPath: helper), f, photos: true, scans: true, limit: n, progress: { _ in }, isCancelled: { false })
+        print("helper \(ok ? "finished" : "FAILED"), its peak footprint \(childPeak) MB")
+    } else {
+        _ = try BodyIndex.build(f, metas, kind: .images)
+    }
     running = false
     print("ocr \(metas.count) messages: \(String(format: "%.1f", Date().timeIntervalSince(t))) s, footprint before \(before) MB, peak \(peak) MB, after \(footprint()) MB")
 }

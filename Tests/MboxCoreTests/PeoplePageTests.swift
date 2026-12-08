@@ -59,3 +59,26 @@ import Testing
     let byName = people.sorted(by: .name, ascending: true)
     #expect(byName.first?.name == "Persona 0" && byName[1].name == "Persona 1")
 }
+
+// S-146: the owner is pinned first on People, not ranked among the others.
+@Test func ownerComesFromSentMailOrElseTheInbox() {
+    func meta(_ id: Int, from: String, to: String, labels: [String] = []) -> MessageMeta {
+        MessageMeta(id: id, offset: 0, length: 0, date: nil, from: from, subject: "", labels: labels, failed: false,
+                    thread: "\(id)", sender: "", to: to, attachments: [])
+    }
+    // Anna writes most, but the Sent mail is from me (two addresses under one name).
+    var ms = (0 ..< 5).map { meta($0, from: "Anna Rossi <anna@x.it>", to: "Mario Bianchi <mario@x.it>") }
+    ms.append(meta(5, from: "Mario Bianchi <mario@x.it>", to: "anna@x.it", labels: ["Posta inviata"]))
+    ms.append(meta(6, from: "Mario Bianchi <m.bianchi@work.it>", to: "bob@x.it", labels: ["Sent"]))
+    let people = People(ms)
+    let me = people.find(people.me ?? "")
+    #expect(Set(me?.addresses.map(\.address) ?? []) == ["mario@x.it", "m.bianchi@work.it"])
+    for column in People.Sort.allCases {
+        #expect(people.sorted(by: column, ascending: true).first?.id == people.me)
+        #expect(people.sorted(by: column, ascending: false).first?.id == people.me)
+    }
+    #expect(people.regrouped(PeopleFixes()).me == people.me)
+    // No Sent mail: the address on 30 % or more of the mail; none when nobody is.
+    #expect(People(Array(ms.prefix(5))).me == "mario@x.it")
+    #expect(People((0 ..< 4).map { meta($0, from: "a@x.it", to: "p\($0)@x.it") }).me == nil)
+}
