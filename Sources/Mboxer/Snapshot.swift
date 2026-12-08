@@ -61,7 +61,7 @@ enum Snapshot {
                 model.findText = page == "find" ? "sabato" : ""
                 await model.filtersSettled()
                 model.showPeople = page == "people"
-                UserDefaults.standard.set(page.hasPrefix("gallery") && page != "gallery-off", forKey: AppModel.galleryKey)
+                UserDefaults.standard.set(page.hasPrefix("gallery") && page != "gallery-off" || page == "settings" && SettingsRequest.shared.tab == "privacy", forKey: AppModel.galleryKey)   // privacy: the attachment toggles live
                 if page.hasPrefix("gallery") {
                     model.page = .attachments
                     UserDefaults.standard.set(true, forKey: AppModel.imageTextKey)   // the default; an earlier run may have left it off

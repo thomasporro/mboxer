@@ -393,6 +393,7 @@
 "Development build" = "Build di sviluppo";
 "Empty" = "Vuoto";
 "Find words in photos and scans" = "Trova parole in foto e scansioni";
+"Read every language" = "Leggi ogni lingua";
 "Formatted" = "Formattate";
 "General" = "Generali";
 "GitHub" = "GitHub";
@@ -432,7 +433,8 @@
 "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added." = "Oggetti, mittenti e date delle caselle che apri si trovano con Spotlight su questo Mac. Il testo dei messaggi non viene aggiunto.";
 "System" = "Sistema";
 "System (%@)" = "Sistema (%@)";
-"Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans." = "Il testo di foto e PDF scansionati viene letto su questo Mac, usando metà dei core e fermandosi in modalità Risparmio energetico, così le ricerche trovano ricevute e scansioni.";
+"Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Every language and alphabet is read, which uses about 300 MB more memory while reading." = "Il testo di foto e PDF scansionati viene letto su questo Mac, usando metà dei core e fermandosi in modalità Risparmio energetico, così le ricerche trovano ricevute e scansioni. Vengono lette tutte le lingue e gli alfabeti, il che usa circa 300 MB di memoria in più durante la lettura.";
+"Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read; turn on Read every language for other alphabets, which reads photos again." = "Il testo di foto e PDF scansionati viene letto su questo Mac, usando metà dei core e fermandosi in modalità Risparmio energetico, così le ricerche trovano ricevute e scansioni. Vengono lette solo le lingue del tuo Mac e l’inglese; attiva Leggi ogni lingua per altri alfabeti, così le foto vengono rilette.";
 "Text size" = "Dimensione del testo";
 "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Words in photos and scans need it." = "La pagina Allegati elenca una volta per casella ogni foto e documento, poi conserva l’elenco su questo Mac. Serve per trovare parole in foto e scansioni.";
 "Theme" = "Tema";

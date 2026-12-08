@@ -55,3 +55,4 @@
 | Ask (conversation) | The question field in a conversation's header; answers from its emails only, citing them | chat, Ask sheet |
 | Check senders online | Setting that checks each email's DKIM signature again with the key published now, and reads the DMARC policy | verify online, live check |
 | Shortcuts | Settings page listing every keyboard shortcut by menu, searchable; menu shortcuts can be changed there. Help › Keyboard Shortcuts (⌘/) opens it as a cheat sheet | hotkeys, key bindings |
+| Read every language | Find words in photos in any language and alphabet, not only the Mac's languages and English | detect language, all scripts, OCR languages |

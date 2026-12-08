@@ -1799,6 +1799,11 @@ Acceptance:
 - [self] `mboxcheck --bench-ocr 2500`: peak ≤ baseline + 300 MB (M20: 682 MB); PERF.md records the change.
 - [self] Messages per second within 10 % of M20.
 Status: todo (peak 702 → 484 MB and 14 % faster, same text; +300 MB still missed: Vision keeps 230–350 MB of models loaded with no public call to free them. Next: a helper process that quits after each run. See PERF.md S-148)
+UX (2026-12-08, the language trade-off made a choice):
+- Flow: Settings › Privacy › Attachments › Read every language (off) -> on: photos and scans are read again in every language and alphabet
+- Surface: inline toggle under Find words in photos and scans (changes one value on screen); disabled while that is off
+- Words: "Read every language"; footer says off reads your Mac's languages and English, on costs about 300 MB more while reading
+- Access: a standard Toggle, found by Settings search as OCR, Alphabet, Chinese, Japanese, Arabic, Cyrillic, Greek
 
 ## Later
 - Local tags and notes in a file beside the mailbox: three leaders have them, but they change the read-only brief; waiting on the user.
