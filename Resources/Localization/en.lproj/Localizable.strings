@@ -372,78 +372,84 @@
 "less than" = "less than";
 "of" = "of";
 
-/* SettingsView.swift */
-"%@ · %@" = "%@ · %@";
-"%@ · mailbox moved or deleted" = "%@ · mailbox moved or deleted";
-"%@ · rebuilt when needed" = "%@ · rebuilt when needed";
+/* SettingsAbout.swift */
+"Build" = "Build";
+"Development build" = "Development build";
+"GitHub" = "GitHub";
+"Made by" = "Made by";
+"Mboxer only reads your mailboxes; it never changes or moves them. This page asks GitHub for the star count." = "Mboxer only reads your mailboxes; it never changes or moves them. This page asks GitHub for the star count.";
+"Reads" = "Reads";
+"Runs on" = "Runs on";
+"Source code" = "Source code";
+"Thomas Porro" = "Thomas Porro";
+"Version %@" = "Version %@";
+"Version %@ (%@)" = "Version %@ (%@)";
+"^[%lld star](inflect: true) on GitHub" = "^[%lld star](inflect: true) on GitHub";
+
+/* SettingsGeneral.swift */
 "A theme colours the window and the accent, in light and dark. The app icon colour shows in the Dock and in Finder. Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too." = "A theme colours the window and the accent, in light and dark. The app icon colour shows in the Dock and in Finder. Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too.";
-"About" = "About";
 "Adds Summarise and Ask to conversations, and answers questions in Quick Find (⌘K). It runs on this Mac; your mail never leaves it." = "Adds Summarise and Ask to conversations, and answers questions in Quick Find (⌘K). It runs on this Mac; your mail never leaves it.";
 "App icon" = "App icon";
 "Appearance" = "Appearance";
 "Below the List" = "Below the List";
-"Build" = "Build";
 "Compact" = "Compact";
 "Conversations" = "Conversations";
 "Dark" = "Dark";
-"Dark background for simple emails" = "Dark background for simple emails";
-"Delete this mailbox’s index; opening the mailbox again rebuilds it" = "Delete this mailbox’s index; opening the mailbox again rebuilds it";
-"Delete…" = "Delete…";
-"Development build" = "Development build";
-"Empty" = "Empty";
-"Find words in photos and scans" = "Find words in photos and scans";
-"Formatted" = "Formatted";
-"General" = "General";
-"GitHub" = "GitHub";
-"Internet" = "Internet";
 "Language" = "Language";
 "Light" = "Light";
-"Load remote images" = "Load remote images";
-"Load sender pictures" = "Load sender pictures";
-"Made by" = "Made by";
-"Mailbox indexes" = "Mailbox indexes";
-"Mboxer only reads your mailboxes; it never changes or moves them. This page asks GitHub for the star count." = "Mboxer only reads your mailboxes; it never changes or moves them. This page asks GitHub for the star count.";
 "Mboxer uses the new language the next time it opens." = "Mboxer uses the new language the next time it opens.";
 "Message List" = "Message List";
-"Message list rows" = "Message list rows";
 "Missing a language? CONTRIBUTING.md on GitHub says how to add one." = "Missing a language? CONTRIBUTING.md on GitHub says how to add one.";
 "One row per conversation; selecting it shows every email in the thread." = "One row per conversation; selecting it shows every email in the thread.";
 "One row per email. Drag the divider between the list and the reader to resize them." = "One row per email. Drag the divider between the list and the reader to resize them.";
-"Plain Text When Available" = "Plain Text When Available";
-"Plain text skips the sender's layout, colours and images. In Dark Mode, emails that are mostly text are shown light-on-dark; designed newsletters keep their own colours." = "Plain text skips the sender's layout, colours and images. In Dark Mode, emails that are mostly text are shown light-on-dark; designed newsletters keep their own colours.";
-"Privacy" = "Privacy";
-"Reader position" = "Reader position";
-"Reading" = "Reading";
-"Reads" = "Reads";
 "Right of the List" = "Right of the List";
 "Rows" = "Rows";
-"Runs on" = "Runs on";
+"Show" = "Show";
+"System" = "System";
+"System (%@)" = "System (%@)";
+"Text size" = "Text size";
+"Theme" = "Theme";
+"Use Apple Intelligence" = "Use Apple Intelligence";
+"With Preview" = "With Preview";
+
+/* SettingsPrivacy.swift */
+"%@ · %@" = "%@ · %@";
+"%@ · mailbox moved or deleted" = "%@ · mailbox moved or deleted";
+"%@ · rebuilt when needed" = "%@ · rebuilt when needed";
+"Dark background for simple emails" = "Dark background for simple emails";
+"Delete this mailbox’s index; opening the mailbox again rebuilds it" = "Delete this mailbox’s index; opening the mailbox again rebuilds it";
+"Delete…" = "Delete…";
+"Empty" = "Empty";
+"Find words in photos and scans" = "Find words in photos and scans";
+"Formatted" = "Formatted";
+"Internet" = "Internet";
+"Load remote images" = "Load remote images";
+"Load sender pictures" = "Load sender pictures";
+"Mailbox indexes" = "Mailbox indexes";
+"Plain Text When Available" = "Plain Text When Available";
+"Plain text skips the sender's layout, colours and images. In Dark Mode, emails that are mostly text are shown light-on-dark; designed newsletters keep their own colours." = "Plain text skips the sender's layout, colours and images. In Dark Mode, emails that are mostly text are shown light-on-dark; designed newsletters keep their own colours.";
 "Sender pictures" = "Sender pictures";
 "Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos. Checking senders online looks up each sender’s signing key and DMARC policy in DNS, so their domain can see the lookup." = "Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos. Checking senders online looks up each sender’s signing key and DMARC policy in DNS, so their domain can see the lookup.";
-"Shortcuts" = "Shortcuts";
-"Show" = "Show";
 "Show attachments gallery" = "Show attachments gallery";
 "Show emails as" = "Show emails as";
 "Show emails in Spotlight" = "Show emails in Spotlight";
-"Show messages or conversations" = "Show messages or conversations";
-"Source code" = "Source code";
 "Stored on This Mac" = "Stored on This Mac";
 "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added." = "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added.";
-"System" = "System";
-"System (%@)" = "System (%@)";
 "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans." = "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans.";
-"Text size" = "Text size";
 "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Words in photos and scans need it." = "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Words in photos and scans need it.";
-"Theme" = "Theme";
-"Thomas Porro" = "Thomas Porro";
 "Turning this on adds each mailbox to Spotlight the next time you open it." = "Turning this on adds each mailbox to Spotlight the next time you open it.";
 "Turning this on reads photos and scans in the background, then keeps their text on this Mac." = "Turning this on reads photos and scans in the background, then keeps their text on this Mac.";
-"Use Apple Intelligence" = "Use Apple Intelligence";
+
+/* SettingsView.swift */
+"About" = "About";
+"General" = "General";
+"Message list rows" = "Message list rows";
+"Privacy" = "Privacy";
+"Reader position" = "Reader position";
+"Reading" = "Reading";
+"Shortcuts" = "Shortcuts";
+"Show messages or conversations" = "Show messages or conversations";
 "Version" = "Version";
-"Version %@" = "Version %@";
-"Version %@ (%@)" = "Version %@ (%@)";
-"With Preview" = "With Preview";
-"^[%lld star](inflect: true) on GitHub" = "^[%lld star](inflect: true) on GitHub";
 
 /* Shortcuts.swift */
 "Close" = "Close";
