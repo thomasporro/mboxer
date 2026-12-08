@@ -25,6 +25,8 @@ public struct People: Sendable {
     /// One row per person: addresses that share a name grouped (People page, S-102).
     public let persons: [Person]
     static let groupPrefix = "person:"
+    /// Every whole name word, pair of adjacent name words, and address, folded: what `SearchIntent` calls a person.
+    let nameWords: Set<String>
 
     public init(_ messages: [MessageMeta] = [], fixes: PeopleFixes = PeopleFixes()) {
         var byAddress: [String: (name: String, address: String, sent: Int, received: Int, last: Date?, years: [Int: Int], names: Set<String>)] = [:]
@@ -53,12 +55,26 @@ public struct People: Sendable {
         }
         .sorted(by: Self.mostFirst)
         persons = Self.grouped(all, fixes: fixes)
+        nameWords = Self.nameWords(all)
     }
 
-    private init(all: [Person], persons: [Person]) { (self.all, self.persons) = (all, persons) }
+    private init(all: [Person], persons: [Person], nameWords: Set<String>) { (self.all, self.persons, self.nameWords) = (all, persons, nameWords) }
+
+    static func nameWords(_ all: [Person]) -> Set<String> {
+        var out = Set<String>()
+        for p in all {
+            out.insert(p.addressKey)
+            let w = p.nameKey.split(separator: " ")
+            for (i, x) in w.enumerated() {
+                out.insert(String(x))
+                if i > 0 { out.insert(w[i - 1] + " " + x) }
+            }
+        }
+        return out
+    }
 
     /// The same addresses grouped again after a hand fix: no messages are read (S-103).
-    public func regrouped(_ fixes: PeopleFixes) -> People { People(all: all, persons: Self.grouped(all, fixes: fixes)) }
+    public func regrouped(_ fixes: PeopleFixes) -> People { People(all: all, persons: Self.grouped(all, fixes: fixes), nameWords: nameWords) }
 
     static func mostFirst(_ a: Person, _ b: Person) -> Bool { (a.messages, b.address) > (b.messages, a.address) }
 

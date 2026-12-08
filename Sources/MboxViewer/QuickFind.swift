@@ -16,6 +16,8 @@ final class QuickFind {
     var preferAsk = false
     private(set) var emails: [AppModel.AskSource] = []
     private(set) var searching = false
+    /// What Search runs for `text`: its words as filters (S-123).
+    private(set) var query = ""
     @ObservationIgnored private var task: Task<Void, Never>?
 
     /// Mailbox-wide only: a conversation asks in its own header (S-122).
@@ -30,19 +32,28 @@ final class QuickFind {
         shown = false
     }
 
-    /// The newest 8 emails matching the text, as the search field would find them, 120 ms after the last key.
+    /// The newest 8 emails matching the text as filters (what Search will run), 120 ms after the last key. People,
+    /// dates and attachment words become filters (S-123); with Apple Intelligence, a whole question goes to the planner.
     func textChanged(_ model: AppModel) {
         asking = false
         highlight = 0
         task?.cancel()
         let q = text.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { emails = []; searching = false; return }
+        guard !q.isEmpty else { emails = []; query = ""; searching = false; return }
+        query = SearchIntent.parse(q, people: model.people)
         searching = true
+        let plan = Summarise.state?.enabled == true && SearchIntent.isQuestion(q)
         task = Task { [weak self, weak model] in
             try? await Task.sleep(for: .milliseconds(120))
-            guard !Task.isCancelled, let model else { return }
-            let found = await model.search(forAsk: q, limit: 8)
+            guard !Task.isCancelled, let model, var query = self?.query else { return }
+            if plan, #available(macOS 26, *), let f = try? await AppModel.plan(q) {
+                let filter = AskFilter(people: f.people, words: f.words, after: f.after, before: f.before, hasAttachment: f.hasAttachment)
+                if filter.isUseful { query = filter.query }
+            }
             guard !Task.isCancelled, let self, self.text.trimmingCharacters(in: .whitespaces) == q else { return }
+            self.query = query
+            let found = await model.search(forAsk: query, limit: 8)
+            guard !Task.isCancelled, self.text.trimmingCharacters(in: .whitespaces) == q else { return }
             self.emails = found
             self.searching = false
         }
@@ -81,7 +92,7 @@ extension AppModel {
         case .search:
             quickFind.close()
             page = .mail
-            searchText = q
+            searchText = quickFind.query.isEmpty ? q : quickFind.query
         case .ask:
             quickFind.asking = true
             quickFind.highlight = 0
@@ -205,7 +216,12 @@ struct QuickFindPanel: View {
                 Text(Fmt.smart(s?.date)).scaledFont(.caption).opacity(0.7)
             case .search:
                 Image(systemName: "magnifyingglass").frame(width: Space.xxl)
-                Text("Search for “\(q)”").lineLimit(1)
+                let runs = model.quickFind.query
+                if runs.isEmpty || runs == q {
+                    Text("Search for “\(q)”").lineLimit(1)
+                } else {
+                    (Text("Search ") + Text(runs).monospaced()).lineLimit(1).truncationMode(.middle).help(runs)
+                }
                 Spacer(minLength: Space.sm)
                 Text("Show matches in the list").scaledFont(.caption).opacity(0.7)
             case .ask:
