@@ -5,7 +5,8 @@ import SwiftUI
 /// row, Return runs it, Escape closes. Its state lives here, not on AppModel, so typing doesn't redraw the list and reader.
 @MainActor @Observable
 final class QuickFind {
-    enum Row: Hashable { case email(Int), search, ask, showAnswerEmails, source(Int) }
+    /// `person`: a suggestion for the `@`, `from:`, `to:`… word being typed, and the text once it is picked (S-127).
+    enum Row: Hashable { case email(Int), search, ask, showAnswerEmails, source(Int), person(Person.ID, String) }
 
     var shown = false
     var text = ""
@@ -67,11 +68,15 @@ final class QuickFind {
         }
     }
 
-    func rows(ask: AppModel.Ask, aiOn: Bool) -> [Row] {
+    func rows(ask: AppModel.Ask, aiOn: Bool, people: People) -> [Row] {
         if asking { return ask.sources.map { .source($0.id) } + (ask.query.isEmpty ? [] : [.showAnswerEmails]) }
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        // people first while a person is being typed, as under the Search field (PeopleSuggestions)
+        let names: [Row] = PeopleCompletion(text).map { c in
+            people.suggest(c.typed, role: c.role, byName: c.byName, grouped: c.grouped, limit: 5).map { .person($0.id, c.completed(with: $0)) }
+        } ?? []
         let actions: [Row] = aiOn ? (emails.isEmpty || preferAsk ? [.ask, .search] : [.search, .ask]) : [.search]
-        return preferAsk ? actions + emails.map { .email($0.id) } : emails.map { .email($0.id) } + actions
+        return names + (preferAsk ? actions + emails.map { .email($0.id) } : emails.map { .email($0.id) } + actions)
     }
 }
 
@@ -106,6 +111,9 @@ extension AppModel {
     func run(_ row: QuickFind.Row) {
         let q = quickFind.text.trimmingCharacters(in: .whitespaces)
         switch row {
+        case .person(_, let completed):   // fill in the name and keep typing
+            quickFind.text = completed
+            quickFind.highlight = 0
         case .email(let id): openEmail(id, mark: quickFind.query.isEmpty ? q : quickFind.query)
         case .source(let id): openEmail(id)
         case .search:
@@ -133,7 +141,7 @@ struct QuickFindPanel: View {
     var body: some View {
         @Bindable var c = model.quickFind
         let aiOn = useAI && Summarise.state?.enabled == true
-        let rows = c.rows(ask: model.ask, aiOn: aiOn)
+        let rows = c.rows(ask: model.ask, aiOn: aiOn, people: model.people)
         VStack(spacing: 0) {
             HStack(spacing: Space.md) {
                 Image(systemName: c.asking ? "sparkles" : "magnifyingglass")
@@ -145,6 +153,11 @@ struct QuickFindPanel: View {
                     .onChange(of: c.text) { c.textChanged(model) }
                     .onKeyPress(.downArrow) { c.highlight = min(c.highlight + 1, max(rows.count - 1, 0)); return .handled }
                     .onKeyPress(.upArrow) { c.highlight = max(c.highlight - 1, 0); return .handled }
+                    .onKeyPress(.tab) {   // Tab fills in the highlighted person, like the Search field's suggestions
+                        guard rows.indices.contains(c.highlight), case .person = rows[c.highlight] else { return .ignored }
+                        model.run(rows[c.highlight])
+                        return .handled
+                    }
                     .onSubmit { if rows.indices.contains(c.highlight) { model.run(rows[c.highlight]) } }
                     .onExitCommand { c.close() }
                 if c.searching || (c.asking && model.ask.busy) { ProgressView().controlSize(.small) }
@@ -220,6 +233,16 @@ struct QuickFindPanel: View {
         let mail = (model.quickFind.emails + ask.sources)
         return HStack(spacing: Space.md) {
             switch row {
+            case .person(let id, _):
+                let p = model.people.find(id)
+                Image(systemName: "person.crop.circle").frame(width: Space.xxl)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(p.map { $0.name.isEmpty ? $0.address : $0.name } ?? "").lineLimit(1)
+                    Text(p.map { $0.addresses.isEmpty ? $0.address : "\($0.addresses.count) addresses" } ?? "")
+                        .scaledFont(.caption).opacity(0.7).lineLimit(1)
+                }
+                Spacer(minLength: Space.sm)
+                Text(p.map { "\($0.messages) \($0.messages == 1 ? "message" : "messages")" } ?? "").scaledFont(.caption).opacity(0.7)
             case .email(let id), .source(let id):
                 let s = mail.first { $0.id == id }
                 // grouped list: the row stands for its conversation (S-125)

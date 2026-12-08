@@ -1576,6 +1576,16 @@ Acceptance:
 - [manual] Works for a conversation row too: the words are marked in every card that has them.
 Status: done
 
+### S-127 Quick Find completes people like the Search field
+As the user, I type `@an` (or `from:`, `to:`, `cc:`, `bcc:`, `person:`) in ⌘K and pick the person from the list, as under
+the Search field; the typed operators then search as typed.
+Screens: quick-find-people
+Acceptance:
+- [self] While a person word is being typed, up to 5 people (same `PeopleCompletion` and `People.suggest` as the field)
+  lead the rows; Return or Tab on one fills in `@"Anna Rossi" ` and keeps the panel open.
+- [unit] `SearchIntent.parse` leaves text with `@word` or `-word` alone.
+Status: done
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).

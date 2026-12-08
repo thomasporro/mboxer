@@ -46,6 +46,8 @@ private func parse(_ s: String) -> String { SearchIntent.parse(s, people: people
 @Test func operatorsAreLeftAlone() {
     #expect(parse("from:anna 2023") == "from:anna 2023")
     #expect(parse("\"last month\"") == "\"last month\"")
+    #expect(parse("@anna 2023") == "@anna 2023")
+    #expect(parse("fattura -spam") == "fattura -spam")
 }
 
 @Test func parsingIsFastOnManyPeople() {
