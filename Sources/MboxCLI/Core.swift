@@ -175,6 +175,12 @@ final class Box {
     }
 
     static func open(_ url: URL, note: @escaping (String) -> Void) throws -> Box {
+        var url = url
+        if Archive.isArchive(url) {   // a Google Takeout .zip/.tgz or an .mbox.gz: unpacked once, shared with the app
+            if Archive.unpacked(url) == nil { note("mbox: unpacking \(url.lastPathComponent) once (first use)") }
+            do { url = try Archive.unpack(url) } catch { throw CLIError.invalid("\(url.path): \(error.localizedDescription)") }
+            url = mailbox(in: url) ?? url
+        }
         let fileURL: URL, name: String
         do { (fileURL, name) = try MailboxSource.resolve(url) } catch {
             throw CLIError.invalid("\(url.path): \(error.localizedDescription)")
@@ -189,6 +195,14 @@ final class Box {
         })
         guard !index.messages.isEmpty else { throw CLIError.invalid("\(fileURL.lastPathComponent) contains no messages") }
         return Box(opened: url, file: file, name: name, index: index)
+    }
+
+    /// The mailbox of an unpacked archive: Takeout's "All mail…" file, else the biggest .mbox in it.
+    static func mailbox(in folder: URL) -> URL? {
+        let files = (FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey])?.allObjects as? [URL] ?? [])
+            .filter { $0.pathExtension.lowercased() == "mbox" }
+        func size(_ u: URL) -> Int { (try? u.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0 }
+        return files.first { $0.lastPathComponent.lowercased().hasPrefix("all mail") } ?? files.max { size($0) < size($1) }
     }
 
     var fields: [SearchFields] {
