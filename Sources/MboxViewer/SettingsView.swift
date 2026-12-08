@@ -55,6 +55,8 @@ private struct SettingsPage: Identifiable {
             Setting(id: "indexes", title: "Mailbox indexes", also: ["Storage", "Disk", "Show in Finder"]),
             Setting(id: "pictureCache", title: "Sender pictures", also: ["Cache", "Clear", "Storage"]),
         ]),
+        SettingsPage(id: "shortcuts", title: "Shortcuts", symbol: "keyboard.fill", color: .teal, settings:   // S-135
+            Shortcuts.all.map { Setting(id: "shortcut.\($0.id)", title: $0.title, also: [$0.menu, "Shortcut", "Keyboard", "Keys"]) }),
         SettingsPage(id: "about", title: "About", symbol: "info", color: .gray, settings: [
             Setting(id: "version", title: "Version", also: ["Info", "MboxViewer"]),
             Setting(id: "build", title: "Build", also: ["Commit", "Date"]),
@@ -103,6 +105,7 @@ struct SettingsView: View {
                     switch page.id {
                     case "reading": ReadingSettings()
                     case "privacy": PrivacySettings()
+                    case "shortcuts": ShortcutsSettings()
                     case "about": AboutSettings()
                     default: GeneralSettings()
                     }
@@ -541,11 +544,11 @@ private struct SettingHighlight: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func settingHighlight(_ key: String) -> some View { modifier(SettingHighlight(key: key)) }
 }
 
-private extension Text {
+extension Text {
     func settingsFooter() -> some View {
         font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
     }

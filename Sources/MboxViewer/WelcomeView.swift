@@ -7,6 +7,7 @@ struct WelcomeView: View {
     static let id = "welcome"
     static let title = "Welcome to MboxViewer"
     static let showKey = "showWelcome"
+    @AppStorage(Shortcuts.key) private var customShortcuts = ""   // Open Mailbox… may have its own shortcut (S-135)
 
     @Environment(Workspace.self) private var workspace
     @Environment(\.openWindow) private var openWindow
@@ -39,7 +40,7 @@ struct WelcomeView: View {
             VStack(spacing: Space.sm) {
                 WelcomeAction(title: "Open Mailbox…", detail: "An .mbox file, an Apple Mail export or a folder of mailboxes",
                               symbol: "tray.and.arrow.down") { workspace.openPanel() }
-                    .keyboardShortcut("o")
+                    .keyboardShortcut(Shortcuts.shortcut("open", customShortcuts))
                 WelcomeAction(title: "Get Your Gmail Archive…", detail: "Export your mail from Google Takeout, then open it here",
                               symbol: "arrow.down.circle") { NSWorkspace.shared.open(URL(string: "https://takeout.google.com/settings/takeout/custom/gmail")!) }
             }
