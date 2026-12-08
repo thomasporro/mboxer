@@ -1755,9 +1755,58 @@ Acceptance:
 - [self] A local install of the cask from the built dmg links `mbox`, clears quarantine, and uninstalls cleanly.
 Status: done (publishing the repo, tap and first release is the owner's step; see packaging/homebrew/README.md)
 
+## M21 Close the gaps M20 measured (proposed 2026-12-08: PERF misses, `shortcut:` notes, Later list)
+
+### S-144 A big mailbox opens cold in under five seconds
+As the user, I open my 3.9 GB mailbox after a restart and see the list in under five seconds, not eleven.
+Screens: list
+Acceptance:
+- [self] `scripts/perf.sh` on the 3.9 GB mailbox, release, disk cache purged: list shown cold ≤ 5 s (M20: 11.1 s);
+  PERF.md names where the time went before and after.
+- [self] Cached open stays ≤ 0.4 s; the stall after the list first shows stays ≤ 100 ms with the window placed.
+Status: done (cold 3.97–5.19 s, median 4.13 s, from 10.3 s; see PERF.md S-144)
+
+### S-145 A folder of mailboxes reopens as a folder
+As the user, I open a folder of mailboxes, quit, and on the next launch the sidebar shows the whole folder again.
+Screens: list, sidebar
+Acceptance:
+- [self] Workspace saves the opened folder's path, not only its shown mailbox; restore reopens every mailbox in it and
+  shows the one that was current (removes the `shortcut:` note in Workspace.swift).
+- [self] A folder deleted since quit is skipped, as a missing file is today.
+Status: done (snapshot `mailboxes` logs "restore folder: 9 of 9 mailboxes, shows the saved one true")
+
+### S-146 People leaves me out
+As the user, I open People and see the people I wrote to, not myself at the top.
+Screens: people
+Acceptance:
+- [unit] The owner is the address on the most `From:` lines of sent mail (Gmail's `Sent` label, Apple Mail's Sent box),
+  or else the most common `To:`/`Delivered-To:` address; aliases sharing a name join it.
+- [snap] People lists the owner in its own "Me" row above the list, not ranked among the others.
+Status: done
+
+### S-147 A match inside an attachment says where it matched
+As the user, I search a word that only appears in a PDF, and the row's snippet shows "📎 Invoice.pdf: …words…".
+Screens: list
+Depends: S-074
+Acceptance:
+- [unit] When the body has no hit but attachment text does, the snippet is the file name and the words around the hit.
+- [snap] `MBOXER_SEARCH=` a word found only in a fixture PDF: the row shows the 📎 snippet with the word highlighted.
+Status: done (snapshot: `FIXTURE=attachtext.mbox MBOXER_SEARCH=lisbon`, two-line rows, page `search`)
+
+### S-148 Reading text in photos stays within its memory budget
+As the user, I index text in photos for a big mailbox and the Mac doesn't swap.
+Acceptance:
+- [self] `mboxcheck --bench-ocr 2500`: peak ≤ baseline + 300 MB (M20: 682 MB); PERF.md records the change.
+- [self] Messages per second within 10 % of M20.
+Status: done (reading runs in `mbox _read-images`: the app's own peak +1 MB and 33 MB after, from 528 / 375 MB; the helper peaks 445–517 MB, Vision's models, then quits and frees it. Same speed at the app's priority, same text. See PERF.md S-148)
+UX (2026-12-08, the language trade-off made a choice):
+- Flow: Settings › Privacy › Attachments › Read every language (off) -> on: photos and scans are read again in every language and alphabet
+- Surface: Settings › Privacy › Photos and Scans: Find words in photos and Find words in scanned documents, each on or off (both off: nothing read, no memory; changing either reads again), with Read every language indented under them (no tile, title aligned), disabled while both are off
+- Memory, in the footer: Mac languages up to ~500 MB while reading, every language up to ~700 MB, both freed when reading ends (helper process, PERF.md S-148)
+- Words: "Read every language"; footer says off reads your Mac's languages and English, on costs about 300 MB more while reading
+- Access: a standard Toggle, found by Settings search as OCR, Alphabet, Chinese, Japanese, Arabic, Cyrillic, Greek
+
 ## Later
-- People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
-- A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
 - Local tags and notes in a file beside the mailbox: three leaders have them, but they change the read-only brief; waiting on the user.
 - Wildcards and searching any header: few people ask for them.
 - Repairing a damaged mbox: S-064 already reads past one broken email.

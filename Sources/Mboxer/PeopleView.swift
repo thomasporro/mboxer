@@ -161,9 +161,9 @@ private struct PeopleList: NSViewRepresentable {
         func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
             guard let id = tableColumn?.identifier, let node = item as? Node, let sort = People.Sort(rawValue: id.rawValue) else { return nil }
             let cell = outlineView.makeView(withIdentifier: id, owner: nil) as? NSTableCellView ?? Self.cell(id)
-            let p = node.person, text: String
+            let p = node.person, text: String, isMe = p.id == model?.people.me   // pinned first by `People.sorted` (S-146)
             switch sort {
-            case .name: text = p.name.isEmpty ? p.address : p.name
+            case .name: text = isMe ? String(localized: "Me") : p.name.isEmpty ? p.address : p.name
             case .address: text = p.addresses.isEmpty ? p.address : "\(p.addresses.count) addresses"
             case .messages: text = p.messages.formatted()
             case .sent: text = p.sent.formatted()
@@ -172,9 +172,10 @@ private struct PeopleList: NSViewRepresentable {
             }
             let number = Self.columns.first { $0.sort == sort }?.number == true
             cell.textField?.stringValue = text
-            cell.textField?.toolTip = sort == .name || sort == .address ? text : nil
+            cell.textField?.toolTip = sort == .name || sort == .address ? (isMe && sort == .name ? p.name : text) : nil
             cell.textField?.alignment = number ? .right : .natural
-            cell.textField?.font = number ? .monospacedDigitSystemFont(ofSize: font.pointSize, weight: .regular) : font
+            cell.textField?.font = number ? .monospacedDigitSystemFont(ofSize: font.pointSize, weight: .regular)
+                : isMe && sort == .name ? .systemFont(ofSize: font.pointSize, weight: .semibold) : font
             return cell
         }
 
@@ -298,7 +299,9 @@ struct PersonDetail: View {
                 }
                 .chartYAxis { AxisMarks(position: .leading) }
                 .frame(maxWidth: 560, minHeight: 160, maxHeight: 220)
-                Button("Show Messages") { model.showMessages(of: p) }
+                Button("Show Messages") {   // the person selected now: Return could fire a button drawn for the one before
+                    if let id = model.selectedPerson, let now = model.people.find(id) { model.showMessages(of: now) }
+                }
                     .keyboardShortcut(.defaultAction)
                     .help(p.addresses.isEmpty ? "Search all mail for messages from or to \(p.address)"
                                               : "Search all mail for messages from or to any of these addresses")

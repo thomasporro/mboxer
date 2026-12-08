@@ -194,3 +194,50 @@ time passed. One tap gesture now reads `clickCount`.
 
 Change kept: `BodyIndex.build` wraps each message in `autoreleasepool`, so a worker no longer holds every decoded
 photo and PDF page of its batch until the batch ends.
+
+## S-144 cold open 2026-12-08 (3.9 GB mailbox, release, M4 Pro)
+Truly cold runs: `scripts/perf.sh` on a fresh APFS clone of the mailbox (`cp -c`: a new file, so none of it is in the
+disk cache, with no `sudo purge`). Warm scan: `mboxcheck --bench` "scan (no cache)", which also checks the rescan equals
+the saved index.
+
+| Measure | Before | After | Budget |
+| --- | --- | --- | --- |
+| List shown, truly cold (5 runs after, 2 before) | 10.3 s | 3.97–5.19 s, median 4.13 s | 5 s: **met** (one run 0.19 s over) |
+| Scan, warm disk cache | 4.3–5.2 s | 1.9–2.6 s | — |
+| ‣ finding message starts (one thread → all cores) | 3.3 s | 0.6 s | — |
+| ‣ headers and attachment names (two passes → one) | 1.8 s | 1.55 s | — |
+| List shown, cached | 0.34–0.46 s | 0.33–0.47 s | unchanged path |
+| Stall while indexing | | max 29–32 ms | 100 ms |
+| Memory peak, cold | 565 MB (M20) | 574–590 MB | — |
+
+Tried and dropped: 4,096-message chunks for the header pass (no gain); `madvise(MADV_WILLNEED)` on the map (within
+noise, and it would prefetch past RAM on a mailbox larger than memory).
+
+## S-148 text in photos 2026-12-08 (`mboxcheck --bench-ocr 2500`, release, M4 Pro)
+| Measure | Before | After | Budget |
+| --- | --- | --- | --- |
+| Peak footprint (start 32–45 MB) | 702 MB | 484 MB | start + 300 MB: **not met** (+439 MB) |
+| Footprint after | 399 MB | 234–353 MB | — |
+| Time | 144.7 s | 123.6 s | within 10 %: met (14 % faster) |
+| Text recognised (.ocr size) | 1,234,475 B | 1,231,870 B | same |
+
+Changes: Vision reads the Mac's preferred languages plus English instead of detecting each image's language (detection
+loaded a model per language met); a PDF is checked for text page by page, stopping at the first with text, instead of
+taking `pdf.string` (a 17 MB PDF spiked the footprint to 701 MB); each scanned page is freed before the next.
+Tried: 1 worker instead of 3 (same peak, 14 % slower: Vision runs on the Neural Engine anyway).
+What's left is Vision's own models, 230–350 MB resident once loaded, with no public call to free them. Meeting +300 MB
+needs the recognition in a helper process that quits after each run.
+
+### Helper process (same day, `--bench-ocr 2500 --helper .build/release/mbox`)
+Both at utility priority, as the app runs it (the bench's in-process default runs higher: 124 s, peak 438 MB, 240 MB after).
+| Measure | In the app's process | In `mbox _read-images` | Budget |
+| --- | --- | --- | --- |
+| App's peak footprint (start 32 MB) | 528 MB | 33 MB | start + 300 MB: met |
+| App's footprint after | 375 MB | 33 MB | — |
+| Reader's peak footprint | 528 MB | 445–517 MB, freed at exit | Vision's floor |
+| Time | 131.5 s | 132.5 s | within 10 % of M20 (144.7 s): met |
+| Text recognised (.ocr size) | 1,231,923 B | 1,231,850 B | same |
+
+The helper's first Vision call compiles the text model for the Neural Engine (`e5rt_e5_compiler_compile`): 0–27 s per
+run depending on the system cache; in the app that was paid once per launch. Seen once: two readers at once (a test and
+this bench) hung Vision on a semaphore; the app restarts a helper silent for 5 minutes, resuming where it stopped.

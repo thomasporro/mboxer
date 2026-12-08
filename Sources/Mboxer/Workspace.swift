@@ -11,6 +11,7 @@ final class Workspace {
     var current: AppModel
     private static let openKey = "openMailboxes"
     private static let currentKey = "currentMailbox"
+    private static let groupsKey = "openMailboxGroups"
 
     private init() {
         let first = AppModel()
@@ -45,6 +46,7 @@ final class Workspace {
             models.append(target)
         }
         current = target
+        target.picked = urls
         target.open(urls)
         return target
     }
@@ -103,19 +105,28 @@ final class Workspace {
 
     // MARK: launch and quit
 
-    /// Reopens the mailboxes open at quit (or the last one, as before S-087), showing the one that was current.
-    func restore() {
-        let d = UserDefaults.standard
-        let paths = d.stringArray(forKey: Self.openKey) ?? d.string(forKey: "lastMailboxPath").map { [$0] } ?? []
-        let existing = paths.filter { FileManager.default.fileExists(atPath: $0) }
-        for p in existing { open([URL(fileURLWithPath: p)]) }
+    /// Reopens what was open at quit: each folder, set of files or archive as picked (S-145), showing the mailbox each
+    /// showed and the one that was current. Falls back to the S-087 list of mailboxes, then to the last one.
+    func restore(from d: UserDefaults = .standard) {
+        let exists = { FileManager.default.fileExists(atPath: $0) }
+        let groups = d.array(forKey: Self.groupsKey) as? [[String: Any]]
+            ?? (d.stringArray(forKey: Self.openKey) ?? d.string(forKey: "lastMailboxPath").map { [$0] } ?? []).map { ["open": [$0]] }
+        for g in groups {
+            let paths = (g["open"] as? [String] ?? []).filter(exists)
+            guard !paths.isEmpty else { continue }
+            let m = open(paths.map { URL(fileURLWithPath: $0) })
+            if let shown = g["shown"] as? String { m.switchMailbox(URL(fileURLWithPath: shown)) }
+        }
         if let c = d.string(forKey: Self.currentKey), let m = model(for: URL(fileURLWithPath: c)) { current = m }
     }
 
-    /// shortcut: a folder of mailboxes comes back as its shown mailbox only; store the folder path if people miss it.
-    func save() {
-        guard Snapshot.dir == nil else { return }
-        UserDefaults.standard.set(models.compactMap { $0.openedURL?.path }, forKey: Self.openKey)
-        UserDefaults.standard.set(current.openedURL?.path, forKey: Self.currentKey)
+    func save(to d: UserDefaults = .standard) {
+        let groups: [[String: Any]] = models.compactMap { m in
+            guard let shown = m.openedURL?.path else { return nil }
+            let open = m.picked.isEmpty ? [shown] : m.picked.map(\.path)
+            return ["open": open, "shown": shown]
+        }
+        d.set(groups, forKey: Self.groupsKey)
+        d.set(current.openedURL?.path, forKey: Self.currentKey)
     }
 }

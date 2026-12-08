@@ -42,3 +42,18 @@ private func fixture() throws -> (MboxFile, [MessageMeta]) {
     #expect(f.query() == "attachment:\"garden hose\"")
     #expect(SearchForm("attachment:\"garden hose\" from:anna").inAttachments == "garden hose")
 }
+
+@Test func rowSnippetShowsTheAttachmentWhenOnlyItMatches() {
+    // S-147: a word only in the attached text file gives "📎 name: …words…" with that word as the hit.
+    let words = (1 ... 30).map { "w\($0)" }
+    let doc = (words.prefix(10) + ["Fattura"] + words.suffix(20)).joined(separator: " ")
+    let raw = "From: a@x.it\nSubject: s\nContent-Type: multipart/mixed; boundary=b\n\n--b\nContent-Type: text/plain\n\nciao\n--b\n"
+        + "Content-Type: text/plain; name=\"note.txt\"\nContent-Disposition: attachment; filename=\"note.txt\"\n\n\(doc)\n--b--\n"
+    let msg = ParsedMessage(data: Data(raw.utf8), forDisplay: false)
+    let s = msg.attachmentSnippet(["fattura"])
+    #expect(s.map { String($0.text[$0.hit]) } == "Fattura")
+    #expect(s?.text == "📎 note.txt: …w5 w6 w7 w8 w9 w10 Fattura w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25 w26 w27 w28 w29…")
+    #expect(msg.attachmentSnippet(["ciao"]) == nil)   // the message text has it
+    #expect(msg.attachmentSnippet(["assente"]) == nil)
+    #expect(msg.attachmentSnippet([]) == nil)
+}

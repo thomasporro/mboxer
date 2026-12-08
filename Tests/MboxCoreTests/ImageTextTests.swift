@@ -33,6 +33,10 @@ struct ImageTextTests {
     }
 
     static func message(_ parts: [(name: String, type: String, data: Data)]) -> ParsedMessage {
+        ParsedMessage(data: Data(raw(parts).utf8), forDisplay: false)
+    }
+
+    static func raw(_ parts: [(name: String, type: String, data: Data)]) -> String {
         var s = "From a@b Mon Jan 1 00:00:00 2024\r\nFrom: a@b\r\nSubject: scans\r\nMIME-Version: 1.0\r\n"
         s += "Content-Type: multipart/mixed; boundary=XX\r\n\r\n--XX\r\nContent-Type: text/plain\r\n\r\nsee attached\r\n"
         for p in parts {
@@ -40,7 +44,34 @@ struct ImageTextTests {
             s += "Content-Transfer-Encoding: base64\r\n\r\n\(p.data.base64EncodedString(options: .lineLength76Characters))\r\n"
         }
         s += "--XX--\r\n"
-        return ParsedMessage(data: Data(s.utf8), forDisplay: false)
+        return s
+    }
+
+    /// The app reads photos in `mbox _read-images` so Vision's models go when it quits (S-148): the helper writes the
+    /// index the app then loads, reading only what Settings asks for. Needs `swift build` to have built `mbox`.
+    @Test func helperProcessWritesTheIndex() throws {
+        let mbox = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../.build/debug/mbox").standardized
+        guard FileManager.default.isExecutableFile(atPath: mbox.path) else { return }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("helper-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("photos.mbox")
+        try Data((Self.raw([("receipt.png", "image/png", Self.png(Self.picture("IKEA RECEIPT 4521")))])
+                  + Self.raw([("scan.pdf", "application/pdf", Self.scannedPDF("PLUMBER QUOTE"))])).utf8).write(to: url)
+        let f = try MboxFile(url: url)
+        defer { IndexStore.delete(of: [url]) }
+        let (idx, _) = try IndexStore.loadOrBuild(f)
+        #expect(idx.messages.count == 2)
+        // The helper, then (no helper: snapshot builds) this process: the same index either way.
+        for helper in [mbox, nil] {
+            try? FileManager.default.removeItem(at: BodyIndex.url(for: f, .images))   // this mailbox's only
+            let seen = Flag()
+            let images = try #require(ImageTextHelper.read(f, idx.messages, photos: true, scans: false, helper: helper,
+                                                           progress: { _ in seen.set() }, isCancelled: { false }))
+            #expect(images.matches("ikea").contains(0))
+            #expect(images.matches("plumber").isEmpty)   // scans were off
+            #expect(seen.isSet)
+        }
     }
 
     @Test func photoAndScanAreReadLogoIsSkipped() {
@@ -55,6 +86,13 @@ struct ImageTextTests {
         #expect(text.contains("plumber"))
         #expect(!text.contains("logo"))   // under 200 px: not read
         #expect(msg.attachmentText.isEmpty)   // none of them has a text layer: S-074 finds nothing
+
+        // Settings reads photos and scanned documents separately (S-148)
+        let photos = MboxSearch.normalize(msg.recognizedText(photos: true, scans: false))
+        #expect(photos.contains("ikea") && !photos.contains("plumber"))
+        let scans = MboxSearch.normalize(msg.recognizedText(photos: false, scans: true))
+        #expect(scans.contains("plumber") && !scans.contains("ikea"))
+        #expect(msg.recognizedText(photos: false, scans: false).isEmpty)
     }
 
     @Test func aPDFWithTextIsLeftToAttachmentSearch() throws {

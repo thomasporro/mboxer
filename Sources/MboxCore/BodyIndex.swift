@@ -41,7 +41,9 @@ public final class BodyIndex: @unchecked Sendable {
     }
 
     /// Builds and saves the index. `metas` must be in file order (id == position). nil if cancelled.
-    public static func build(_ f: MboxFile, _ metas: [MessageMeta], kind: Kind = .body, progress: ((Double) -> Void)? = nil,
+    /// `.images` reads photos, scanned PDFs or both, as Settings says.
+    public static func build(_ f: MboxFile, _ metas: [MessageMeta], kind: Kind = .body, photos: Bool = true, scans: Bool = true,
+                             progress: ((Double) -> Void)? = nil,
                              isCancelled: @escaping @Sendable () -> Bool = { false }) throws -> BodyIndex? {
         let stamp = try IndexStore.fileStamp(f.url)
         let final = try url(for: f, kind)
@@ -89,7 +91,7 @@ public final class BodyIndex: @unchecked Sendable {
                             let text = switch kind {
                             case .body: msg.searchText
                             case .attachments: msg.attachmentText
-                            case .images: msg.recognizedText
+                            case .images: msg.recognizedText(photos: photos, scans: scans)
                             }
                             b[i] = Data(MboxSearch.normalize(text).utf8.prefix(maxPerMessage))
                         }

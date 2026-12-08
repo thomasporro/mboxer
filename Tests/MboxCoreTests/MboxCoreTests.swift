@@ -73,3 +73,14 @@ import Testing
     let file = f.data.withUnsafeBytes { UInt(bitPattern: $0.baseAddress!) ..< UInt(bitPattern: $0.baseAddress! + $0.count) }
     #expect(att.body.withUnsafeBytes { file.contains(UInt(bitPattern: $0.baseAddress!)) })   // a slice of the map, not a copy
 }
+
+@Test func slicedScanFindsEveryMessageOnce() {
+    // S-144: messages are found in slices on all cores; a "\nFrom " across a slice edge counts once, in order.
+    let one = "From a@x Tue Sep 01 14:59:05 +0000 2026\nSubject: one\nContent-Type: application/pdf; name=\"a.pdf\"\n\nFrom here on\n"
+    let two = "From b@x Wed Sep 02 10:00:00 +0000 2026\nSubject: two\nContent-Disposition: attachment; filename=\"b.txt\"\n\nbody\n"
+    let data = Data((one + two + one.replacingOccurrences(of: "one", with: "three")).utf8)
+    let whole = MboxScanner.scan(data)
+    #expect(whole.map(\.subject) == ["one", "two", "three"])
+    #expect(whole.map(\.attachments) == [["a.pdf"], ["b.txt"], ["a.pdf"]])
+    for size in 1 ... data.count { #expect(MboxScanner.scan(data, sliceBytes: size) == whole) }
+}

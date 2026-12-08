@@ -63,7 +63,9 @@ private struct SettingsPage: Identifiable {
             Setting(id: "loadAvatars", title: "Load sender pictures", also: ["Gravatar", "BIMI", "Avatars", "Logos"]),
             Setting(id: "onlineCheck", title: "Check senders online", also: ["DKIM", "DMARC", "Signature", "Verified", "DNS"]),
             Setting(id: "gallery", title: "Show attachments gallery", also: ["Attachments", "Photos", "Documents", "Files"]),
-            Setting(id: "imageText", title: "Find words in photos and scans", also: ["OCR", "Recognize", "Text", "Images", "Scanned", "PDF"]),
+            Setting(id: "imageText", title: "Find words in photos", also: ["OCR", "Recognize", "Text", "Images", "Pictures"]),
+            Setting(id: "scanText", title: "Find words in scanned documents", also: ["OCR", "Recognize", "Text", "Scans", "Scanned", "PDF"]),
+            Setting(id: "everyLanguage", title: "Read every language", also: ["OCR", "Alphabet", "Chinese", "Japanese", "Arabic", "Cyrillic", "Greek"]),
             Setting(id: "spotlight", title: "Show emails in Spotlight", also: ["Search", "Index"]),
             Setting(id: "indexes", title: "Mailbox indexes", also: ["Storage", "Disk", "Show in Finder"]),
             Setting(id: "pictureCache", title: "Sender pictures", also: ["Cache", "Clear", "Storage"]),
@@ -162,11 +164,17 @@ struct SettingLabel: View {
         (self.title, self.symbol, self.color) = (title, symbol, color)
     }
 
+    /// An option of the row above: no tile, its title lines up with the parent's title.
+    init(option title: String.LocalizationValue) {
+        (self.title, self.symbol, self.color) = (String(localized: title), "", .clear)
+    }
+
     var body: some View {
         Label {
             Text(title)
             if let detail { Text(detail) }
         } icon: {
+            if symbol.isEmpty { Color.clear.frame(width: 20, height: 20) } else {   // grid: ok System Settings tile
             // Resizable at a fixed size: a sidebar List scales symbol fonts up until they fill the tile.
             Image(systemName: symbol)
                 .resizable()
@@ -176,6 +184,7 @@ struct SettingLabel: View {
                 .frame(width: 20, height: 20)   // grid: ok System Settings tile
                 .background(color.gradient, in: RoundedRectangle(cornerRadius: 5, style: .continuous))   // grid: ok System Settings icon radius
                 .accessibilityHidden(true)
+            }
         }
     }
 }

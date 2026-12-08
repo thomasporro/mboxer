@@ -27,14 +27,20 @@ public struct People: Sendable {
     static let groupPrefix = "person:"
     /// Every whole name word, pair of adjacent name words, and address, folded: what `SearchIntent` calls a person.
     let nameWords: Set<String>
+    /// The mailbox owner's row in `persons` (S-146): pinned first on the People page, not ranked among the others.
+    public let me: Person.ID?
+    let owner: String?
 
     public init(_ messages: [MessageMeta] = [], fixes: PeopleFixes = PeopleFixes()) {
         var byAddress: [String: (name: String, address: String, sent: Int, received: Int, last: Date?, years: [Int: Int], names: Set<String>)] = [:]
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
-        func add(_ list: String, sent: Bool, date: Date?, year: Int?) {
+        let sentLabels = Set(SystemLabel.key("sent")?.names ?? [])
+        var sentFrom: [String: Int] = [:]   // From addresses of Sent mail: the owner's
+        func add(_ list: String, sent: Bool, date: Date?, year: Int?, mine: Bool = false) {
             for (name, address) in MIME.addresses(list) where address.contains("@") {
                 let k = address.lowercased()
+                if mine { sentFrom[k, default: 0] += 1 }
                 var p = byAddress[k] ?? (name, address, 0, 0, nil, [:], [])
                 if p.name.isEmpty { p.name = name }
                 if p.names.count < 3, !name.isEmpty { p.names.insert(name.lowercased()) }
@@ -46,7 +52,7 @@ public struct People: Sendable {
         }
         for m in messages {
             let year = m.date.map { calendar.component(.year, from: $0) }
-            add(m.from, sent: true, date: m.date, year: year)
+            add(m.from, sent: true, date: m.date, year: year, mine: m.labels.contains(where: sentLabels.contains))
             add(m.to, sent: false, date: m.date, year: year)
         }
         all = byAddress.values.map {
@@ -56,9 +62,29 @@ public struct People: Sendable {
         .sorted(by: Self.mostFirst)
         persons = Self.grouped(all, fixes: fixes)
         nameWords = Self.nameWords(all)
+        owner = Self.owner(sentFrom: sentFrom, all: all, messages: messages.count)
+        me = Self.me(in: persons, owner: owner)
     }
 
-    private init(all: [Person], persons: [Person], nameWords: Set<String>) { (self.all, self.persons, self.nameWords) = (all, persons, nameWords) }
+    private init(all: [Person], persons: [Person], nameWords: Set<String>, owner: String?) {
+        (self.all, self.persons, self.nameWords, self.owner) = (all, persons, nameWords, owner)
+        me = Self.me(in: persons, owner: owner)
+    }
+
+    /// The owner's address: the most frequent sender of Sent mail; with no Sent mail (an Apple Mail or Thunderbird
+    /// inbox), the address on at least 30 % of the messages' To/Cc/Bcc, as an inbox is addressed to its owner.
+    static func owner(sentFrom: [String: Int], all: [Person], messages: Int) -> String? {
+        if let top = sentFrom.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }) { return top.key }
+        guard let top = all.max(by: { ($0.received, $1.addressKey) < ($1.received, $0.addressKey) }),
+              messages > 0, top.received * 10 >= messages * 3 else { return nil }
+        return top.addressKey
+    }
+
+    /// The person holding the owner's address, alone or grouped with the addresses that share their name.
+    static func me(in persons: [Person], owner: String?) -> Person.ID? {
+        guard let owner else { return nil }
+        return persons.first { $0.addressKey == owner || $0.addresses.contains { $0.addressKey == owner } }?.id
+    }
 
     static func nameWords(_ all: [Person]) -> Set<String> {
         var out = Set<String>()
@@ -74,7 +100,7 @@ public struct People: Sendable {
     }
 
     /// The same addresses grouped again after a hand fix: no messages are read (S-103).
-    public func regrouped(_ fixes: PeopleFixes) -> People { People(all: all, persons: Self.grouped(all, fixes: fixes), nameWords: nameWords) }
+    public func regrouped(_ fixes: PeopleFixes) -> People { People(all: all, persons: Self.grouped(all, fixes: fixes), nameWords: nameWords, owner: owner) }
 
     static func mostFirst(_ a: Person, _ b: Person) -> Bool { (a.messages, b.address) > (b.messages, a.address) }
 
@@ -158,7 +184,7 @@ public struct People: Sendable {
     /// Columns of the People page (S-090).
     public enum Sort: String, CaseIterable, Sendable { case name, address, messages, sent, received, last }
 
-    /// Every person sorted by one column, ties by address. Compares precomputed folded keys, so 20,000 people sort in a few ms
+    /// Every person sorted by one column, ties by address; the owner (`me`) first whatever the column. Compares precomputed folded keys, so 20,000 people sort in a few ms
     /// where a localized compare took far longer.
     public func sorted(by column: Sort, ascending: Bool) -> [Person] {
         func less(_ a: Person, _ b: Person) -> Bool {
@@ -173,7 +199,8 @@ public struct People: Sendable {
             case .last: return ((a.last ?? .distantPast), b.addressKey) < ((b.last ?? .distantPast), a.addressKey)
             }
         }
-        return ascending ? persons.sorted(by: less) : persons.sorted { less($1, $0) }
+        let mine = persons.filter { $0.id == me }, others = persons.filter { $0.id != me }
+        return mine + (ascending ? others.sorted(by: less) : others.sorted { less($1, $0) })
     }
 
     /// People whose name (or address, unless `byName`) contains `typed`; a word starting with it ranks first,
