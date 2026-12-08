@@ -334,9 +334,15 @@ struct Sidebar: View {
                     let c = people || files ? l.count : count(l)
                     Label(all ? String(localized: "All Messages") : people ? String(localized: "People") : files ? String(localized: "Attachments") : l.name,
                           systemImage: all ? "tray.full" : people ? "person.2" : files ? "photo.on.rectangle" : GmailLabels.icon(l.name))
-                        // People and Attachments show totals, not search matches (Attachments is 0 until first opened): never dimmed
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .overlay(alignment: .trailing) {   // a spinner in the badge's place while the attachment list loads
+                            if files, let p = model.galleryProgress {
+                                ProgressView().controlSize(.mini).accessibilityLabel(Text("Finding attachments \(Int(p * 100))%"))
+                            }
+                        }
+                        // People and Attachments show totals, not search matches: never dimmed
                         .opacity(sc != nil && c == 0 && !people && !files ? 0.45 : 1)
-                        .badge(c).tag(Optional(l.name))
+                        .badge(files && model.galleryProgress != nil ? 0 : c).tag(Optional(l.name))
                 }
             }
             if !model.savedSearches.isEmpty {
