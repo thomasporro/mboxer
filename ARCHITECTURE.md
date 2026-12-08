@@ -34,7 +34,8 @@ Three targets plus two command lines and a Quick Look extension, dependencies po
   local key monitor in `GalleryView` moves the selection with the arrows.
   `QuickFind` (⌘K) is the first feature sub-model: its own @Observable owned by AppModel, drawn as an overlay
   (`QuickFindPanel`); it is mailbox-wide only: matches and Search use `SearchIntent` (or the planner for a whole
-  question), and Ask. Asking about one conversation lives in its header (`ConversationAsk.swift`, `AppModel.threadAsk`,
+  question), and Ask; with conversations grouped its rows are conversations, and an email it opens keeps the searched
+  words highlighted in the reader (`QuickFind.opened`) while it stays selected. Asking about one conversation lives in its header (`ConversationAsk.swift`, `AppModel.threadAsk`,
   keyed like the summary); `runAsk` streams into either Ask through a key path. The sender badge and its panel are HTML
   (`ConversationParts.trust`): a label for a hidden checkbox, closed by Escape from ReaderView's script. Check senders
   online (`OnlineCheck.swift`, off by default) looks keys up with dnssd off the main thread (3 s timeout, session cache)
