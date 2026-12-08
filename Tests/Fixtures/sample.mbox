@@ -1,4 +1,13 @@
 From 1@fixture Tue Sep 01 14:59:05 +0000 2026
+Received: from mail.example.com (mail.example.com [192.0.2.10])
+        by mx.google.com with ESMTPS id a1
+        for <me@example.com>; Mon, 30 Nov 2026 09:12:04 +0100
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@example.com header.s=s1;
+       spf=pass (google.com: domain of anna@example.com designates 192.0.2.10 as permitted sender) smtp.mailfrom=anna@example.com;
+       dmarc=pass (p=NONE) header.from=example.com
+Received: from laptop.example.com (laptop [192.0.2.55])
+        by mail.example.com with ESMTPSA id b2; Mon, 30 Nov 2026 07:58:00 +0100
 From: Anna Rossi <anna@example.com>
 To: Me <me@example.com>
 Subject: Preventivo cucina
@@ -95,6 +104,11 @@ X-Gmail-Labels: Archiviata,Aperto,Viaggi
 Booking reference ABC123. Train departs 08:30 from Milano Centrale.
 
 From 9@fixture Tue Sep 01 14:59:05 +0000 2026
+Authentication-Results: mx.google.com;
+       dkim=fail (signature did not verify) header.d=example.biz;
+       spf=softfail (google.com: domain of win@example.biz does not designate 198.51.100.7 as permitted sender) smtp.mailfrom=win@example.biz;
+       dmarc=fail (p=QUARANTINE) header.from=example.biz
+Received: from unknown (HELO bulk) (198.51.100.7) by mx.google.com with SMTP id c3; Tue, 10 Mar 2026 01:00:02 +0000
 From: Spam Sender <win@example.biz>
 To: me@example.com
 Subject: You won!!!

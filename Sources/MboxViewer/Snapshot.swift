@@ -23,9 +23,14 @@ enum Snapshot {
     }
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
     static let openWelcome = Notification.Name("MboxViewerSnapshotOpenWelcome")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome"]
+    static func tables(in v: NSView) -> [NSTableView] {
+        (v as? NSTableView).map { [$0] } ?? v.subviews.flatMap { tables(in: $0) }
+    }
+
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "trust", "trust-online", "trust-warn", "summary", "conversation-ask", "quick-find", "quick-find-threads", "quick-find-people", "quick-find-highlight", "quick-find-search", "quick-find-open", "quick-find-ask"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
+    nonisolated(unsafe) static var openDelivery = false   // "trust": the reader's Delivery section starts open
 
     static func run(_ model: AppModel, dir: String, fixture: URL?) async {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -40,10 +45,12 @@ enum Snapshot {
         for (mode, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             NSApp.appearance = NSAppearance(named: look)
             for page in allPages where wanted.contains(page) {
-                if page == "empty" { model.close() } else if page == "indexing" { model.previewIndexing() }
+                if page == "empty" { model.close() } else if page == "indexing" || page == "unpacking" { model.previewIndexing(unpacking: page == "unpacking") }
                 else if model.file == nil, let fixture { model.open(fixture) }
-                while model.indexing && page != "indexing" { try? await Task.sleep(for: .milliseconds(100)) }
-                model.groupThreads = page == "conversation"
+                while model.indexing && page != "indexing" && page != "unpacking" { try? await Task.sleep(for: .milliseconds(100)) }
+                let label = page == "trust-warn" ? "Spam" : ""   // the spoofed email lives in Spam; every other page shows all mail
+                if model.selectedLabel != label { model.selectedLabel = label }
+                model.groupThreads = page.hasPrefix("conversation") || page == "quick-find-threads"
                 model.savedSearches = (page == "search" || page == "save-search")
                     ? [SavedSearch(name: "Invoices", query: "fattura has:attachment")]
                     : []
@@ -54,23 +61,160 @@ enum Snapshot {
                 model.findText = page == "find" ? "sabato" : ""
                 await model.filtersSettled()
                 model.showPeople = page == "people"
+                UserDefaults.standard.set(page.hasPrefix("gallery") && page != "gallery-off", forKey: AppModel.galleryKey)
+                if page.hasPrefix("gallery") {
+                    model.page = .attachments
+                    UserDefaults.standard.set(true, forKey: AppModel.imageTextKey)   // the default; an earlier run may have left it off
+                    model.galleryChanged(AppModel.galleryOn)
+                    for _ in 0 ..< 100 where model.galleryItems == nil && AppModel.galleryOn { try? await Task.sleep(for: .milliseconds(100)) }
+                    model.gallerySelection = model.galleryShown.first.map { [$0.id] } ?? []
+                    try? await Task.sleep(for: .seconds(1))   // thumbnails
+                    if page == "gallery" {   // turning the gallery on starts image text without reopening (S-120)
+                        log("SNAPSHOT gallery: image text started: \(model.imageTextProgress != nil || model.imageIndex != nil)")
+                    }
+                } else if model.page == .attachments { model.page = .mail }
                 if page == "people" {
                     for _ in 0 ..< 50 where model.people.all.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
-                    model.selectedPerson = model.people.all.first?.id
+                    // an address of a grouped person, so the row shows opened (S-102)
+                    model.selectedPerson = (model.people.persons.first { !$0.addresses.isEmpty }?.addresses.last ?? model.people.persons.first)?.id
                 }
+                openDelivery = page == "trust" || page == "trust-online"
+                UserDefaults.standard.set(page == "trust-online", forKey: OnlineCheck.key)   // off: the panel says how to turn it on
+                for _ in 0 ..< 30 where model.filtered.isEmpty && (page.hasPrefix("trust") || page == "summary") { try? await Task.sleep(for: .milliseconds(100)) }
                 let ids = model.filtered.map(\.id)
                 switch page {
+                case "trust": model.selection = Set(model.filtered.first { $0.subject == "Preventivo cucina" }.map { [$0.id] } ?? [])
+                case "trust-online":
+                    if let m = model.filtered.first(where: { $0.subject == "Preventivo cucina" }) {
+                        OnlineCheck.seed(m.id, .init(text: "Checked again online: signature valid (key from studio-rossi.it). studio-rossi.it’s DMARC policy: reject.", tone: "ok"))
+                        model.selection = [m.id]
+                    }
+                case "trust-warn": model.selection = Set(ids.prefix(1))
+                case "quick-find":   // ⌘K with matches; ↓ is posted to the window to check the arrows reach the panel (S-117)
+                    model.selection = []
+                    model.quickFind.show()
+                    try? await Task.sleep(for: .milliseconds(300))
+                    model.quickFind.text = "preventivo"
+                    for _ in 0 ..< 30 where model.quickFind.emails.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
+                    let down = String(UnicodeScalar(UInt16(NSDownArrowFunctionKey))!)
+                    if let w = mainWindow, let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                                    windowNumber: w.windowNumber, context: nil, characters: down,
+                                                                    charactersIgnoringModifiers: down, isARepeat: false, keyCode: 125) { NSApp.postEvent(e, atStart: false) }
+                    try? await Task.sleep(for: .milliseconds(300))
+                    log("SNAPSHOT quick-find: \(model.quickFind.emails.count) emails, ↓ moved the highlight: \(model.quickFind.highlight == 1)")
+                case "quick-find-threads":   // conversations grouped: one row per conversation with a match (S-125)
+                    model.selection = []
+                    model.quickFind.show()
+                    model.quickFind.text = "preventivo"
+                    model.quickFind.textChanged(model)
+                    for _ in 0 ..< 30 where model.quickFind.searching { try? await Task.sleep(for: .milliseconds(100)) }
+                    let rows = model.quickFind.emails.compactMap { model.meta($0.id) }
+                    log("SNAPSHOT quick-find-threads: \(rows.count) rows, \(Set(rows.map(\.thread)).count) conversations, counts \(rows.map(model.threadCount))")
+                case "quick-find-people":   // "@an": people to pick, as under the Search field; picking fills the name in (S-127)
+                    model.selection = []
+                    model.quickFind.show()
+                    model.quickFind.text = "@an"
+                    model.quickFind.textChanged(model)
+                    for _ in 0 ..< 30 where model.quickFind.searching { try? await Task.sleep(for: .milliseconds(100)) }
+                    let people = model.quickFind.rows(ask: model.ask, aiOn: false, people: model.people).filter { if case .person = $0 { true } else { false } }
+                    if let first = people.first, case .person(_, let filled) = first {
+                        log("SNAPSHOT quick-find-people: \(people.count) people, picking fills \"\(filled)\"")
+                    } else { log("SNAPSHOT quick-find-people: no people") }
+                case "quick-find-highlight":   // Return on an email: the reader marks the words, the list keeps its search (S-126)
+                    model.selection = []
+                    model.quickFind.show()
+                    model.quickFind.text = "sabato cena"
+                    model.quickFind.textChanged(model)
+                    for _ in 0 ..< 30 where model.quickFind.searching { try? await Task.sleep(for: .milliseconds(100)) }
+                    if let first = model.quickFind.emails.first { model.run(.email(first.id)) }
+                    try? await Task.sleep(for: .milliseconds(800))
+                    let marks = try? await ReaderWeb.view?.evaluateJavaScript("document.querySelectorAll('mark.mbv-hit').length") as? Int
+                    log("SNAPSHOT quick-find-highlight: list search \"\(model.searchText)\", marks \(marks ?? -1)")
+                case "quick-find-search":   // typed words become filters; Search puts them in the field and the chips (S-123)
+                    model.selection = []
+                    model.quickFind.show()
+                    model.quickFind.text = "luca fattura pdf"
+                    model.quickFind.textChanged(model)
+                    for _ in 0 ..< 30 where model.quickFind.searching { try? await Task.sleep(for: .milliseconds(100)) }
+                    let runs = model.quickFind.query
+                    model.run(.search)
+                    await model.filtersSettled()
+                    log("SNAPSHOT quick-find-search: runs \(runs), field \(model.searchText == runs), \(model.filtered.count) emails")
+                case "quick-find-open":   // an email far below the fold: openEmail must center it in the list (S-119, S-134)
+                    model.selection = []
+                    if ProcessInfo.processInfo.environment["MBOXVIEWER_THREADS"] == "1" { model.groupThreads = true }
+                    if !ids.isEmpty { model.openEmail(ids[ids.count * 2 / 3]) }
+                    try? await Task.sleep(for: .milliseconds(500))
+                    let table = mainWindow?.contentView.flatMap { Self.tables(in: $0) }?.first { $0.selectedRow >= 0 }
+                    // where the row sits in the visible part: 0 top edge (under the header), 0.5 middle (S-134)
+                    let at = table.map { t in (t.rect(ofRow: t.selectedRow).midY - t.visibleRect.minY) / t.visibleRect.height } ?? -1
+                    log("SNAPSHOT quick-find-open: row \(table?.selectedRow ?? -1) of \(ids.count), grouped \(model.groupThreads), at \(String(format: "%.2f", at)) of the visible list")
+                case "quick-find-ask":   // a canned answer: snapshots never run the model
+                    model.selection = []
+                    if let m = model.filtered.first(where: { $0.subject == "Fattura novembre" }) {
+                        model.ask = AppModel.Ask(question: "When did Luca send the November invoice?", query: "person:luca fattura OR invoice",
+                                                 sources: [AppModel.AskSource(id: m.id, from: m.sender, subject: m.subject, date: m.date,
+                                                                              snippet: "In allegato la fattura di novembre.")],
+                                                 answer: "Luca Bianchi sent the November invoice on Thursday, as a PDF attachment [1].")
+                    }
+                    model.quickFind.text = model.ask.question
+                    model.quickFind.show(ask: true)
+                    model.quickFind.asking = true
+                case "summary":   // a canned summary: snapshots never run the model
+                    model.selection = Set(model.filtered.first { $0.subject == "Preventivo cucina" }.map { [$0.id] } ?? [])
+                    for _ in 0 ..< 30 where model.shownItems.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
+                    if let first = model.shownItems.first?.id {
+                        model.showCannedSummary("Anna sends the updated quote for the kitchen and signs off; no reply is needed yet.", key: first)
+                    }
                 case "reader", "original":   // MBOXVIEWER_READER=<subject words> picks that email; else the first with attachments (To, Cc, chips)
                     let want = ProcessInfo.processInfo.environment["MBOXVIEWER_READER"]
                     model.selection = Set(model.filtered.first { want.map($0.subject.contains) ?? !$0.attachments.isEmpty }.map { [$0.id] } ?? [])
                 case "search", "save-search": model.selection = Set(ids.last.map { [$0] } ?? [])   // oldest match ("Preventivo cucina") has the word in its body
                 case "loading": model.selection = Set(ids.prefix(1))
                 case "find": model.selection = Set(ids.prefix(1))
+                case "conversation-ask":   // a canned answer citing the thread's emails: snapshots never run the model (S-122)
+                    model.selection = Set(model.filtered.first { model.threadCount($0) > 1 }.map { [$0.id] } ?? [])
+                    for _ in 0 ..< 30 where model.shownItems.count < 2 { try? await Task.sleep(for: .milliseconds(100)) }
+                    let items = model.shownItems
+                    if let first = items.first {
+                        model.openThreadAsk(first.id)
+                        model.threadAsk = AppModel.Ask(question: "What did they agree on?",
+                                                       sources: items.map { AppModel.AskSource(id: $0.id, from: $0.meta.sender, subject: $0.meta.subject, date: $0.meta.date, snippet: "") },
+                                                       answer: "They agreed to meet on Saturday morning [1], and to bring the drawings [2].")
+                    }
                 case "conversation": model.selection = Set(model.filtered.first { model.threadCount($0) > 1 }.map { [$0.id] } ?? [])
                 case "multi": model.selection = Set(ids.prefix(3))
+                case "gallery": model.selection = Set(model.galleryShown.first.map { [$0.message] } ?? [])
                 default: model.selection = []
                 }
-                if page == "settings" { NotificationCenter.default.post(name: openSettings, object: nil) }
+                if page == "settings" {
+                    NotificationCenter.default.post(name: openSettings, object: nil)
+                    if SettingsRequest.shared.tab == "shortcuts" {   // every standard shortcut parses, reads back the same, and is unique (S-135)
+                        let texts = Shortcuts.all.map(\.standard)
+                        let parsed = texts.filter { Shortcuts.parse($0) != nil }.count
+                        let same = Shortcuts.all.filter { Shortcuts.text($0.id, Shortcuts.decode(Shortcuts.encode([$0.id: $0.standard]))) == $0.standard }.count
+                        log("SNAPSHOT shortcuts: \(texts.count) commands, \(parsed) parse, \(same) round-trip, \(texts.count - Set(texts).count) clashes")
+                        // a change reaches the menu at once: remap Clear Filters, read the menu item, put it back
+                        func item(_ t: String, _ m: NSMenu?) -> NSMenuItem? {
+                            for i in m?.items ?? [] { if i.title == t { return i }; if let f = item(t, i.submenu) { return f } }
+                            return nil
+                        }
+                        let saved = UserDefaults.standard.string(forKey: Shortcuts.key)
+                        UserDefaults.standard.set(Shortcuts.encode(["clearFilters": "⌃⌘J"]), forKey: Shortcuts.key)
+                        try? await Task.sleep(for: .milliseconds(300))
+                        model.searchText = "x"   // so Clear Filters is on
+                        try? await Task.sleep(for: .milliseconds(300))
+                        let press = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.control, .command], timestamp: 0,
+                                                     windowNumber: mainWindow?.windowNumber ?? 0, context: nil, characters: "\u{0A}",
+                                                     charactersIgnoringModifiers: "j", isARepeat: false, keyCode: 38)
+                        let handled = press.map { NSApp.mainMenu?.performKeyEquivalent(with: $0) ?? false } ?? false
+                        try? await Task.sleep(for: .milliseconds(200))
+                        let it = item("Clear Filters", NSApp.mainMenu)
+                        log("SNAPSHOT shortcuts live: ⌃⌘J handled \(handled), search cleared \(model.searchText.isEmpty), menu shows '\(it?.keyEquivalent ?? "?")'")
+                        model.searchText = ""
+                        UserDefaults.standard.set(saved, forKey: Shortcuts.key)
+                    }
+                }
                 if page == "welcome" { NotificationCenter.default.post(name: openWelcome, object: nil) }
                 model.showSearchOptions = page == "search-options"
                 model.savedSearchSheet = page == "save-search" ? .save : nil
@@ -81,6 +225,8 @@ enum Snapshot {
                     while second?.indexing == true { try? await Task.sleep(for: .milliseconds(100)) }
                     Workspace.shared.current = model
                 }
+                let fullSize = mainWindow?.contentLayoutRect.size
+                if page == "gallery-narrow" { mainWindow?.setContentSize(NSSize(width: 900, height: fullSize?.height ?? 860)) }   // the window's minimum (S-113)
                 try? await Task.sleep(for: .milliseconds(1500))   // let lists, web views and glass settle
                 let main = mainWindow
                 let settings = NSApp.windows.first { $0.isVisible && $0 !== main && $0.frame.width > 200 && $0.title != WelcomeView.title }
@@ -90,12 +236,15 @@ enum Snapshot {
                 let window = page == "settings" ? settings : page == "search-options" ? popover : page == "original" ? original
                     : page == "welcome" ? welcome : main
                 if let window { capture(window, "\(dir)/\(page)-\(mode).png") } else { log("SNAPSHOT \(page)-\(mode): no window; \(NSApp.windows.map { "\(type(of: $0)) \($0.title) vis=\($0.isVisible) main=\($0.canBecomeMain)" })") }
+                if page == "gallery-narrow", let fullSize { mainWindow?.setContentSize(fullSize) }
                 settings?.close()
                 original?.close()
                 welcome?.close()
                 model.showSearchOptions = false
                 model.savedSearchSheet = nil
-                if page == "indexing" { model.close() }
+                model.quickFind.close()
+                model.closeThreadAsk()
+                if page == "indexing" || page == "unpacking" { model.close() }
                 if let second { Workspace.shared.close(second) }
             }
         }

@@ -23,7 +23,7 @@ final class Workspace {
 
     func openPanel() {
         let panel = NSOpenPanel()
-        panel.message = "Choose an mbox file, a mailbox exported from Apple Mail, or a folder of mailboxes"
+        panel.message = "Choose an mbox file, a Google Takeout .zip or .tgz, a mailbox exported from Apple Mail, or a folder of mailboxes"
         panel.canChooseDirectories = true   // Apple Mail exports a Name.mbox folder
         panel.allowsMultipleSelection = true
         if panel.runModal() == .OK, !panel.urls.isEmpty { open(panel.urls) }
@@ -51,6 +51,7 @@ final class Workspace {
 
     /// The open model showing this mailbox, or the folder it belongs to.
     func model(for url: URL) -> AppModel? {
+        let url = Archive.isArchive(url) ? (Archive.unpacked(url) ?? url) : url   // a Takeout .zip opened again
         let path = url.standardizedFileURL.path
         let inside = Set(MailboxSource.mailboxes(in: url).map(\.standardizedFileURL.path))   // a folder opened again
         return models.first { m in
@@ -82,6 +83,19 @@ final class Workspace {
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         close(m)   // first, so no index task writes the files again
         IndexStore.delete(of: urls)
+    }
+
+    /// Settings › Stored on This Mac (S-130): one mailbox's index by the path it was made from. An open mailbox goes
+    /// through `deleteIndex(of:)` (it closes first); a closed one asks here.
+    func deleteIndex(path: String, name: String, size: String) {
+        if let m = models.first(where: { $0.file?.url.path == path }) { return deleteIndex(of: m) }
+        let alert = NSAlert()
+        alert.messageText = "Delete the index of “\(name)”?"
+        alert.informativeText = "Its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index."
+        alert.addButton(withTitle: "Delete Index").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        IndexStore.delete(path: path)
     }
 
     func select(_ index: Int) {

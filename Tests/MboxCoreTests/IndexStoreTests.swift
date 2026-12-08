@@ -204,3 +204,23 @@ import Testing
     #expect(link.scheme == "mboxviewer" && link.host == "open")
     #expect(link.queryItems == [URLQueryItem(name: "path", value: "/m/My mail.mbox"), URLQueryItem(name: "id", value: "0")])
 }
+
+@Test func storedListsEachMailboxAndDeletesOne() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("st-\(UUID())")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    for (base, n) in [("aaa", 300), ("bbb", 100)] {
+        try Data(count: n).write(to: dir.appendingPathComponent(base + ".index"))
+        try Data(count: n).write(to: dir.appendingPathComponent(base + ".body"))
+    }
+    IndexStore.record("/m/a.mbox", base: "aaa", in: dir)
+    IndexStore.record("/m/b.mbox", base: "bbb", in: dir)
+    IndexStore.record("/m/b-moved.mbox", base: "bbb", in: dir)   // one index, two paths
+    #expect(IndexStore.stored(in: dir) == [.init(path: "/m/a.mbox", bytes: 600), .init(path: "/m/b-moved.mbox", bytes: 200),
+                                           .init(path: "/m/b.mbox", bytes: 200)])
+    IndexStore.delete(path: "/m/b.mbox", in: dir)   // still used by the moved path: files stay
+    #expect(IndexStore.stored(in: dir).map(\.path) == ["/m/a.mbox", "/m/b-moved.mbox"])
+    IndexStore.delete(path: "/m/a.mbox", in: dir)
+    #expect(IndexStore.stored(in: dir).map(\.path) == ["/m/b-moved.mbox"])
+    #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("aaa.index").path))
+}

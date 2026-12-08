@@ -228,3 +228,44 @@ Rule: a cache file several processes may write gets a unique temp name and an at
   `transform:none`; print/PDF force width, max-width, margin, padding. Tags stay: dropping `<body>` would lose the body
   class that 1,069 emails' CSS needs.
 Rule: an email's `<html>`/`<body>` attributes land on the page root; pin every page layout property there with `!important`.
+
+## Attachments header cut off in a half-screen window (S-113)
+Symptom: at half-screen width the Attachments title read "ttachments" and the kind picker was clipped on the leading edge.
+Cause: the header row held a `.fixedSize()` segmented picker, a Spacer and Save All; its minimum width passed the pane's, so
+SwiftUI centred the too-wide row and it spilled past both edges.
+Fix: Save moved beside the title; the picker sits on its own row in `ViewThatFits` (segmented, else a menu).
+Rule: a row with `.fixedSize()` children in a resizable pane needs a `ViewThatFits` fallback; check it at the window's minimum width.
+
+## All Messages ignored after the Attachments page (S-114)
+Symptom: with a file selected in Attachments, clicking All Messages or a label in the sidebar kept the gallery.
+Cause: `selectedLabel`/`selectedYear` reset `showPeople`, which only leaves People; the Attachments page (added later as
+`page = .attachments`) was never left.
+Fix: both set `page = .mail`.
+Rule: when a Bool page flag becomes an enum, replace every `flag = false` with the enum's default case.
+
+## Gallery click felt slow (S-115)
+Symptom: clicking a file in Attachments took about half a second to select it.
+Cause: `.onTapGesture(count: 2)` before `.onTapGesture` makes SwiftUI wait the double-click interval before firing the single tap.
+Fix: one tap gesture; `NSApp.currentEvent?.clickCount == 2` opens Quick Look.
+Rule: never stack a count-2 tap gesture over a single tap on something people click to select; read `clickCount` instead.
+
+## Quick Find opened an email the list didn't show (S-119)
+Symptom: picking an email in ⌘K selected it and showed the preview, but the message list stayed where it was.
+Cause: the list mirrors `model.selection` (NSTableView `selectRowIndexes`, SwiftUI `List(selection:)`), and neither scrolls.
+Fix: the table calls `scrollRowToVisible` after a model-driven selection; the two-line list `scrollTo`s the single selected id.
+Rule: when code (not a click) sets a list's selection, scroll the row into view in the same place.
+
+## S-132 Toolbar buttons were tall narrow pills
+Symptom: on macOS 26+ the toolbar's glass buttons (even the system sidebar toggle) drew as tall ovals, not circles.
+Cause: `.controlSize(TextSize.controlSize(step))` sat on the NavigationSplitView, after `.toolbar`, so the toolbar and
+the split view's own sidebar toggle took `.regular` — narrower than the toolbar's default — while keeping its height.
+Fix: put the text size (`scaledFont`, `controlSize`) on the sidebar and detail columns, not on the split view.
+Rule: never set controlSize or fonts on the view that owns the window toolbar; set them on the columns inside it.
+
+## Quick Find's email sat at the list's edge, partly hidden (S-134)
+Symptom: after picking an email in ⌘K the row was selected, but the list stopped with it at the bottom edge, cut off.
+Cause: S-119 scrolled the least (`scrollRowToVisible`, `scrollTo(id)` with no anchor), and the snapshot check counted
+any overlap with `visibleRect` (which includes the part under the header) as visible.
+Fix: `AppModel.listReveal` names the opened row; the table and the two-line list center it once, then clear it. The
+check logs where the row sits (0.54 now, 0.96 before).
+Rule: check "in view" by position in the visible list, not by overlap with `visibleRect`.

@@ -126,19 +126,20 @@ struct FilterChips: View {
     }
 
     var senderChip: some View {
-        let current = value("from")
+        // person: (from or to, S-104) shows here too: Quick Find turns names into it (S-123)
+        let current = value("from").map { "From: \($0)" } ?? value("person").map { "Person: \($0)" }
         return Menu {
             if current != nil {
-                Button("Any Sender") { set(["from"], nil) }
+                Button("Any Sender") { set(["from", "person"], nil) }
                 Divider()
             }
             Section("Frequent in This List") {
                 ForEach(model.topSenders, id: \.addr) { s in
-                    Button("\(s.name) (\(s.count))") { set(["from"], "from:" + s.addr) }
+                    Button("\(s.name) (\(s.count))") { set(["from", "person"], "from:" + s.addr) }
                 }
             }
         } label: {
-            MenuLabel(title: current.map { "From: \($0)" } ?? "From")
+            MenuLabel(title: current ?? "From")
         }
         .chip(active: current != nil)
     }
@@ -215,21 +216,21 @@ struct MenuLabel: View {
     var body: some View {
         HStack(spacing: Space.xs) {
             if let icon { Image(systemName: icon) }
-            Text(title)
+            if !title.isEmpty { Text(title) }
             Image(systemName: "chevron.down").imageScale(.small).fontWeight(.semibold).accessibilityHidden(true)
         }
     }
 }
 
-/// People under the Search field while typing `from:`, `to:`, `cc:`, `bcc:` or `@`; picking one fills in the word.
+/// People under the Search field while typing `from:`, `to:`, `cc:`, `bcc:`, `person:` or `@`; picking one fills in the word.
 struct PeopleSuggestions: View {
     @Environment(AppModel.self) var model
 
     var body: some View {
         if let c = PeopleCompletion(model.searchText) {
-            ForEach(model.people.suggest(c.typed, role: c.role, byName: c.byName)) { p in
+            ForEach(model.people.suggest(c.typed, role: c.role, byName: c.byName, grouped: c.grouped)) { p in
                 let n = c.role == .sender ? p.sent : c.role == .recipient ? p.received : p.sent + p.received
-                let detail = "\(n) \(n == 1 ? "message" : "messages")"
+                let detail = "\(n) \(n == 1 ? "message" : "messages")" + (p.addresses.isEmpty ? "" : " · \(p.addresses.count) addresses")
                 VStack(alignment: .leading, spacing: 0) {
                     Text(p.name.isEmpty ? p.address : p.name).lineLimit(1)
                     Text(p.name.isEmpty ? detail : "\(p.address) · \(detail)").scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1)

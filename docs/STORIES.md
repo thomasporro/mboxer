@@ -1166,15 +1166,542 @@ Acceptance:
 - [snapshot] Reader, dark: cards lighter than the backdrop (about 31 on 16), with a hairline edge.
 Status: done (`Color.paneBackdrop` behind the panes; full hairline and a soft shadow on `.paneCard()`)
 
+## M15 Get everything out of an archive, and stay fast (research: `docs/research/after-m14.md`)
+
+Performance rule for every M15 story: measure on the 3.9 GB mailbox (21,181 messages) before and after, and add the
+numbers to `docs/PERF.md` (S-097). Budgets carried from M1/M4: no main-thread stall over 100 ms (PerfProbe `StallWatch`),
+search results within 300 ms of the last key (S-005), cached open ≤ 0.05 s (S-028), cold scan ≤ 5 s (4.6 s today), memory
+does not grow with attachment size (S-030). New background work runs at `.utility` priority or lower, is cancellable,
+and is cached by the index key so it never runs twice for the same mailbox. Features on macOS 26+ use `#available`; the
+app still targets macOS 14.
+
+### S-097 Know the speed before changing it
+As the developer, I run one command and get the mailbox's open, index and memory numbers, so every M15 story can show it
+made nothing slower.
+Acceptance:
+- [self] `MBOXVIEWER_PERF=open MboxViewer <file>` prints cold scan, cached open, body index, attachment-text index (time and
+  file size), peak and idle memory (`phys_footprint`), and the worst main-thread stall, then quits. Timings only, never content.
+- [self] `MBOXVIEWER_PERF=scroll` scrolls the list top to bottom and the People table, and prints worst and p95 stall.
+- [manual] First run on the 3.9 GB mailbox recorded as the baseline row in `docs/PERF.md` (date, commit, macOS, Mac).
+Status: done (`scripts/perf.sh <mailbox>`: release build, indexes in `MBOXVIEWER_INDEX_DIR` scratch folder, Spotlight off;
+  baseline in docs/PERF.md found three budget misses, now S-111)
+
+### S-111 Opening, scrolling and People meet the 100 ms budget
+As the user, the window never hitches when a mailbox finishes opening, when I scroll the list fast, or when I open People.
+Depends: S-097
+Acceptance:
+- [manual] Stall while opening and indexing ≤ 100 ms (baseline 208–229 ms): find what runs on the main thread in
+  `finishOpen` and move it off.
+- [manual] Open People ≤ 100 ms (baseline 295–346 ms).
+- [manual] Scroll list a page per frame: p95 ≤ 16 ms or the cause named in PERF.md (baseline p95 55 ms).
+- [manual] Cached open to list shown: measured parts named in PERF.md, and ≤ 0.25 s (baseline 0.46 s).
+- [manual] `scripts/perf.sh` row added; no other measure worse.
+Status: todo (probe fixed and flick scrolling meets budget; open stall 222–241 ms and People 153–165 ms are first-time
+  AppKit/SwiftUI layout, not our code: see PERF.md "S-111 probe fixes" for the trace and what to try next)
+
+### S-098 Open a Google Takeout .zip, .tgz or .mbox.gz without unpacking it
+As the user, I drop the Takeout archive Google gave me onto the window and read my mail, without unpacking it in Finder first.
+Screens: indexing, list
+Acceptance:
+- [unit] A .zip's mbox entries are listed from the central directory; a .tgz's from its tar headers; each entry opens as a
+  mailbox (a Takeout with several .mbox files opens like a folder, S-057).
+- [unit] A stored (uncompressed) zip entry is memory-mapped at its offset, with no copy. A compressed entry is
+  decompressed once, streamed in 1 MB blocks, to a cache file named by the index key; Delete Cache (S-089) removes it.
+- [self] Indexing shows "Unpacking Takeout 42%" with Cancel; cancelling deletes the partial cache file.
+- [manual] 3.9 GB mailbox zipped: unpack time (target ≥ 300 MB/s on Apple silicon), memory during unpack stays under
+  +100 MB, second open is a cached open (≤ 0.05 s). Disk used by the cache shown in Settings › General next to Delete Cache.
+- [unit] Zip64 (Takeouts over 4 GB), a damaged archive, and an archive with no mbox inside each give a clear message, not a crash.
+Status: done (MboxCore `Archive`: zip with Zip64, tgz with pax/GNU names, gz; unpacked once into `Indexes/Unpacked/<size-date-name>`,
+  then opened as a folder. Stored zip entries are copied, not mapped in place: Takeout deflates them. 3.9 GB zipped (2.3 GB):
+  unpack 14.3 s (273 MB/s, under the 300 target), memory peak 59 MB; reopen is a cached open. Snapshot `unpacking`.
+  Delete Cache and 90-day cleanup remove unpacked copies; Settings' cache size includes them.)
+
+### S-099 Search the words in photos and scanned PDFs
+As the user, searching "IKEA" finds the receipt someone sent me as a phone photo or a scanned PDF.
+Screens: search, reader
+Acceptance:
+- [unit] Image attachments (JPEG, PNG, HEIC, TIFF) and PDF pages with no text layer are read with Vision text recognition
+  (`VNRecognizeTextRequest` on macOS 14, `RecognizeDocumentsRequest` on 26+); the text goes into its own file `.ocr`
+  beside `.atts` and is searched by plain words and `attachment:`.
+- [unit] Images under 200 px on their short side (logos, spacers, signatures) are skipped; larger images are downsampled to
+  at most 2,048 px before recognition; image-only PDFs stop after 20 pages per file.
+- [self] Text recognition starts after the attachment-text index, at `.utility` priority, at most half the cores, and
+  shows "Reading text in images 42%"; it pauses when Low Power Mode is on and resumes where it stopped.
+- [manual] 3.9 GB mailbox: total time, images per second, `.ocr` size, peak memory (target under +300 MB), and typing
+  "fattura" while it runs still meets S-005 (results within 300 ms, no stall over 100 ms). Recorded in PERF.md.
+- [self] Settings › Privacy (or General) has "Recognise text in images" (on by default); turning it off stops the work and
+  deletes `.ocr`.
+- [unit] Same row snippet and attachment chip marking as S-074 when the match is in recognised text.
+Status: done (MboxCore `ImageText` + `.ocr` index, after `.atts`; a quarter of the cores (as fast as half: the Neural Engine
+  is the limit); resumes from its last 32 messages; Low Power Mode pauses it; Settings › Privacy "Find words in photos and
+  scans" turns it off and deletes the text; CLI and MCP search it. 3.9 GB: 203 s, `.ocr` 1.6 MB. Over target: memory
+  +230–590 MB while it runs. Not done: RecognizeDocumentsRequest on macOS 26 (VNRecognizeTextRequest everywhere), and
+  the reader's attachment chip marking for words found only in a picture. Numbers in PERF.md.)
+
+### S-100 Browse every photo and document in one gallery
+As the user, I choose Attachments in the sidebar and see a grid of every image and document in my open mailboxes, newest
+first; double-clicking one opens its email.
+Screens: gallery (new snapshot page, light and dark)
+Acceptance:
+- [unit] The grid lists attachments from the index (name, type, size, message, date, sender), without reading the mailbox;
+  index format bumps once if size or type is missing.
+- [unit] The same file sent many times shows once: candidates grouped by (size, name), content hashed only on a collision.
+- [snap] Filters: kind (Photos, Documents, Other), person (the people picker, S-037), year (the year sidebar, S-058).
+- [unit] Thumbnails come from `CGImageSourceCreateThumbnailAtIndex` at the cell's pixel size (QuickLook thumbnails for
+  PDF and Office), decoded off the main thread from mapped slices, started per visible cell, cancelled off screen,
+  at most 6 at once, kept in a cache capped at 64 MB.
+- [manual] 3.9 GB mailbox: first thumbnails within 300 ms of opening the page; scroll the whole grid with no stall over
+  100 ms and p95 under 16 ms (S-097 scroll probe); memory after the full scroll under +200 MB of the list's.
+- [self] Space shows Quick Look of the selected item; Return or double-click opens the email in the reader.
+Status: done. Year, person and search filters come from the sidebar and search field (the grid shows the attachments of
+the listed emails). Office files show their file icon, not a QuickLook thumbnail. 3 decodes at once, cache 24 MB.
+Memory after the full grid +130–210 MB (noisy, levels off on a second pass); see docs/PERF.md.
+
+### S-101 Save chosen photos and documents to a folder
+As the user, I select some (or all, ⌘A) gallery items and choose Save to Folder… to copy them out at once.
+Screens: gallery
+Depends: S-100
+Acceptance:
+- [unit] Files are written from mapped slices off the main thread (S-029); names that clash get " 2", " 3"; each file's
+  date is set to its email's date so Photos and Finder sort them right.
+- [manual] Save every photo of the 3.9 GB mailbox: progress with Cancel, no stall over 100 ms, memory flat while writing.
+Status: done
+
+### S-102 One person, many addresses
+As the user, People shows one row per person even when they wrote from several addresses, and the row opens to list each
+address with its own count.
+Screens: people
+Acceptance:
+- [unit] Addresses group into one person when they share a normalised display name; role and shared addresses
+  (`info@`, `noreply@`, `support@`, or an address used under 3+ different names) never group. Pure function in MboxCore with tests.
+- [snap] A grouped row shows the person's total and opens to its addresses with their counts; clicking one address shows
+  only that address's mail (`from:addr OR to:addr`, unchanged).
+- [unit] Grouping runs inside the people index build, off the main thread; build time on the 3.9 GB mailbox grows by
+  under 10 %.
+- [manual] Opening People: no stall over 100 ms (today one 105 ms stall, S-090).
+Status: done. Opening People still stalls 129 ms once (first layout, tracked in S-111); grouping adds 4 ms.
+
+### S-103 Fix a wrong grouping by hand
+As the user, I right-click an address and choose Split into Own Person, or drag one person onto another to merge them.
+Screens: people
+Depends: S-102
+Acceptance:
+- [unit] Fixes are saved in a small JSON sidecar beside the index (keyed like the index), never in the mailbox; they
+  survive a reindex and apply to every open mailbox.
+- [unit] A fix updates counts without rebuilding the people index (only the affected rows change).
+- [self] Undo (⌘Z) reverses the last split or merge.
+Status: done. One `people.json` in the index folder (never pruned) holds every fix, for all mailboxes. Merge also works
+from the keyboard: select several rows, then Merge N People in the context menu.
+
+### S-104 Search all of one person's mail with `person:`
+As the user, I type `person:"Mario Rossi"` (or pick a person in the people picker) and see mail from and to every one of
+their addresses; `from:` stays a literal address search.
+Screens: search
+Depends: S-102
+Acceptance:
+- [unit] `person:` expands to the person's addresses before filtering; `from:`, `to:` behave as today.
+- [unit] The CLI and MCP accept `person:` the same way; `mbox people` lists grouped persons with their addresses.
+- [manual] Typing `person:mario` meets S-005 (results within 300 ms, no stall over 100 ms).
+Status: done. Results 256–317 ms, as `@mario`; the per-key stalls over 100 ms predate M15 (S-111). A name matching
+more than 20 people (half typed) searches names like `@`, so typing stays fast.
+
+### S-105 See whether an email's sender was verified
+As the user, the reader's header shows whether the email passed SPF, DKIM and DMARC when Google received it, in plain words.
+Screens: trust (new snapshot page)
+Acceptance:
+- [unit] Results come from the email's own `Authentication-Results` (and `ARC-Authentication-Results`) headers, from the
+  receiving server nearest the archive; nothing is checked over the network. Pure parser in MboxCore with real-world fixtures.
+- [snap] Passing mail: "Verified: signed by paypal.com". Failing: "⚠ Sender not verified" with which check failed.
+  No results recorded: nothing shown.
+- [unit] Parsed only for the message shown in the reader; list scrolling and the index are untouched (no index change).
+Status: done. Snapshot pages `trust` and `trust-warn`. A result of only none/neutral shows nothing.
+
+### S-106 See the route an email took
+As the user, I open "Delivery" under the sender header and see the servers the email passed through, with times and the
+delay between them.
+Screens: trust
+Depends: S-105
+Acceptance:
+- [unit] `Received:` headers are parsed oldest first into host, time and TLS when stated; unparseable lines are shown raw.
+- [snap] A delay over 1 hour, or a time running backwards, is marked.
+- [unit] Built only when the section opens (lazy), from the already-mapped header bytes.
+Status: done. Built with the reader card, not when the section opens: parsing verdict and route takes 0.23 ms per
+email (debug), so laziness would buy nothing.
+
+### S-107 Know the search looked at every email
+As the user, after a search the list says "Searched 21,181 of 21,181 emails" (and how many could not be read), so "no
+results" means the mail is not there.
+Screens: search, search-none
+Acceptance:
+- [snap] The line names unreadable emails (S-032) and any index still building ("attachments not yet included").
+- [unit] Counts come from numbers the model already holds; no extra pass over messages.
+Status: done. Under the count while results show, and in No Results.
+
+### S-108 Summarise a conversation on this Mac
+As the user, I choose Summarise (toolbar or Message menu) and read a few lines about the conversation above the first email.
+Screens: summary (new snapshot page, with a canned summary)
+Acceptance:
+- [unit] Hidden unless macOS 26+ and `SystemLanguageModel.default` is available; when Apple Intelligence is off the menu
+  item explains why. No network use (Private Cloud Compute and cloud models are not used).
+- [unit] The conversation is trimmed to the model's context (`tokenCount`, quoted replies and signatures dropped first);
+  longer threads are summarised in chunks, then merged.
+- [self] Text streams in; changing the selection cancels it; a guardrail refusal says "This conversation can't be summarised".
+- [manual] 10 real conversations: time to first words (target ≤ 2 s) and to the end, memory while the model runs; no stall
+  over 100 ms. Recorded in PERF.md.
+- [unit] The summary is cached per conversation for the session; nothing is written to disk.
+Status: done. Message › Summarise (⌃⌘S); snapshot page `summary`. Token counts need macOS 26.4; 26.0–26.3 estimate
+from bytes. Long threads (40 emails) take ~21 s to first words because their parts are summarised first.
+
+### S-109 Ask the archive a question
+As the user, I type a question ("when did the plumber send the quote?") in Ask and get an answer that links the emails it
+used.
+Screens: ask (new snapshot page, with a canned answer)
+Depends: S-104, S-108
+Acceptance:
+- [unit] The model turns the question into a `@Generable` filter (people, dates, words, labels, has attachment); a Tool
+  runs it through the existing `SearchQuery` engine and returns at most 20 headers and snippets; the answer cites them.
+- [self] The filter used is shown as an ordinary search ("Show these emails" runs it), so the user can check it.
+- [manual] 10 real questions compared with a hand search: right emails found, time to answer, refusal rate. Each tool call
+  meets S-005's 300 ms.
+- [unit] Same availability gate and no-network rule as S-108.
+Status: done. Message › Ask About Your Mail… (⌃⌘A); snapshot page `ask`. The filter runs as its own step, not as a
+model Tool: one round trip less, and the search shown is exactly the one run. When it finds nothing it drops dates, then
+"has attachment", then words. Whether the answers are right needs the user's own questions ([manual]).
+
+### S-110 Find out whether Gmail's categories are enough
+As the developer, I count how much of the 3.9 GB mailbox carries Gmail category labels (`Categoria: …`), to decide between
+showing them in the sidebar and building a classifier.
+Acceptance:
+- [manual] `mbox` count of messages per category vs Inbox mail without one, recorded in the research file.
+- [manual] If ≥ 90 % of Inbox mail has a category: a follow-up story adds a Categories group to the sidebar using the
+  existing `category:` operator. Otherwise a classifier goes to Later with the numbers.
+Status: done. 99.9 % of Inbox mail has a category (docs/research/after-m14.md); the sidebar already has the Categories
+group, so no follow-up story and no classifier.
+
+## M16 Polish from daily use of M15 (user feedback, 2026-12-08)
+
+Same performance rule as M15: measure on the 3.9 GB mailbox, numbers in `docs/PERF.md`, no main-thread stall over
+100 ms. Apple Intelligence features show only where `Summarise.state` is enabled; elsewhere nothing of them is visible.
+
+### S-112 Turn on the Attachments page when I want it
+As the user, the Attachments page does no work until I ask for it, and tells me how to turn it on.
+Screens: gallery-off, gallery, settings
+Acceptance:
+- [snap] With the new setting "Show attachments gallery" off (the default), Attachments shows an empty state: what the
+  page does, and a "Turn On in Settings…" button.
+- [self] The button opens Settings on the tab that holds the toggle, with the toggle highlighted (`SettingsRequest`).
+- [self] While off, no gallery list, thumbnails or text recognition run (`galleryItems` stays nil, no OCR progress).
+- [unit] "Read text in images" sits under it and is disabled while the gallery is off.
+- [manual] Turning it on fills the page without reopening the mailbox; first thumbnail ≤ 100 ms after the list shows.
+Status: done (Settings › Privacy › Attachments; text in photos needs the gallery on, so OCR no longer runs unasked.
+  Snapshot `gallery-off`; first thumbnail unchanged, S-100)
+
+### S-113 The Attachments page fits a half-screen window
+As the user, I put the window on half the screen and the Attachments page is still whole.
+Screens: gallery-narrow
+Acceptance:
+- [snap] At the window's minimum width the title, file count and kind picker are fully visible; the grid uses fewer
+  columns instead of overflowing to the leading edge.
+- [manual] Resizing from full to half width: no stall over 100 ms.
+Status: done (Save beside the title, kind picker on its own row, a menu when segments do not fit; cause was a fixed-size
+  header row wider than the pane, centred, so both edges spilled. Snapshot `gallery-narrow`. Resize stall not measured.)
+
+### S-114 Leave Attachments from the sidebar in one click
+As the user, I select a file in Attachments, click All Messages, and the message list shows.
+Acceptance:
+- [self] Selecting a gallery item, then a mailbox, label or category in the sidebar, shows the list for it (today the
+  click is ignored until another page is picked).
+- [self] Same for People → any sidebar row.
+Status: done (a label or year now sets `page = .mail`; it only left People before)
+
+### S-115 Move through files with the arrow keys, like Finder
+As the user, I click a file, press Space, and use the arrow keys to look at the next ones while the preview stays open.
+Acceptance:
+- [self] Arrow keys move the gallery selection by one cell (left/right) or one row (up/down), with Quick Look open or
+  closed; the preview follows the selection.
+- [manual] A click selects the cell on mouse-down, with no visible delay (≤ 16 ms to the selection ring); measure the
+  click-to-ring time before and after.
+- [manual] Holding an arrow key moves through 600+ files with no stall over 100 ms.
+Status: done (arrows in the grid and, through a key monitor, in Quick Look's panel; probe `MBOXVIEWER_PERF=gallery`
+  checks 20 presses. The click waited for the double-click time; numbers in PERF.md)
+
+### S-116 See who signed an email at a glance, and the details on click
+As the user, a small badge next to the sender says Verified or Not verified; clicking it shows the checks and the route.
+Screens: trust, trust-warn
+Acceptance:
+- [snap] The badge sits on the sender line, after the address, in the same style as other pills; no separate line under
+  the recipients (today misaligned with To/Cc).
+- [snap] Clicking it opens a panel: the verdict and signer first, then each check (SPF, DKIM, DMARC) with its result,
+  then Delivery as a list where each hop shows the server name on one line (long names truncate in the middle, full name
+  on hover), the time and the delay; odd delays stand out.
+- [self] The panel closes with Escape or a second click; Snapshot opens it on the `trust` page.
+- [manual] Reader render time per email unchanged (S-105: 0.23 ms).
+Status: done (a label for a hidden checkbox, so no page script; Escape closes it from ReaderView's isolated script.
+  Panel aligned with the To/Cc labels; long servers cut in the middle; under 200 px the badge keeps only its icon.
+  `Trust.checks` unit-tested; parse cost unchanged (`trustParsingIsCheap`). Escape not checked in a test.)
+
+### S-117 Ask, search and act from one box with ⌘K
+As the user, I press ⌘K, type, and pick with the arrow keys what to do: open an email, search, filter, or ask.
+Screens: command, command-ask
+Acceptance:
+- [snap] ⌘K opens a centred panel over the window, in the system's look (glass, large field, no sheet chrome). Escape
+  closes it.
+- [snap] Typing lists, in this order: matching emails (up to 8, sender, subject, date), "Search for “…”", "Show only
+  these emails" (applies the filter), and, when Apple Intelligence is on, "Ask “…”".
+- [self] ↑/↓ moves the highlight, Return runs it: on an email it opens that email in the reader without changing the
+  list's filter; Search puts the text in the search field; Ask shows the answer and its numbered sources in the panel,
+  each source opens with Return.
+- [manual] Results in the panel within 300 ms of the last key on the 3.9 GB mailbox; no main-thread stall over 100 ms.
+- [self] The old Ask sheet is gone; Message › Ask About Your Mail… (⌃⌘A) opens ⌘K with Ask selected.
+Status: done (named Quick Find: Edit › Quick Find… ⌘K; panel over the window with glass on macOS 26. Emails first,
+  then Search and Ask (Ask first when no email matches or from ⌃⌘A). An email opens in the reader; the list keeps its
+  search unless the email isn't in it, then shows All Messages. Ask sheet deleted. Snapshot pages `quick-find` (also
+  checks ↓ reaches the panel) and `quick-find-ask`. Search median 44 ms, worst 253 ms + 120 ms pause: see PERF.md)
+
+### S-118 Summarise or ask about the conversation from its header
+As the user, I see Summarise and Ask buttons on the conversation header, and the summary reads as part of the thread.
+Screens: summary
+Depends: S-117
+Acceptance:
+- [snap] With Apple Intelligence on, the conversation header shows Summarise and Ask buttons; off, neither shows.
+- [snap] The summary appears as a card inside the reader, under the conversation title, in the same card style as the
+  emails, with a close button; not a grey bar above the page.
+- [self] Ask opens ⌘K limited to this conversation's emails ("Ask about this conversation").
+- [manual] First words of the summary within 2 s for a 10-email thread (S-108).
+Status: done (Summarise and Ask… capsules in the floating header, disabled with the reason when Apple Intelligence is
+  off; the summary sits inside the header card under the title, so the page moves down with it. Ask… opens Quick Find
+  scoped to the conversation: no search, the model reads those emails (newest 20). Summary timing unchanged (S-108).
+  Scoped Ask not run in a probe.)
+
+## M17 Polish from daily use of M16 (user feedback, 2026-12-08)
+
+Same performance rule as M15: measure on the 3.9 GB mailbox, numbers in `docs/PERF.md`, no main-thread stall over 100 ms.
+
+### S-119 The list scrolls to the email Quick Find opened
+As the user, I pick an email in ⌘K and the message list shows it selected, scrolled into view.
+Acceptance:
+- [self] After `openEmail`, the list's selected row is visible (snapshot page `quick-find-open` logs the row's visibility).
+- [manual] Works when the list had to switch to All Messages first, and with conversations grouped.
+Status: done
+
+### S-120 Words in photos start reading as soon as I turn them on
+As the user, I turn on the gallery (or Find words in photos and scans) and the app starts reading photos right away,
+with the small "Reading text in images N%" bar, without reopening the mailbox.
+Acceptance:
+- [self] Turning either setting on, with the gallery on and the text indexes ready, starts image text for every open
+  mailbox; progress shows in the status pill; a saved result loads instead of reading again.
+- [self] Turning either off stops it (as today).
+- [manual] No main-thread stall over 100 ms when toggling on the 3.9 GB mailbox.
+Status: done
+
+### S-121 Turn off Apple Intelligence features
+As the user, I can hide Summarise, Ask and the Ask row in Quick Find, even on a Mac where Apple Intelligence works.
+Screens: settings
+Acceptance:
+- [snap] Settings has "Use Apple Intelligence" (on by default where available, absent where the Mac can't run it),
+  with a footer saying what it adds and that it runs on this Mac.
+- [self] Off: the Message menu items, the header's Summarise and Ask, and Quick Find's Ask row are gone; Quick Find
+  still finds emails and searches.
+Status: done
+
+### S-122 Ask about a conversation inside the conversation
+As the user, I press Ask… on a conversation and type my question right there in its header; the answer and its
+numbered sources show under it, like the summary.
+Screens: conversation-ask
+Depends: S-121
+Acceptance:
+- [snap] Ask… opens a field in the conversation header; Return asks; the answer streams in below with citations
+  [1] linking to the emails of the thread (clicking one scrolls the page to that email's card, or selects it).
+- [self] ⌘K never shows "Ask about this conversation" any more; it is mailbox-wide only.
+- [self] Escape or the close button hides the question and answer; another conversation clears them.
+Status: done
+
+### S-123 Quick Find's search becomes filters
+As the user, I type "anna last month pdf" in ⌘K, choose Search, and the list's filter chips show From: Anna, the
+date, and Has attachment, with any other words searched as words.
+Screens: quick-find
+Acceptance:
+- [unit] MboxCore `SearchIntent.parse(_:people:now:)` turns known people (by name or address) into `person:`, dates
+  ("today", "yesterday", "last week/month/year", "this month", a year, a month name, "since March", "before 2020") into
+  `after:`/`before:`, and "attachment", "pdf", "photo", "allegato" into `has:attachment`; Italian and English words;
+  everything else stays a word; text that already has operators is left alone.
+- [self] The Search row shows the query it will run ("Search: person:"Anna Rossi" after:2026/11/01 …"); Return puts it
+  in the search field and the chips reflect it.
+- [manual] With Apple Intelligence on, a full question ("emails from the plumber about the quote") uses the planner;
+  shown before running. Parsing ≤ 5 ms per keystroke on the 3.9 GB mailbox's people.
+Status: done
+
+### S-124 Check the sender again online
+As the user, I turn on an online check in Settings and every email I open has its signature verified again now,
+not only as the receiving server recorded it.
+Screens: trust, settings
+Acceptance:
+- [snap] Settings › Privacy: "Check senders online" (off by default), footer: the sender's domain sees a DNS lookup.
+- [snap] Off: the sender panel ends with "To check this email's signature again online, turn on Check senders online
+  in Settings." linking to Settings with the toggle highlighted.
+- [unit] DKIM: relaxed and simple canonicalisation, rsa-sha256, the `bh` body hash and the header signature, verified
+  against RFC 6376's example and a fixture signed with a test key (no network in tests).
+- [self] On: the panel shows "Checked again online: signature valid (key from example.com)", or "signature no longer
+  checkable: example.com retired its key" when the selector's record is missing, or "signature doesn't match" in orange;
+  plus the domain's DMARC policy (none, quarantine, reject).
+- [manual] DNS lookups off the main thread, 3 s timeout, cached per domain/selector for the session; reader shows the
+  email immediately and fills the result in; no stall over 100 ms.
+Status: done
+
+## M18 Quick Find follows the list (user feedback, 2026-12-08)
+
+Same performance rule as M15: measure on the 3.9 GB mailbox, numbers in `docs/PERF.md`, no main-thread stall over 100 ms.
+
+### S-125 Quick Find lists conversations when the list does
+As the user, with Show: Conversations on, I type in ⌘K and see one row per conversation that has a match, not one per
+email, so the results look like my list.
+Screens: quick-find-threads
+Acceptance:
+- [self] With `groupThreads` on, the email rows are distinct conversations (no two rows share a thread); each row is the
+  conversation's newest matching email and shows the conversation's message count, like the list's thread badge.
+- [self] With `groupThreads` off, rows stay one per email (as today).
+- [self] Opening a row selects that conversation in the list and the reader shows the whole thread.
+- [manual] 8 rows within the S-117 budget (300 ms after the last key) on the 3.9 GB mailbox; no stall over 100 ms.
+Status: done
+
+### S-126 Opening an email from Quick Find highlights what I searched
+As the user, I type words in ⌘K and press Return on an email: the reader shows it with those words highlighted, as a
+search in the field does, while the list keeps its own search.
+Screens: quick-find-highlight
+Acceptance:
+- [snap] The opened email's body has the typed words marked (same `mark.mbv-hit` style as a list search); filter words
+  (`person:`, dates, `has:attachment`) are not highlighted.
+- [self] The list's search field is unchanged; selecting another email in the list, or typing a search, drops the
+  Quick Find highlight.
+- [manual] Works for a conversation row too: the words are marked in every card that has them.
+Status: done
+
+### S-127 Quick Find completes people like the Search field
+As the user, I type `@an` (or `from:`, `to:`, `cc:`, `bcc:`, `person:`) in ⌘K and pick the person from the list, as under
+the Search field; the typed operators then search as typed.
+Screens: quick-find-people
+Acceptance:
+- [self] While a person word is being typed, up to 5 people (same `PeopleCompletion` and `People.suggest` as the field)
+  lead the rows; Return or Tab on one fills in `@"Anna Rossi" ` and keeps the panel open.
+- [unit] `SearchIntent.parse` leaves text with `@word` or `-word` alone.
+Status: done
+
+## M19 Housekeeping (user feedback, 2026-12-08)
+
+### S-128 Clear every filter with one button
+As the user, I click Clear beside the filter chips (or press ⌥⌘L) and the list shows every email of the mailbox again.
+Screens: search
+Acceptance:
+- [snap] With a search, a chip on or a year picked, a Clear button sits at the end of the chips row, pinned outside
+  the scrolling chips; it is absent when nothing filters the list.
+- [self] Clear (and Edit › Clear Filters, ⌥⌘L) empties the search and the year; the mailbox and label stay.
+Status: done
+
+### S-129 About MboxViewer says who made it and which build it is
+As the user, I open Settings › About (or MboxViewer › About MboxViewer) and see the version, build date and commit,
+the maker and the copyright.
+Screens: settings (About)
+Acceptance:
+- [snap] Settings › About: icon, name, version; rows for Build (date · commit), Made by, Runs on, Reads; copyright.
+- [self] `build.sh` writes the copyright, build date and commit into Info.plist; the standard About panel shows the
+  copyright.
+Status: done
+
+### S-130 Delete one mailbox's index from Settings
+As the user, I open Settings › Privacy › Stored on This Mac and see each mailbox with an index on this Mac, its size,
+and a Delete button, so I can free space one mailbox at a time.
+Screens: settings (Privacy)
+Acceptance:
+- [unit] `IndexStore.stored()` lists each mailbox path with the bytes of its index files; `delete(path:)` removes that
+  mailbox's files and manifest entry, and keeps an index another path still uses.
+- [self] Deleting the index of an open mailbox asks, closes it first (as the sidebar's Delete Index… does); a closed
+  one asks, then deletes. The list and total refresh.
+Status: done
+
+### S-131 Clear sits with Save Search and sort, in Liquid Glass
+As the user, I find Clear next to Save Search… and the sort menu above the list, all three as glass capsules like the
+filter chips, so Clear never covers a chip.
+Screens: search, list
+Acceptance:
+- [snap] Clear (when anything filters), Save Search… (when it can save) and sort sit in the list header; the chips row has
+  no overlay.
+- [snap] When the list column is too narrow for their words, the three show icons only; the title keeps its width.
+Status: done
+
+### S-132 Round glass toolbar buttons
+As the user, I see the toolbar buttons (sidebar, Open Mailbox…, Export, attachments, images) as round Liquid Glass
+buttons, not tall narrow pills.
+Screens: search, list
+Acceptance:
+- [snap] Each one-icon toolbar button is a circle; Export (icon and arrow) is a capsule. The app's text size still sets
+  the sidebar, list and reader, not the toolbar.
+Status: done
+
+### S-133 About links to the author and the repository, with its stars
+As the user, I open Settings › About and click the author's name to open their GitHub profile, and see the source
+code's GitHub link with how many stars the repository has.
+Screens: settings (About)
+Acceptance:
+- [snap] "Made by Thomas Porro" is a link to github.com/thomasporro; "Source code" shows ★ N and a GitHub link to
+  github.com/thomasporro/mbox-viewer. Searching Settings for "GitHub" or "stars" finds them.
+- [manual] The star count comes from GitHub's public API when About opens; while the repo is private or offline the
+  count is hidden and the link stays. The footer says the page asks GitHub.
+Status: done
+
+### S-134 Quick Find centers the email it opens in the list
+As the user, I pick an email or conversation in Quick Find and the list scrolls it to the middle, fully in view.
+Screens: quick-find-open
+Acceptance:
+- [self] On the 3.9 GB mailbox, opening the email two thirds down puts its row in the middle of the list (0.54 of the
+  visible list; 0.96, at the bottom edge, before), with conversations grouped or not.
+- [manual] Clicking a row or moving with the arrow keys doesn't recenter the list.
+Status: done
+
+### S-135 See and change keyboard shortcuts in Settings
+As the user, I open Settings › Shortcuts (or Help › Keyboard Shortcuts, ⌘/) to see every shortcut by menu, search
+them, and give a command my own keys.
+Screens: settings (Shortcuts)
+Acceptance:
+- [snap] Shortcuts lists the menu commands under File, Edit, View, Message, Window and Help, and the keys outside the
+  menus (Quick Find, list, attachments) with where they work. A search field at the top filters by name, menu or keys
+  ("cmd k" finds Quick Find… only).
+- [self] All 27 standard shortcuts parse and read back the same, none clash; remapping Clear Filters to ⌃⌘J changes
+  the menu and a ⌃⌘J key press runs it, without relaunching.
+- [manual] Click a shortcut, press new keys (⌘, ⌥ or ⌃ needed); ⌫ removes it, ⎋ cancels. A changed row has a restore
+  button; two commands on the same keys show "Also …"; Restore Defaults puts every shortcut back.
+Status: done
+
+### S-136 Room below the Shortcuts search field
+As the user, I see a clear gap under the Shortcuts search field, and rows scrolling up pass under a solid band, not
+behind the field.
+Screens: settings (Shortcuts)
+Acceptance:
+- [snap] 12 pt (Space.md) between the field and the first section; scrolled, no row shows between the field and the
+  band's edge, light and dark.
+Status: done
+
+### S-137 Shortcuts drawn as separate keys
+As the user, I read each shortcut as separate keys (⌥ ⌘ L), not one squeezed string.
+Screens: settings (Shortcuts)
+Acceptance:
+- [snap] Every shortcut on the Shortcuts page shows one keycap per modifier and one for the key, spaced apart, in the
+  change buttons and the keys outside the menus; VoiceOver reads the shortcut as one label.
+Status: done
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
 - Local tags and notes in a file beside the mailbox: three leaders have them, but they change the read-only brief; waiting on the user.
 - Wildcards and searching any header: few people ask for them.
 - Repairing a damaged mbox: S-064 already reads past one broken email.
+- Photos inside .zip attachments in the gallery (S-100's leftover).
+- Maildir folders; header statistics (domains, lists, mail clients); App Intents entities for Shortcuts (research after-m14).
+- Search by meaning (vector embeddings): prototype after S-109; ~22 min and 205–410 MB to build for 200k emails [M].
 
 ## Dropped
 - Sending, replying, editing mail: brief says read-only viewer.
 - Accounts, sync, sharing: no network by design.
 - Upload to Outlook, PST export: out of scope in brief.
+- Opening PST or MSG files: out of scope in brief (after-m14).
+- Cloud or Private Cloud Compute models for S-108/S-109: they break the no-network rule.
 - Password lock and portable app: macOS FileVault and the user's own folders cover it.

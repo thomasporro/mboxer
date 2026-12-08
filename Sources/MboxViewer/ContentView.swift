@@ -23,15 +23,18 @@ struct ContentView: View {
         NavigationSplitView {
             Sidebar()
                 .environment(\.sidebarRowSize, TextSize.sidebarRowSize(textStep))   // the sidebar's own native sizes
+                .scaledFont(.body)
+                .controlSize(TextSize.controlSize(textStep))
                 .navigationSplitViewColumnWidth(min: 180, ideal: 230)
         } detail: {
             detail.id(ObjectIdentifier(model))   // each mailbox gets a fresh list and reader: message ids repeat across mailboxes
+                .scaledFont(.body)   // the app's text size (S-080) for every view without its own style
+                .controlSize(TextSize.controlSize(textStep))
         }
+        // text size goes on the columns, not the split view: the toolbar keeps the system's size and round glass (S-132)
         .navigationTitle(model.file == nil ? "MboxViewer" : model.mailboxName)
         .navigationSubtitle(model.source?.subtitle ?? "")   // where the mailbox came from (S-041)
         .toolbar { toolbarItems }
-        .scaledFont(.body)   // the app's text size (S-080) for every view without its own style
-        .controlSize(TextSize.controlSize(textStep))
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
             guard !files.isEmpty else { return false }
@@ -62,6 +65,7 @@ struct ContentView: View {
         }
         .quickLookPreview($model.previewURL)
         .sheet(item: $model.savedSearchSheet) { SaveSearchSheet(mode: $0) }
+        .overlay { if model.quickFind.shown { QuickFindPanel().transition(Motion.pop) } }   // ⌘K (S-117)
         .onAppear {   // test hook: MBOXVIEWER_SETTINGS=<tab> opens Settings on that tab
             if ProcessInfo.processInfo.environment["MBOXVIEWER_SETTINGS"] != nil { openSettings() }
         }
@@ -79,13 +83,17 @@ struct ContentView: View {
 
     /// Nothing open: the welcome window instead of an empty main window (S-086), unless turned off there.
     func showWelcomeIfEmpty() {
-        guard Snapshot.dir == nil, showWelcome, !workspace.hasOpenMailbox else { return }
+        guard Snapshot.dir == nil, PerfProbe.mode == nil, showWelcome, !workspace.hasOpenMailbox else { return }
         openWindow(id: WelcomeView.id)
         dismissWindow(id: "main")
     }
 
     @ViewBuilder var listPane: some View {
-        if model.showPeople { PeopleTable() } else { messageList }
+        switch model.page {
+        case .people: PeopleTable()
+        case .attachments: GalleryView()
+        case .mail: messageList
+        }
     }
 
     @ViewBuilder var readerPane: some View {
@@ -105,17 +113,17 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(listTitle).scaledFont(.headline).lineLimit(1)
                         ListCount()
+                        if let c = model.searchCoverage, !model.filtered.isEmpty {
+                            Text(c).scaledFont(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
                     }
+                    .layoutPriority(1)   // the title keeps its width; the buttons drop their words first
                     Spacer()
-                    if model.canSaveSearch {
-                        Button("Save Search…") { model.savedSearchSheet = .save }
-                            .buttonStyle(.borderless)
-                            .controlSize(.small)
-                            .foregroundStyle(.tint)
-                            .help("Save this search to the sidebar (⌘S)")
-                            .fixedSize()
+                    // icons only when the list column is too narrow for the words
+                    ViewThatFits(in: .horizontal) {
+                        ListActions(compact: false)
+                        ListActions(compact: true)
                     }
-                    SortMenu().scaledFont(.body).fixedSize()
                 }
                 .padding(.horizontal, Space.md)
                 .padding(.top, Space.sm)
@@ -230,6 +238,7 @@ struct Sidebar: View {
     static let boxPrefix = "\u{1}box:"
     static let yearPrefix = "\u{1}year:"
     static let people = "\u{1}people"     // sidebar tag of the People page (S-075)
+    static let attachments = "\u{1}attachments"   // and of the attachments gallery (S-100)
     static let openPrefix = "\u{1}open:"  // an open mailbox's row (S-087): selecting it switches mailbox
     @Environment(Workspace.self) var workspace
     @AppStorage("sidebarYearsExpanded") private var yearsExpanded = false
@@ -281,20 +290,24 @@ struct Sidebar: View {
         // did nothing. It is a ForEach row with a sentinel id instead.
         let deleted = model.labelCounts.first { $0.name == MailFlags.deleted }?.count ?? 0   // not in All Messages
         let mailboxes = [LabelCount(name: Self.all, count: model.messages.count - deleted),
-                         LabelCount(name: Self.people, count: model.people.all.count)] + system
+                         LabelCount(name: Self.people, count: model.people.persons.count),
+                LabelCount(name: Self.attachments, count: model.galleryItems?.count ?? 0)] + system
         let sc = model.searchCounts
         List(selection: Binding<String?>(
             get: {
                 if model.showPeople { return Self.people }
+                if model.page == .attachments { return Self.attachments }
                 if let saved = model.activeSavedSearch { return Self.savedPrefix + saved.id.uuidString }
                 if let y = model.selectedYear { return Self.yearPrefix + String(y) }
                 return model.selectedLabel.isEmpty ? Self.all : model.selectedLabel
             },
             set: { tag in
                 guard let tag else { return }
-                if tag == Self.people {
+                if tag == Self.attachments {
+                    model.page = .attachments
+                } else if tag == Self.people {
                     model.showPeople = true
-                    if model.selectedPerson == nil { model.selectedPerson = model.people.all.first?.id }
+                    if model.selectedPerson == nil { model.selectedPerson = model.people.persons.first?.id }
                 } else if tag.hasPrefix(Self.yearPrefix) {
                     model.selectedYear = Int(tag.dropFirst(Self.yearPrefix.count))
                 } else if tag.hasPrefix(Self.openPrefix) {
@@ -317,10 +330,10 @@ struct Sidebar: View {
             folderSection
             Section("Mailboxes") {
                 ForEach(mailboxes) { l in
-                    let all = l.name == Self.all, people = l.name == Self.people
-                    let c = people ? l.count : count(l)
-                    Label(all ? "All Messages" : people ? "People" : l.name,
-                          systemImage: all ? "tray.full" : people ? "person.2" : GmailLabels.icon(l.name))
+                    let all = l.name == Self.all, people = l.name == Self.people, files = l.name == Self.attachments
+                    let c = people || files ? l.count : count(l)
+                    Label(all ? "All Messages" : people ? "People" : files ? "Attachments" : l.name,
+                          systemImage: all ? "tray.full" : people ? "person.2" : files ? "photo.on.rectangle" : GmailLabels.icon(l.name))
                         .opacity(sc != nil && c == 0 ? 0.45 : 1)
                         .badge(c).tag(Optional(l.name))
                 }
@@ -385,11 +398,7 @@ struct Reader: View {
     @State private var shown: [ConversationItem]?   // last loaded page: kept while the next one parses, so the web view is reused
 
     /// The email or conversation to show, nil while it is still being parsed.
-    var current: [ConversationItem]? {
-        if !model.threadMessages.isEmpty { return model.conversation }
-        guard let id = model.readingID, let m = model.meta(id), let msg = model.reading else { return nil }
-        return [ConversationItem(meta: m, msg: msg)]
-    }
+    var current: [ConversationItem]? { model.shownItems.isEmpty ? nil : model.shownItems }
 
     var body: some View {
         if model.selection.count == 1 {
@@ -401,7 +410,11 @@ struct Reader: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) { if model.showFind { FindBar().padding(Space.md).transition(Motion.rise) } }
             .animation(Motion.ui, value: model.showFind)
-            .onChange(of: current?.map(\.id)) { _, ids in if ids != nil { shown = current } }
+            .onChange(of: current?.map(\.id)) { _, ids in
+                if ids != nil { shown = current }
+                if let s = model.summary, ids?.first != s.key { model.closeSummary() }   // another conversation
+                if let k = model.threadAskKey, ids?.first != k { model.closeThreadAsk() }
+            }
             .onAppear { shown = current }
         } else {
             let n = model.selection.count

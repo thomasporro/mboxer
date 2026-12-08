@@ -1,0 +1,111 @@
+import AppKit
+import Testing
+@testable import MboxCore
+
+/// Words in a photo and in a scanned PDF are found; logos are skipped (S-099).
+struct ImageTextTests {
+    /// Black words on white, drawn as pixels (no text layer), `w` × `h`.
+    static func picture(_ words: String, w: Int = 1_200, h: Int = 400) -> CGImage {
+        let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.setFillColor(.white); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        let font = NSFont.systemFont(ofSize: CGFloat(h) / 5, weight: .bold)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: words, attributes: [.font: font, .foregroundColor: NSColor.black]))
+        ctx.textPosition = CGPoint(x: CGFloat(w) / 20, y: CGFloat(h) / 2.5)
+        CTLineDraw(line, ctx)
+        return ctx.makeImage()!
+    }
+
+    static func png(_ image: CGImage) -> Data {
+        NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
+    }
+
+    /// A one-page PDF holding only a picture, as a scanner writes it.
+    static func scannedPDF(_ words: String) -> Data {
+        let data = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: 612, height: 204)
+        let ctx = CGContext(consumer: CGDataConsumer(data: data)!, mediaBox: &box, nil)!
+        ctx.beginPDFPage(nil)
+        ctx.draw(picture(words), in: box)
+        ctx.endPDFPage()
+        ctx.closePDF()
+        return data as Data
+    }
+
+    static func message(_ parts: [(name: String, type: String, data: Data)]) -> ParsedMessage {
+        var s = "From a@b Mon Jan 1 00:00:00 2024\r\nFrom: a@b\r\nSubject: scans\r\nMIME-Version: 1.0\r\n"
+        s += "Content-Type: multipart/mixed; boundary=XX\r\n\r\n--XX\r\nContent-Type: text/plain\r\n\r\nsee attached\r\n"
+        for p in parts {
+            s += "--XX\r\nContent-Type: \(p.type); name=\"\(p.name)\"\r\nContent-Disposition: attachment; filename=\"\(p.name)\"\r\n"
+            s += "Content-Transfer-Encoding: base64\r\n\r\n\(p.data.base64EncodedString(options: .lineLength76Characters))\r\n"
+        }
+        s += "--XX--\r\n"
+        return ParsedMessage(data: Data(s.utf8), forDisplay: false)
+    }
+
+    @Test func photoAndScanAreReadLogoIsSkipped() {
+        let msg = Self.message([
+            ("receipt.png", "image/png", Self.png(Self.picture("IKEA RECEIPT 4521"))),
+            ("scan.pdf", "application/pdf", Self.scannedPDF("PLUMBER QUOTE")),
+            ("logo.png", "image/png", Self.png(Self.picture("LOGO", w: 150, h: 60))),
+        ])
+        let text = MboxSearch.normalize(msg.recognizedText)
+        #expect(text.contains("ikea"))
+        #expect(text.contains("4521"))
+        #expect(text.contains("plumber"))
+        #expect(!text.contains("logo"))   // under 200 px: not read
+        #expect(msg.attachmentText.isEmpty)   // none of them has a text layer: S-074 finds nothing
+    }
+
+    @Test func aPDFWithTextIsLeftToAttachmentSearch() throws {
+        let pdf = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: 300, height: 100)
+        let ctx = CGContext(consumer: CGDataConsumer(data: pdf)!, mediaBox: &box, nil)!
+        ctx.beginPDFPage(nil)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "Invoice Lisbon", attributes: [.font: NSFont.systemFont(ofSize: 20)]))
+        ctx.textPosition = CGPoint(x: 10, y: 40)
+        CTLineDraw(line, ctx)
+        ctx.endPDFPage(); ctx.closePDF()
+        let msg = Self.message([("invoice.pdf", "application/pdf", pdf as Data)])
+        #expect(msg.recognizedText.isEmpty)
+        #expect(msg.attachmentText.contains("Lisbon"))
+    }
+}
+
+/// Stopping halfway keeps what was read: the next build starts where it stopped (S-099).
+@Test func imageTextResumesWhereItStopped() throws {
+    var mbox = ""
+    for i in 0 ..< 40 {
+        let png = ImageTextTests.png(ImageTextTests.picture("WORD\(i)X", w: 600, h: 200))
+        mbox += "From a@b Mon Jan 1 00:00:00 2024\r\nFrom: a@b\r\nSubject: \(i)\r\nMIME-Version: 1.0\r\n"
+        mbox += "Content-Type: multipart/mixed; boundary=XX\r\n\r\n--XX\r\nContent-Type: image/png; name=\"p.png\"\r\n"
+        mbox += "Content-Disposition: attachment; filename=\"p.png\"\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+        mbox += png.base64EncodedString(options: .lineLength76Characters) + "\r\n--XX--\r\n\r\n"
+    }
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("resume-\(UUID().uuidString).mbox")
+    try Data(mbox.utf8).write(to: url)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let f = try MboxFile(url: url)
+    let (idx, _) = try IndexStore.loadOrBuild(f)
+    defer { IndexStore.delete(of: [url]) }
+    #expect(idx.messages.count == 40)
+
+    let stop = Flag()
+    let first = try BodyIndex.build(f, idx.messages, kind: .images, progress: { _ in stop.set() }, isCancelled: { stop.isSet })
+    #expect(first == nil)   // stopped after the first 32 messages
+    var progress: [Double] = []
+    let done = try #require(try BodyIndex.build(f, idx.messages, kind: .images, progress: { progress.append($0) }))
+    #expect(progress == [1.0])   // only the last 8 were read this time
+    let resumed = (done.data, done.offsets)
+    try FileManager.default.removeItem(at: BodyIndex.url(for: f, .images))
+    let fresh = try #require(try BodyIndex.build(f, idx.messages, kind: .images))
+    #expect(fresh.data == resumed.0 && fresh.offsets == resumed.1)   // same as reading all 40 in one go
+    #expect(!fresh.matches("word").isEmpty)
+}
+
+final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    var isSet: Bool { lock.withLock { value } }
+    func set() { lock.withLock { value = true } }
+}

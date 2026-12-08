@@ -39,6 +39,7 @@ private struct SettingsPage: Identifiable {
             Setting(id: "groupThreads", title: "Show messages or conversations", also: ["Threads", "Group"]),
             Setting(id: "twoLineRows", title: "Message list rows", also: ["Compact", "Preview"]),
             Setting(id: "readerOnRight", title: "Reader position", also: ["Below", "Right", "Layout", "Split"]),
+            Setting(id: "appleIntelligence", title: "Use Apple Intelligence", also: ["AI", "Summarise", "Ask", "Quick Find"]),
         ]),
         SettingsPage(id: "reading", title: "Reading", symbol: "envelope.open.fill", color: .blue, settings: [
             Setting(id: "preferPlainText", title: "Show emails as", also: ["Plain text", "Formatted", "HTML"]),
@@ -47,12 +48,20 @@ private struct SettingsPage: Identifiable {
         SettingsPage(id: "privacy", title: "Privacy", symbol: "hand.raised.fill", color: .indigo, settings: [
             Setting(id: "remoteImages", title: "Load remote images", also: ["Tracking", "Pictures"]),
             Setting(id: "loadAvatars", title: "Load sender pictures", also: ["Gravatar", "BIMI", "Avatars", "Logos"]),
+            Setting(id: "onlineCheck", title: "Check senders online", also: ["DKIM", "DMARC", "Signature", "Verified", "DNS"]),
+            Setting(id: "gallery", title: "Show attachments gallery", also: ["Attachments", "Photos", "Documents", "Files"]),
+            Setting(id: "imageText", title: "Find words in photos and scans", also: ["OCR", "Recognize", "Text", "Images", "Scanned", "PDF"]),
             Setting(id: "spotlight", title: "Show emails in Spotlight", also: ["Search", "Index"]),
             Setting(id: "indexes", title: "Mailbox indexes", also: ["Storage", "Disk", "Show in Finder"]),
             Setting(id: "pictureCache", title: "Sender pictures", also: ["Cache", "Clear", "Storage"]),
         ]),
+        SettingsPage(id: "shortcuts", title: "Shortcuts", symbol: "keyboard.fill", color: .teal, settings:   // S-135
+            Shortcuts.all.map { Setting(id: "shortcut.\($0.id)", title: $0.title, also: [$0.menu, "Shortcut", "Keyboard", "Keys"]) }),
         SettingsPage(id: "about", title: "About", symbol: "info", color: .gray, settings: [
-            Setting(id: "version", title: "Version", also: ["Build", "Info", "MboxViewer"]),
+            Setting(id: "version", title: "Version", also: ["Info", "MboxViewer"]),
+            Setting(id: "build", title: "Build", also: ["Commit", "Date"]),
+            Setting(id: "creator", title: "Made by", also: ["Creator", "Author", "Copyright", "Thomas Porro", "GitHub"]),
+            Setting(id: "repo", title: "Source code", also: ["GitHub", "Repository", "Stars", "Open source"]),
             Setting(id: "formats", title: "Reads", also: ["Formats", "mbox", "Gmail", "Takeout", "Apple Mail", "Thunderbird"]),
         ]),
     ]
@@ -91,12 +100,20 @@ struct SettingsView: View {
             .navigationSplitViewColumnWidth(240)
             .toolbar(removing: .sidebarToggle)
         } detail: {
-            Group {
-                switch page.id {
-                case "reading": ReadingSettings()
-                case "privacy": PrivacySettings()
-                case "about": AboutSettings()
-                default: GeneralSettings()
+            ScrollViewReader { proxy in
+                Group {
+                    switch page.id {
+                    case "reading": ReadingSettings()
+                    case "privacy": PrivacySettings()
+                    case "shortcuts": ShortcutsSettings()
+                    case "about": AboutSettings()
+                    default: GeneralSettings()
+                    }
+                }
+                .task(id: request.highlight) {   // a highlighted setting below the fold scrolls into view
+                    guard let h = request.highlight else { return }
+                    try? await Task.sleep(for: .milliseconds(100))   // after the page lays out
+                    withAnimation(Motion.ui) { proxy.scrollTo(h, anchor: .center) }
                 }
             }
             .navigationTitle(page.title)
@@ -123,6 +140,7 @@ private struct GeneralSettings: View {
     @AppStorage("readerOnRight") private var readerOnRight = false
     @AppStorage(AppAppearance.key) private var appearance = ""
     @AppStorage(TextSize.key) private var textStep = 0
+    @AppStorage(Summarise.key) private var useAI = true
 
     var body: some View {
         Form {
@@ -178,6 +196,17 @@ private struct GeneralSettings: View {
                                   : "One row per email. Drag the divider between the list and the reader to resize them.")
                     .settingsFooter()
             }
+            if Summarise.device != nil {   // absent where the Mac can't run it
+                Section {
+                    Toggle(isOn: $useAI) { SettingLabel("Use Apple Intelligence", "apple.intelligence", .purple) }
+                        .settingHighlight("appleIntelligence")
+                } header: {
+                    Text("Apple Intelligence")
+                } footer: {
+                    Text("Adds Summarise and Ask to conversations, and answers questions in Quick Find (⌘K). It runs on this Mac; your mail never leaves it.")
+                        .settingsFooter()
+                }
+            }
         }
         .formStyle(.grouped)
         .toggleStyle(.switch)
@@ -211,8 +240,12 @@ private struct ReadingSettings: View {
 private struct PrivacySettings: View {
     @AppStorage("alwaysLoadRemoteImages") private var alwaysLoadRemoteImages = false
     @AppStorage("loadAvatars") private var loadAvatars = false
+    @AppStorage(OnlineCheck.key) private var checkOnline = false
     @AppStorage(SpotlightIndexer.enabledKey) private var showInSpotlight = true
+    @AppStorage(AppModel.imageTextKey) private var imageText = true
+    @AppStorage(AppModel.galleryKey) private var gallery = false
     @State private var indexSize: Int64 = 0
+    @State private var stored: [IndexStore.Stored] = []
     @State private var pictureSize: Int64 = 0
 
     var body: some View {
@@ -222,10 +255,35 @@ private struct PrivacySettings: View {
                     .settingHighlight("remoteImages")
                 Toggle(isOn: $loadAvatars) { SettingLabel("Load sender pictures", "person.crop.circle", .teal) }
                     .settingHighlight("loadAvatars")
+                Toggle(isOn: $checkOnline) { SettingLabel("Check senders online", "checkmark.seal", .green) }
+                    .settingHighlight("onlineCheck")
             } header: {
                 Text("Internet")
             } footer: {
-                Text("Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos.")
+                Text("Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos. Checking senders online looks up each sender’s signing key and DMARC policy in DNS, so their domain can see the lookup.")
+                    .settingsFooter()
+            }
+            Section {
+                Toggle(isOn: $gallery) { SettingLabel("Show attachments gallery", "photo.on.rectangle.angled", .blue) }
+                    .onChange(of: gallery) { _, on in Workspace.shared.models.forEach { $0.galleryChanged(on) } }
+                    .settingHighlight("gallery")
+                Toggle(isOn: $imageText) { SettingLabel("Find words in photos and scans", "text.viewfinder", .orange) }
+                    .disabled(!gallery)
+                    .onChange(of: imageText) { _, on in
+                        guard !on else { return Workspace.shared.models.forEach { $0.startImageText() } }
+                        Workspace.shared.models.forEach { $0.stopImageText() }
+                        IndexStore.deleteImageText()
+                        refresh()
+                    }
+                    .settingHighlight("imageText")
+            } header: {
+                Text("Attachments")
+            } footer: {
+                Text(!gallery
+                     ? "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Words in photos and scans need it."
+                     : imageText
+                     ? "Text in photos and scanned PDFs is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans."
+                     : "Turning this on reads photos and scans in the background, then keeps their text on this Mac.")
                     .settingsFooter()
             }
             Section {
@@ -245,6 +303,24 @@ private struct PrivacySettings: View {
                     SettingLabel("Mailbox indexes", "internaldrive", .gray, detail: size(indexSize) + " · rebuilt when needed")
                 }
                 .settingHighlight("indexes")
+                ForEach(stored) { s in   // one row per mailbox, so space can be freed one at a time (S-130)
+                    let name = Self.mailboxName(s.path), bytes = size(s.bytes)
+                    LabeledContent {
+                        Button("Delete…") {
+                            Workspace.shared.deleteIndex(path: s.path, name: name, size: bytes)
+                            refresh()
+                        }
+                        .help("Delete this mailbox’s index; opening the mailbox again rebuilds it")
+                    } label: {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(name).lineLimit(1)
+                            Text(FileManager.default.fileExists(atPath: s.path) ? "\(bytes) · \(Self.folder(s.path))" : "\(bytes) · mailbox moved or deleted")
+                                .scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        }
+                        .padding(.leading, 30)   // grid: ok lines up with the labels above, past the 20 pt icon tile and its gap
+                        .help(s.path)
+                    }
+                }
                 LabeledContent {
                     Button("Clear") {
                         AvatarStore.shared.clearCache()
@@ -266,7 +342,20 @@ private struct PrivacySettings: View {
 
     func refresh() {
         indexSize = Self.folderSize(IndexStore.directory)
+        stored = IndexStore.stored()
         pictureSize = Self.folderSize(AvatarStore.shared.dir)
+    }
+
+    /// "Inbox" for Apple Mail's ".../Inbox.mbox/mbox", else the file name without its extension.
+    static func mailboxName(_ path: String) -> String {
+        let u = URL(fileURLWithPath: path)
+        let file = u.lastPathComponent == "mbox" ? u.deletingLastPathComponent() : u
+        return file.deletingPathExtension().lastPathComponent
+    }
+
+    /// The folder holding the mailbox, with ~ for the home folder.
+    static func folder(_ path: String) -> String {
+        (URL(fileURLWithPath: path).deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
     }
 
     static func folderSize(_ url: URL) -> Int64 {
@@ -278,6 +367,24 @@ private struct PrivacySettings: View {
 /// The app's icon, name and version, as in System Settings › General › About.
 private struct AboutSettings: View {
     let info = Bundle.main.infoDictionary ?? [:]
+    static let author = URL(string: "https://github.com/thomasporro")!
+    static let repo = URL(string: "https://github.com/thomasporro/mbox-viewer")!
+    @State private var stars: Int?
+
+    /// The repo's star count from GitHub's public API; nil while the repo is private or offline.
+    static func fetchStars() async -> Int? {
+        guard let api = URL(string: "https://api.github.com/repos/thomasporro/mbox-viewer"),
+              let (data, response) = try? await URLSession.shared.data(from: api),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return json["stargazers_count"] as? Int
+    }
+
+    /// "2026-12-08 · 596a789" from build.sh; a development build has neither.
+    var build: String {
+        let parts = [info["MBVBuildDate"], info["MBVCommit"]].compactMap { $0 as? String }
+        return parts.isEmpty ? "Development build" : parts.joined(separator: " · ")
+    }
 
     /// "Version 1.1 (2)", or without the build when the bundle has none.
     var version: String {
@@ -295,20 +402,41 @@ private struct AboutSettings: View {
                         .accessibilityHidden(true)
                     Text("MboxViewer").font(.title2.bold())
                     Text(version).font(.callout).foregroundStyle(.secondary)
+                    if let c = info["NSHumanReadableCopyright"] as? String {
+                        Text(c).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Space.md)
                 .settingHighlight("version")
             }
             Section {
+                // build.sh stamps the date and commit; a development build has neither
+                LabeledContent("Build", value: build)
+                    .settingHighlight("build")
+                LabeledContent("Made by") { Link("Thomas Porro", destination: Self.author).help(Self.author.absoluteString) }
+                    .settingHighlight("creator")
+                LabeledContent("Source code") {
+                    HStack(spacing: Space.sm) {
+                        if let stars {
+                            Label("\(stars)", systemImage: "star.fill").imageScale(.small)
+                                .foregroundStyle(.secondary)
+                                .accessibilityLabel("\(stars) star\(stars == 1 ? "" : "s") on GitHub")
+                        }
+                        Link("GitHub", destination: Self.repo).help(Self.repo.absoluteString)
+                    }
+                }
+                .settingHighlight("repo")
+                LabeledContent("Runs on", value: "macOS 14 or later · Apple Intelligence features on macOS 26")
                 LabeledContent("Reads", value: "mbox, Gmail Takeout, Apple Mail, Thunderbird")
                     .settingHighlight("formats")
             } footer: {
-                Text("MboxViewer only reads your mailboxes; it never changes or moves them.").settingsFooter()
+                Text("MboxViewer only reads your mailboxes; it never changes or moves them. This page asks GitHub for the star count.").settingsFooter()
             }
         }
         .formStyle(.grouped)
         .textSelection(.enabled)
+        .task { stars = Snapshot.dir != nil ? 128 : await Self.fetchStars() }   // snapshots stay offline
     }
 }
 
@@ -400,6 +528,7 @@ private struct SettingHighlight: ViewModifier {
                 .strokeBorder(Color.accentColor, lineWidth: 2)   // grid: ok focus ring
                 .opacity(request.highlight == key ? (pulse ? 1 : 0.35) : 0))
             .padding(-Space.sm)
+            .id(key)   // SettingsView scrolls to it
             .animation(Motion.ui, value: request.highlight)
             .task(id: request.highlight) {
                 guard request.highlight == key else { return }
@@ -415,11 +544,11 @@ private struct SettingHighlight: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func settingHighlight(_ key: String) -> some View { modifier(SettingHighlight(key: key)) }
 }
 
-private extension Text {
+extension Text {
     func settingsFooter() -> some View {
         font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
     }

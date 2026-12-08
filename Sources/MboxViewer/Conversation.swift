@@ -45,18 +45,20 @@ enum ConversationHTML {
         let rcpts = ["To", "Cc", "Bcc"].map { recipients($0, it.msg.root.header($0)) }.joined()
         let atts = attachmentChips(it.msg, card: k, offset: 0)
         let forwards = forwardedHTML(it.msg, card: k, options: options)
+        let trust = trust(it.msg, card: k)
         let c = AvatarColor.rgb(hue: stableHue(addr))
         let bg = "rgb(\(Int(c.r * 255)),\(Int(c.g * 255)),\(Int(c.b * 255)))"
         return """
         <details class="mbv-card\(open ? " mbv-start" : "")"\(open ? " open" : "")>
         <summary class="mbv-head">
         <span class="mbv-av" data-addr="\(esc(addr.lowercased()))" aria-hidden="true" style="background:\(bg)">\(esc(initials))</span>
-        <span class="mbv-who"><b>\(esc(m.sender))</b> <span class="mbv-addr">\(esc(addr == m.sender ? "" : addr))</span>\(signedTag(it.msg))</span>
+        <span class="mbv-who"><b>\(esc(m.sender))</b>\(trust.badge) <span class="mbv-addr">\(esc(addr == m.sender ? "" : addr))</span>\(signedTag(it.msg))</span>
         <span class="mbv-date">\(esc(m.date.map { Fmt.medium.string(from: $0) } ?? ""))</span>
         \(exportButton ? "<a class=\"mbv-exp\" href=\"mboxviewer-export:\(k)\" title=\"Export this message as a PDF or email file\" aria-label=\"Export message from \(esc(m.sender))\">\(exportIcon)</a>" : "")
         <span class="mbv-snip">\(esc(snippet(it.msg)))</span>
         </summary>
         \(rcpts.isEmpty ? "" : "<div class=\"mbv-rcpts\">\(rcpts)</div>")
+        \(trust.panel)
         \(remoteNote(it.msg, options))
         \(eventHTML(it.msg.event))
         <div class="mbv-body\(simple ? " mbv-simple" : "")">\(body)</div>
@@ -142,8 +144,11 @@ enum ConversationHTML {
         .mbv-head::-webkit-details-marker{display:none}
         .mbv-av{width:32px;height:32px;border-radius:50%;object-fit:cover;display:block;color:#fff!important;font:600 12px/32px -apple-system,sans-serif;text-align:center;
         box-shadow:inset 0 1px 1px rgba(255,255,255,.4),0 2px 6px rgba(0,0,0,.2)}
-        .mbv-who{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--text)!important}
-        .mbv-who b{color:var(--text)!important}
+        .mbv-who{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap;color:var(--text)!important;container-type:inline-size}
+        @container (max-width:200px){.mbv-bt{display:none}}   /* narrow: the badge keeps its icon */   /* name and address shrink; badges never (S-116) */
+        .mbv-who b{color:var(--text)!important;flex:0 0 auto;max-width:60%;overflow:hidden;text-overflow:ellipsis}
+        .mbv-who .mbv-addr{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-left:4px}
+        .mbv-who .mbv-badge,.mbv-who .mbv-sig{flex:0 0 auto}
         .mbv-addr,.mbv-date,.mbv-snip{color:var(--dim)!important}
         .mbv-date{white-space:nowrap;font-size:12px;overflow:hidden;text-overflow:ellipsis;min-width:0}   /* narrow pane or big text: the name keeps room */
         .mbv-head:has(.mbv-exp){grid-template-columns:32px minmax(min(40%,8em),1fr) minmax(0,auto) auto}   /* conversations: a column for Export */
@@ -221,6 +226,7 @@ struct ConversationView: View {
     @AppStorage("darkSimpleEmails") private var darkSimpleEmails = true
     @AppStorage("loadAvatars") private var loadAvatars = false
     @AppStorage(TextSize.key) private var textStep = 0
+    @AppStorage(Summarise.key) private var useAI = true   // read in body, so turning it off in Settings redraws (S-121)
     @ObservedObject private var avatarStore = AvatarStore.shared
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
@@ -232,6 +238,9 @@ struct ConversationView: View {
     @State private var shownKey: PageKey?   // what WebKit has finished drawing
     @State private var slow = false         // loading for over 150 ms: show the skeleton
     @State private var attachmentHits: [String: String] = [:]   // chips whose attachment text matches the search (S-074)
+    @State private var reveal = HTMLView.CardReveal()   // an Ask source clicked (S-122)
+    @AppStorage(OnlineCheck.key) private var checkOnline = false
+    @State private var online: [Int: OnlineCheck.Outcome] = [:]   // card -> Check senders online (S-124)
 
     struct PageKey: Hashable { let ids: [Int]; let preferPlain: Bool; let opaque: Bool; let remote: Bool }
 
@@ -261,10 +270,12 @@ struct ConversationView: View {
                      topInset: headerHeight > 0 ? headerHeight + 12 : nil,
                      zoom: TextSize.scale(textStep),
                      avatars: avatarURIs, darkBodies: darkSimpleEmails && colorScheme == .dark,
-                     highlights: SearchQuery(model.searchText).highlightTerms,
+                     highlights: SearchQuery(model.searchText + " " + model.quickFind.marks(for: model.selection)).highlightTerms,
                      attachmentHits: attachmentHits,
                      onHoverLink: { hoverLink = $0 },
-                     onLoaded: { shownKey = pageKey })
+                     onLoaded: { shownKey = pageKey },
+                     reveal: reveal,
+                     online: Dictionary(uniqueKeysWithValues: items.indices.map { ($0, ConversationHTML.online(online[$0], on: checkOnline)) }))
                 .overlay(alignment: .bottomLeading) {
                     if let hoverLink {
                         Text(hoverLink).scaledFont(.caption).lineLimit(1).truncationMode(.middle)
@@ -296,6 +307,15 @@ struct ConversationView: View {
                     let terms = SearchQuery(model.searchText).highlightTerms, items = items
                     attachmentHits = terms.isEmpty ? [:] : await Task.detached(priority: .utility) { Self.attachmentHits(items, terms) }.value
                 }
+                .task(id: items.map(\.id) + [checkOnline ? 1 : 0]) {   // one email after another, newest first
+                    online = [:]
+                    guard checkOnline, let file = model.file else { return }
+                    for k in items.indices.reversed() {
+                        let o = await OnlineCheck.check(items[k].meta, in: file)
+                        if Task.isCancelled { return }
+                        online[k] = o
+                    }
+                }
                 .task(id: loading(key)) {
                     slow = false
                     guard loading(key) else { return }
@@ -321,6 +341,18 @@ struct ConversationView: View {
                         .lineLimit(1).help(participants)
                         .gridProbe("meta", area: "reader header")
                 }
+                if useAI, Summarise.state != nil { aiRow }   // only where Apple Intelligence can run (S-118)
+                if let summary = model.summary, summary.key == items.first?.id {
+                    Divider()
+                    SummaryPanel(summary: summary)
+                }
+                if useAI, model.threadAskKey != nil, model.threadAskKey == items.first?.id {
+                    Divider()
+                    ConversationAskPanel(ids: items.map(\.id)) { id in
+                        // cards are newest first: the DOM index counts from the end of items
+                        if let k = items.firstIndex(where: { $0.id == id }) { reveal = .init(card: items.count - 1 - k, nonce: reveal.nonce + 1) }
+                    }
+                }
             }
             .padding(.horizontal, Space.lg)
             .padding(.vertical, Space.md)
@@ -332,6 +364,23 @@ struct ConversationView: View {
             .clearsScroller()
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
         }
+    }
+
+    /// Summarise and Ask about this conversation (S-118), always on the header.
+    private var aiRow: some View {
+        let on = Summarise.state?.enabled == true
+        return HStack(spacing: Space.sm) {
+            Button { model.summarise(items) } label: { Label("Summarise", systemImage: "text.append") }
+                .help(on ? "Summarise on this Mac (⌃⌘S)" : Summarise.title("Summarise") ?? "")
+            Button { if let k = items.first?.id { withAnimation(Motion.ui) { model.openThreadAsk(k) } } } label: {
+                Label("Ask…", systemImage: "sparkles")
+            }
+            .help("Ask Apple Intelligence a question about \(single ? "this email" : "these \(items.count) emails")")
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
+        .disabled(!on)
     }
 
     /// From choosing an email until WebKit has drawn it: parsing, building the page, layout.
@@ -357,7 +406,8 @@ struct ConversationView: View {
     func openLink(_ url: URL) {
         let parts = url.absoluteString.split(separator: ":").last?.split(separator: "/").compactMap { Int($0) } ?? []
         if url.scheme == "mboxviewer-privacy" {
-            SettingsRequest.shared.show("privacy", highlight: "remoteImages")
+            let setting = url.absoluteString.split(separator: ":").last.map(String.init) ?? ""
+            SettingsRequest.shared.show("privacy", highlight: setting.isEmpty ? "remoteImages" : setting)
             openSettings()
             return
         }

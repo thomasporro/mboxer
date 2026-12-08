@@ -8,25 +8,36 @@ public struct Person: Hashable, Sendable, Identifiable {
     /// Their newest message, and how many messages each year (People page, S-075).
     public var last: Date? = nil
     public var perYear: [Int: Int] = [:]
+    /// Every address of someone who wrote from several (S-102), most messages first; empty for one address.
+    public var addresses: [Person] = []
     public var messages: Int { sent + received }
-    public var id: String { address }
+    public var id: String { group.isEmpty ? address : People.groupPrefix + group }
     let nameKey, addressKey: String   // folded, for matching
+    var names = 0      // different display names seen with this address, up to 3
+    var group = ""     // the name key its addresses share, when grouped
 }
 
 /// Everyone in the mailbox, for search suggestions. Built once per mailbox (off the main thread).
 public struct People: Sendable {
     public enum Role: Sendable { case sender, recipient, anyone }
+    /// One row per address: `from:` and `to:` completion stay literal.
     public let all: [Person]
+    /// One row per person: addresses that share a name grouped (People page, S-102).
+    public let persons: [Person]
+    static let groupPrefix = "person:"
+    /// Every whole name word, pair of adjacent name words, and address, folded: what `SearchIntent` calls a person.
+    let nameWords: Set<String>
 
-    public init(_ messages: [MessageMeta] = []) {
-        var byAddress: [String: (name: String, address: String, sent: Int, received: Int, last: Date?, years: [Int: Int])] = [:]
+    public init(_ messages: [MessageMeta] = [], fixes: PeopleFixes = PeopleFixes()) {
+        var byAddress: [String: (name: String, address: String, sent: Int, received: Int, last: Date?, years: [Int: Int], names: Set<String>)] = [:]
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
         func add(_ list: String, sent: Bool, date: Date?, year: Int?) {
             for (name, address) in MIME.addresses(list) where address.contains("@") {
                 let k = address.lowercased()
-                var p = byAddress[k] ?? (name, address, 0, 0, nil, [:])
+                var p = byAddress[k] ?? (name, address, 0, 0, nil, [:], [])
                 if p.name.isEmpty { p.name = name }
+                if p.names.count < 3, !name.isEmpty { p.names.insert(name.lowercased()) }
                 if sent { p.sent += 1 } else { p.received += 1 }
                 if let date, p.last.map({ date > $0 }) ?? true { p.last = date }
                 if let year { p.years[year, default: 0] += 1 }
@@ -40,15 +51,114 @@ public struct People: Sendable {
         }
         all = byAddress.values.map {
             Person(name: $0.name, address: $0.address, sent: $0.sent, received: $0.received, last: $0.last, perYear: $0.years,
-                   nameKey: MboxSearch.normalize($0.name), addressKey: $0.address.lowercased())
+                   nameKey: MboxSearch.normalize($0.name), addressKey: $0.address.lowercased(), names: $0.names.count)
         }
-        .sorted { ($0.sent + $0.received, $1.address) > ($1.sent + $1.received, $0.address) }
+        .sorted(by: Self.mostFirst)
+        persons = Self.grouped(all, fixes: fixes)
+        nameWords = Self.nameWords(all)
+    }
+
+    private init(all: [Person], persons: [Person], nameWords: Set<String>) { (self.all, self.persons, self.nameWords) = (all, persons, nameWords) }
+
+    static func nameWords(_ all: [Person]) -> Set<String> {
+        var out = Set<String>()
+        for p in all {
+            out.insert(p.addressKey)
+            let w = p.nameKey.split(separator: " ")
+            for (i, x) in w.enumerated() {
+                out.insert(String(x))
+                if i > 0 { out.insert(w[i - 1] + " " + x) }
+            }
+        }
+        return out
+    }
+
+    /// The same addresses grouped again after a hand fix: no messages are read (S-103).
+    public func regrouped(_ fixes: PeopleFixes) -> People { People(all: all, persons: Self.grouped(all, fixes: fixes), nameWords: nameWords) }
+
+    static func mostFirst(_ a: Person, _ b: Person) -> Bool { (a.messages, b.address) > (b.messages, a.address) }
+
+    /// Addresses that share a display name of two or more words (in any order, accents and case folded) become one
+    /// person. Role addresses (`info@`, `noreply@`, …) and addresses seen under 3+ names (shared inboxes) stay apart.
+    /// Hand fixes come last: a split address stays alone, a merged one joins the person it was dropped on.
+    public static func grouped(_ all: [Person], fixes: PeopleFixes = PeopleFixes()) -> [Person] {
+        var key: [Int: String] = [:]
+        for (i, p) in all.enumerated() where p.names < 3 && !isRole(p.addressKey) && !fixes.split.contains(p.addressKey) {
+            key[i] = groupKey(p.nameKey)
+        }
+        if !fixes.merged.isEmpty {
+            let index = Dictionary(all.enumerated().map { ($1.addressKey, $0) }, uniquingKeysWith: { a, _ in a })
+            for a in fixes.merged.keys.sorted() {
+                guard let i = index[a], let target = fixes.root(of: a), let j = index[target] else { continue }
+                let k = key[j] ?? "=" + target
+                key[j] = k
+                key[i] = k
+            }
+        }
+        var groups: [String: [Int]] = [:]
+        for (i, k) in key { groups[k, default: []].append(i) }
+        var out: [Person] = [], taken = Set<Int>()
+        for (key, members) in groups where members.count > 1 {
+            let members = members.sorted()   // `all` order: most messages first
+            taken.formUnion(members)
+            let parts = members.map { all[$0] }   // `all` is most messages first, so the first is the main address
+            var perYear: [Int: Int] = [:]
+            for p in parts { perYear.merge(p.perYear, uniquingKeysWith: +) }
+            let top = parts[0]
+            out.append(Person(name: top.name, address: top.address, sent: parts.reduce(0) { $0 + $1.sent },
+                              received: parts.reduce(0) { $0 + $1.received }, last: parts.compactMap(\.last).max(),
+                              perYear: perYear, addresses: parts, nameKey: top.nameKey, addressKey: top.addressKey, group: key))
+        }
+        out += all.indices.lazy.filter { !taken.contains($0) }.map { all[$0] }
+        return out.sorted(by: mostFirst)
+    }
+
+    /// "Rossi, Mario" and "mario rossi" give the same key; one word ("Mario") or an address as a name gives none.
+    static func groupKey(_ folded: String) -> String? {
+        guard !folded.contains("@") else { return nil }
+        let words: [Substring] = folded.split(whereSeparator: { !$0.isLetter }).filter { $0.count > 1 }
+        return words.count >= 2 ? words.sorted().joined(separator: " ") : nil
+    }
+
+    static let roles: Set<String> = ["info", "support", "help", "admin", "contact", "hello", "office", "team", "sales",
+                                     "billing", "service", "news", "newsletter", "marketing", "alerts", "updates",
+                                     "postmaster", "mailer-daemon", "bounce", "reply", "notifications", "notification"]
+
+    static func isRole(_ address: String) -> Bool {
+        let local = address.prefix { $0 != "@" }
+        return roles.contains(String(local)) || ["noreply", "no-reply", "donotreply", "do-not-reply", "notif"].contains { local.contains($0) }
+    }
+
+    /// The lowercased addresses of the people `typed` names (folded name contains it, or an exact address), for
+    /// `person:`. Nil when nobody matches, or more than `limit` people do (a half-typed name): then it searches names.
+    public func addresses(of typed: String, limit: Int = 20) -> [String]? {
+        let q = MboxSearch.normalize(typed), address = typed.lowercased()
+        guard !q.isEmpty else { return nil }
+        var out: [String] = [], found = 0
+        for p in persons {
+            let members = p.addresses.isEmpty ? [p] : p.addresses
+            guard members.contains(where: { $0.addressKey == address }) || MboxSearch.contains(p.nameKey, q)
+                    || members.contains(where: { MboxSearch.contains($0.nameKey, q) }) else { continue }
+            found += 1
+            if found > limit { return nil }
+            out += members.map(\.addressKey)
+        }
+        return out.isEmpty ? nil : out
+    }
+
+    /// A row of `persons`, or one of their addresses.
+    public func find(_ id: Person.ID) -> Person? {
+        for p in persons {
+            if p.id == id { return p }
+            if let a = p.addresses.first(where: { $0.id == id }) { return a }
+        }
+        return nil
     }
 
     /// Columns of the People page (S-090).
     public enum Sort: String, CaseIterable, Sendable { case name, address, messages, sent, received, last }
 
-    /// Everyone sorted by one column, ties by address. Compares precomputed folded keys, so 20,000 people sort in a few ms
+    /// Every person sorted by one column, ties by address. Compares precomputed folded keys, so 20,000 people sort in a few ms
     /// where a localized compare took far longer.
     public func sorted(by column: Sort, ascending: Bool) -> [Person] {
         func less(_ a: Person, _ b: Person) -> Bool {
@@ -63,18 +173,19 @@ public struct People: Sendable {
             case .last: return ((a.last ?? .distantPast), b.addressKey) < ((b.last ?? .distantPast), a.addressKey)
             }
         }
-        return ascending ? all.sorted(by: less) : all.sorted { less($1, $0) }
+        return ascending ? persons.sorted(by: less) : persons.sorted { less($1, $0) }
     }
 
     /// People whose name (or address, unless `byName`) contains `typed`; a word starting with it ranks first,
     /// then the most messages in that role.
-    public func suggest(_ typed: String, role: Role, byName: Bool = false, limit: Int = 8) -> [Person] {
+    /// `grouped` suggests from `persons` (for `person:`), otherwise one address at a time.
+    public func suggest(_ typed: String, role: Role, byName: Bool = false, grouped: Bool = false, limit: Int = 8) -> [Person] {
         let q = MboxSearch.normalize(typed)
         func count(_ p: Person) -> Int { role == .sender ? p.sent : role == .recipient ? p.received : p.sent + p.received }
         func startsWord(_ p: Person) -> Bool {
             p.nameKey.hasPrefix(q) || p.nameKey.contains(" " + q) || (!byName && p.addressKey.hasPrefix(q))
         }
-        let hits = all.filter { p in
+        let hits = (grouped ? persons : all).filter { p in
             count(p) > 0 && (byName ? !p.nameKey.isEmpty : true)
                 && (q.isEmpty || MboxSearch.contains(p.nameKey, q) || (!byName && MboxSearch.contains(p.addressKey, q)))
         }
@@ -83,10 +194,11 @@ public struct People: Sendable {
     }
 }
 
-/// The word being typed at the end of a query when it asks for a person: `from:`, `to:`, `cc:`, `bcc:` or `@`.
+/// The word being typed at the end of a query when it asks for a person: `from:`, `to:`, `cc:`, `bcc:`, `person:` or `@`.
 public struct PeopleCompletion: Equatable, Sendable {
     public let role: People.Role
     public let byName: Bool
+    public var grouped = false   // `person:`: suggest people, not addresses (S-104)
     public let typed: String
     let head, prefix: String   // query before the word; "-from:", "@", …
 
@@ -98,6 +210,9 @@ public struct PeopleCompletion: Equatable, Sendable {
         if lower.hasPrefix("@") {
             (role, byName, prefix) = (.anyone, true, neg + "@")
             word = word.dropFirst()
+        } else if lower.hasPrefix("person:") {
+            (role, byName, prefix, grouped) = (.anyone, true, neg + "person:", true)
+            word = word.dropFirst("person:".count)
         } else if let op = ["from", "to", "cc", "bcc"].first(where: { lower.hasPrefix($0 + ":") }) {
             (role, byName, prefix) = (op == "from" ? .sender : .recipient, false, neg + op + ":")
             word = word.dropFirst(op.count + 1)
@@ -110,5 +225,48 @@ public struct PeopleCompletion: Equatable, Sendable {
     public func completed(with p: Person) -> String {
         let value = byName ? (p.name.contains(" ") ? "\"\(p.name)\"" : p.name) : p.address
         return head + prefix + value + " "
+    }
+}
+
+/// Hand fixes to the People grouping (S-103). Saved as `people.json` beside the indexes, never in a mailbox, so they
+/// survive a reindex and apply to every mailbox. Addresses are stored lowercased.
+public struct PeopleFixes: Codable, Equatable, Sendable {
+    /// Addresses kept out of any person.
+    public var split: Set<String> = []
+    /// Address → the address of the person it was merged into.
+    public var merged: [String: String] = [:]
+
+    public init() {}
+
+    public mutating func split(_ address: String) {
+        let a = address.lowercased()
+        merged[a] = nil
+        split.insert(a)
+    }
+
+    public mutating func merge(_ address: String, into other: String) {
+        let a = address.lowercased(), b = other.lowercased()
+        guard a != b, root(of: b) != a else { return }   // no loops
+        split.remove(a)
+        merged[a] = b
+    }
+
+    /// The address a chain of merges ends at.
+    func root(of address: String) -> String? {
+        var a = merged[address], seen: Set<String> = [address]
+        while let b = a, let next = merged[b], seen.insert(b).inserted { a = next }
+        return a
+    }
+
+    public static var url: URL { IndexStore.directory.appendingPathComponent(fileName) }
+    static let fileName = "people.json"
+
+    public static func load(from url: URL = url) -> PeopleFixes {
+        (try? JSONDecoder().decode(Self.self, from: Data(contentsOf: url))) ?? PeopleFixes()
+    }
+
+    public func save(to url: URL = url) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(self).write(to: url, options: .atomic)
     }
 }

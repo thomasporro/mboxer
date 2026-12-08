@@ -112,12 +112,128 @@ extension ConversationHTML {
         return " <span class=\"mbv-sig\" title=\"\(esc(help))\">\(sealIcon)Signed</span>"
     }
 
+    /// The sender check as a badge beside the name ("Verified", "Not verified", or "Delivery" when only the route was
+    /// recorded) and, toggled by it, a panel: the verdict, each check, then the servers the email passed (S-105, S-106,
+    /// S-116). A label for a checkbox, so it opens without page script; Escape closes it (ReaderView). Both read what the
+    /// receiving server recorded; Check senders online fills `.mbv-online` afterwards (S-124).
+    static func trust(_ msg: ParsedMessage, card k: Int) -> (badge: String, panel: String) {
+        let headers = msg.root.headers
+        let hops = Trust.route(headers)
+        let verdict = Trust.verdict(headers)
+        guard verdict != nil || !hops.isEmpty else { return ("", "") }
+        let id = "mbv-tt\(k)"
+        let badge: String, title: String, note: String
+        switch verdict {
+        case .verified(let signer)?:
+            badge = "<label class=\"mbv-badge mbv-ok\" for=\"\(id)\" title=\"Show who signed this email and its route\">\(sealIcon)<span class=\"mbv-bt\">Verified</span></label>"
+            title = "<div class=\"mbv-tp-title mbv-ok\">\(sealIcon)Verified\(signer.isEmpty ? "" : ": signed by \(esc(signer))")</div>"
+            note = "When this email arrived, the receiving server confirmed its signature\(signer.isEmpty ? "" : " from \(esc(signer))"). MboxViewer reads that record."
+        case .notVerified(let failed)?:
+            let checks = failed.count > 1 ? failed.dropLast().joined(separator: ", ") + " and " + failed.last! : failed.joined()   // English, like the rest of the UI
+            badge = "<label class=\"mbv-badge mbv-warn\" for=\"\(id)\" title=\"Show why this sender isn't verified\">\(warnIcon)<span class=\"mbv-bt\">Not verified</span></label>"
+            title = "<div class=\"mbv-tp-title mbv-warn\">\(warnIcon)Sender not verified: \(esc(checks)) failed</div>"
+            note = "The sender may not be who it claims to be. When this email arrived, the receiving server's \(esc(checks)) check failed."
+        case nil:
+            badge = "<label class=\"mbv-badge\" for=\"\(id)\" title=\"Show the servers this email passed\">\(routeIcon)<span class=\"mbv-bt\">Delivery</span></label>"
+            title = ""
+            note = ""
+        }
+        let checks = Trust.checks(headers).map { c in
+            "<span class=\"mbv-check mbv-\(c.result == "pass" ? "ok" : ["fail", "softfail", "permerror"].contains(c.result) ? "warn" : "none")\">\(c.name) <b>\(esc(c.result))</b></span>"
+        }.joined()
+        var lastDay: DateComponents?
+        let items = hops.map { h -> String in
+            guard h.from != nil || h.by != nil || h.date != nil else { return "<li><code>\(esc(h.raw))</code></li>" }
+            var meta = h.tls ? lockIcon : ""
+            if let d = h.date {   // the date once, then only the time while it stays the same day
+                let day = Calendar.current.dateComponents([.year, .month, .day], from: d)
+                meta += esc(day == lastDay ? Fmt.time.string(from: d) : Fmt.medium.string(from: d))
+                lastDay = day
+            }
+            if let delay = h.delay, h.isOdd {
+                meta += delay < 0 ? " <span class=\"mbv-odd\">earlier than the step before</span>"
+                    : " <span class=\"mbv-odd\">\(esc(Self.duration.string(from: delay) ?? "")) later</span>"
+            }
+            let route = "\(esc(middle(h.from ?? "?"))) → \(esc(middle(h.by ?? "?")))"
+            return "<li title=\"\(esc(h.raw))\"><span class=\"mbv-hop\"><span>\(route)</span><span class=\"mbv-hop-meta\">\(meta)</span></span></li>"
+        }.joined()
+        let route = hops.isEmpty ? "" : """
+            <div class="mbv-tp-sub">Delivery · \(hops.count) \(hops.count == 1 ? "server" : "servers"), oldest first</div>\
+            <ol class="mbv-hops">\(items)</ol>
+            """
+        let panel = """
+            <input type="checkbox" class="mbv-tt" id="\(id)" aria-label="Sender check and delivery"\(Snapshot.openDelivery ? " checked" : "")>\
+            <div class="mbv-tp" role="region" aria-label="Sender check and delivery">\(title)\
+            \(note.isEmpty ? "" : "<p class=\"mbv-tp-note\">\(note)</p>")\
+            \(checks.isEmpty ? "" : "<div class=\"mbv-tp-checks\">\(checks)</div>")<p class="mbv-online" id="mbv-on\(k)"></p>\(route)</div>
+            """
+        return (badge, panel)
+    }
+
+    /// The end of the sender panel (S-124): the online check's outcome, or how to turn it on.
+    static func online(_ o: OnlineCheck.Outcome?, on: Bool) -> String {
+        guard on else {
+            return "To check this email’s signature again online, turn on <a href=\"mboxviewer-privacy:onlineCheck\">Check senders online</a> in Settings."
+        }
+        guard let o else { return "Checking online…" }
+        return o.tone.isEmpty ? esc(o.text) : "<span class=\"mbv-\(o.tone)\">\(esc(o.text))</span>"
+    }
+
+    /// "duzpr83cu001.outbound.protection.outlook.com" → "duzpr83cu001.ou…ion.outlook.com": the ends name the server.
+    static func middle(_ host: String, max: Int = 36) -> String {
+        guard host.count > max else { return host }
+        let keep = (max - 1) / 2
+        return host.prefix(keep) + "…" + host.suffix(max - 1 - keep)
+    }
+
+    static let duration: DateComponentsFormatter = {
+        let f = DateComponentsFormatter()
+        f.unitsStyle = .abbreviated
+        f.allowedUnits = [.day, .hour, .minute]
+        f.maximumUnitCount = 2
+        return f
+    }()
+
+    static let warnIcon = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 1.8l6.5 11.7h-13z\"/><path d=\"M8 6.2v3.4M8 11.6v.2\"/></svg>"
+
     static let sealIcon = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 1.4l2.1 1.6 2.6.3.3 2.6L14.6 8l-1.6 2.1-.3 2.6-2.6.3L8 14.6l-2.1-1.6-2.6-.3-.3-2.6L1.4 8l1.6-2.1.3-2.6 2.6-.3z\"/><path d=\"M5.4 8.2L7.2 10l3.6-3.8\"/></svg>"
+    static let routeIcon = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"3.5\" cy=\"12.5\" r=\"1.8\"/><circle cx=\"12.5\" cy=\"3.5\" r=\"1.8\"/><path d=\"M5.3 12.5H10a2.5 2.5 0 0 0 0-5H6a2.5 2.5 0 0 1 0-5h4.7\"/></svg>"
     static let lockIcon = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><rect x=\"3\" y=\"7\" width=\"10\" height=\"7.5\" rx=\"2\"/><path d=\"M5.5 7V5a2.5 2.5 0 0 1 5 0v2\"/></svg>"
 
     /// Styles for the pieces above; same steps as the card CSS (8/12/16 px, 16 and 12 px radii).
     static let partsCSS = """
     <style>
+    .mbv-badge{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:0 8px;height:20px;border-radius:999px;vertical-align:1px;
+    font-size:11px;font-weight:600;cursor:pointer;color:var(--dim);background:var(--chip);border:1px solid var(--chip-edge)}
+    .mbv-badge.mbv-ok{color:#1a7f37;background:rgba(26,127,55,.10);border-color:rgba(26,127,55,.25)}
+    .mbv-badge.mbv-warn{color:#b35900;background:rgba(179,89,0,.10);border-color:rgba(179,89,0,.28)}
+    .mbv-ok,.mbv-check.mbv-ok b{color:#1a7f37}.mbv-warn,.mbv-odd,.mbv-check.mbv-warn b{color:#b35900}
+    @media (prefers-color-scheme:dark){.mbv-ok,.mbv-check.mbv-ok b{color:#3fb950}.mbv-warn,.mbv-odd,.mbv-check.mbv-warn b{color:#f0a040}
+    .mbv-badge.mbv-ok{color:#3fb950;background:rgba(63,185,80,.14);border-color:rgba(63,185,80,.3)}
+    .mbv-badge.mbv-warn{color:#f0a040;background:rgba(240,160,64,.14);border-color:rgba(240,160,64,.32)}}
+    .mbv-badge:hover{filter:brightness(.95)}
+    .mbv-card:not([open]) .mbv-badge{display:none}   /* closed cards show the snippet only */
+    .mbv-card:has(.mbv-tt:checked) .mbv-badge{box-shadow:inset 0 1px 2px rgba(0,0,0,.18)}
+    .mbv-card:has(.mbv-tt:focus-visible) .mbv-badge{outline:3px solid var(--focus);outline-offset:1px}
+    .mbv-badge svg,.mbv-tp svg{width:12px;height:12px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}   /* grid: ok icon stroke width */
+    .mbv-tt{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+    .mbv-tt:not(:checked)+.mbv-tp{display:none}
+    .mbv-tp{margin:0 16px 12px 60px;padding:12px 16px;border-radius:12px;background:var(--chip);border:1px solid var(--chip-edge);
+    font-size:12px;line-height:20px;color:var(--text)}   /* 60px: lines up with the To/Cc labels */
+    .mbv-tp-title{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600}
+    .mbv-tp-title svg{width:14px;height:14px}
+    .mbv-tp-note{margin:4px 0 8px;color:var(--dim)}
+    .mbv-tp-checks{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+    .mbv-check{padding:0 8px;border-radius:999px;background:var(--hover);color:var(--dim)}
+    .mbv-check b{font-weight:600}
+    .mbv-tp-sub{font-size:11px;font-weight:600;color:var(--dim)}
+    .mbv-online{margin:0 0 12px;color:var(--dim)}.mbv-online a{color:-apple-system-control-accent;text-decoration:none;font-weight:600}.mbv-online:empty{display:none}   /* filled by HTMLView (S-124) */
+    .mbv-hops{margin:4px 0 0;padding-left:20px;color:var(--dim)}
+    .mbv-hops li{padding:2px 0}
+    .mbv-hop{display:flex;flex-wrap:wrap;column-gap:12px;min-width:0}   /* narrow: time and delay wrap under the servers */
+    .mbv-hop>span:first-child{flex:1 1 16em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+    .mbv-hop-meta{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+    .mbv-hops code{font-size:11px;word-break:break-all}
     .mbv-fw{margin:0 8px 8px;border-radius:16px;background:var(--chip);border:1px solid var(--chip-edge);overflow:hidden}
     .mbv-fw .mbv-fw{margin:0 8px 8px}
     .mbv-fw-head{list-style:none;cursor:pointer;padding:8px 12px;font-weight:600;color:var(--dim)!important;font-size:12px}

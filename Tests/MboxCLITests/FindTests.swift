@@ -40,6 +40,7 @@ import MboxCore
     #expect(mbox("stats", "--by", "domain", "--limit", "1").out.contains("example.com\t5"))
     #expect(mbox("labels").out.contains("Aperto\t7"))
     #expect(mbox("people", "anna").out.contains("Anna Rossi\tanna@example.com\t2\t1"))
+    #expect(mbox("count", "person:anna").out == mbox("count", "from:anna@example.com OR to:anna@example.com").out)   // S-104
     #expect(mbox("info").out.contains("messages\t10"))
 }
 
