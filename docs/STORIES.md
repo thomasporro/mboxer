@@ -1798,7 +1798,7 @@ As the user, I index text in photos for a big mailbox and the Mac doesn't swap.
 Acceptance:
 - [self] `mboxcheck --bench-ocr 2500`: peak ≤ baseline + 300 MB (M20: 682 MB); PERF.md records the change.
 - [self] Messages per second within 10 % of M20.
-Status: todo
+Status: todo (peak 702 → 484 MB and 14 % faster, same text; +300 MB still missed: Vision keeps 230–350 MB of models loaded with no public call to free them. Next: a helper process that quits after each run. See PERF.md S-148)
 
 ## Later
 - Local tags and notes in a file beside the mailbox: three leaders have them, but they change the read-only brief; waiting on the user.
