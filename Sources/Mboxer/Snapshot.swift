@@ -27,7 +27,7 @@ enum Snapshot {
         (v as? NSTableView).map { [$0] } ?? v.subviews.flatMap { tables(in: $0) }
     }
 
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "gallery-documents", "trust", "trust-online", "trust-warn", "summary", "conversation-ask", "quick-find", "quick-find-threads", "quick-find-people", "quick-find-highlight", "quick-find-search", "quick-find-open", "quick-find-ask"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "gallery-documents", "gallery-type", "trust", "trust-online", "trust-warn", "summary", "conversation-ask", "quick-find", "quick-find-threads", "quick-find-people", "quick-find-highlight", "quick-find-search", "quick-find-open", "quick-find-ask"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
     nonisolated(unsafe) static var openDelivery = false   // "trust": the reader's Delivery section starts open
@@ -54,7 +54,7 @@ enum Snapshot {
                 model.savedSearches = (page == "search" || page == "save-search")
                     ? [SavedSearch(name: "Invoices", query: "fattura has:attachment")]
                     : []
-                model.searchText = page == "search-none" ? "zzqx-no-match" : (page == "search" || page == "save-search") ? (ProcessInfo.processInfo.environment["MBOXER_SEARCH"] ?? "cucina") : ""
+                model.searchText = page == "search-none" ? "zzqx-no-match" : page == "gallery-type" ? "type:pdf" : (page == "search" || page == "save-search") ? (ProcessInfo.processInfo.environment["MBOXER_SEARCH"] ?? "cucina") : ""
                 model.selectedYear = page == "years" ? model.yearCounts.dropFirst().first?.year : nil
                 model.showFind = page == "find"
                 forceLoading = page == "loading"
@@ -69,6 +69,7 @@ enum Snapshot {
                     UserDefaults.standard.set(true, forKey: AppModel.scanTextKey)
                     model.galleryChanged(AppModel.galleryOn)
                     for _ in 0 ..< 100 where model.galleryItems == nil && AppModel.galleryOn { try? await Task.sleep(for: .milliseconds(100)) }
+                    if page == "gallery-type" { log("SNAPSHOT gallery-type: shown \(model.galleryShown.map(\.name))") }   // S-150
                     if page == "gallery-documents" {   // S-149: PDFs only
                         model.galleryDocType = .pdf
                         log("SNAPSHOT gallery-documents: types \(model.galleryDocTypes.map { "\($0.type)=\($0.count)" }), shown \(model.galleryShown.map(\.name))")
@@ -190,7 +191,7 @@ enum Snapshot {
                     }
                 case "conversation": model.selection = Set(model.filtered.first { model.threadCount($0) > 1 }.map { [$0.id] } ?? [])
                 case "multi": model.selection = Set(ids.prefix(3))
-                case "gallery", "gallery-documents": model.selection = Set(model.galleryShown.first.map { [$0.message] } ?? [])
+                case "gallery", "gallery-documents", "gallery-type": model.selection = Set(model.galleryShown.first.map { [$0.message] } ?? [])
                 default: model.selection = []
                 }
                 if page == "settings" {

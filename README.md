@@ -146,6 +146,7 @@ Download `Mboxer.dmg` from [Releases](https://github.com/thomasporro/mboxer/rele
 | `is:` | `is:unread` `is:starred` `is:important` | Read, starred, or important state |
 | `has:attachment` | `has:attachment` | Messages with attachments |
 | `filename:` | `filename:pdf` | Attachment name or extension |
+| `type:` | `type:pdf` `type:document` `type:spreadsheet` `type:presentation` `type:text` | Document type attached |
 | `larger:` `smaller:` | `larger:5M smaller:50M` | Message size |
 | `after:` `before:` | `after:2024/01/31 before:2025/01/01` | Date range |
 | `older_than:` `newer_than:` | `older_than:1y newer_than:7d` | Relative date (`d`, `m`, `y`) |

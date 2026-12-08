@@ -1838,6 +1838,27 @@ UX (2026-12-09):
 - Access: Tab reaches it with Full Keyboard Access, Space opens it, arrow keys pick; VoiceOver reads
   "Document Type, All Types, pop-up button"; type is a word, never only an icon or color
 
+### S-150 Search for a type of document
+As the user, I type `type:pdf` in Search and see the emails with a PDF attached; on the Attachments page, only the PDFs.
+Screens: gallery-type
+Acceptance:
+- [self] `type:pdf`, `type:document`, `type:spreadsheet`, `type:presentation`, `type:text` find the emails with at
+  least one attachment of that document type (same types as S-149); `-type:pdf` leaves them out; `OR` joins types.
+- [self] An unknown word (`type:foo`) is ignored, like other operators with a value they don't know.
+- [snap] On the Attachments page, `type:pdf` shows only the PDFs, not the other files of those emails.
+- [self] README, `mbox --help` and the mbox skill list `type:` beside `filename:`.
+Status: done (`type:` in Query.swift, matched on each attachment name's extension; the Attachments page also checks
+  each file with `SearchQuery.matchesDocument`. ExtrasTests.gmailSearch covers it; snapshot `gallery-type`.)
+UX (2026-12-09):
+- Flow: Search field -> type `type:pdf` (alone or with other words) -> list shows emails with a PDF; on Attachments,
+  the grid shows those PDFs -> clear the field to see everything again
+- Surface: the existing Search field (Gmail-style operators); no new control. The Document Type menu stays its own
+  filter: it does not write into Search, Search does not move it
+- States: no match: existing "No Attachments Found" / search-none page
+- Words: operator `type:` with `pdf`, `document`, `spreadsheet`, `presentation`, `text` (English everywhere, like
+  `filename:` and `has:`); README row "Document type: PDF, Text Document, Spreadsheet, Presentation, Plain Text"
+- Access: typed text only; nothing new to focus
+
 ## Later
 - Local tags and notes in a file beside the mailbox: three leaders have them, but they change the read-only brief; waiting on the user.
 - Wildcards and searching any header: few people ask for them.

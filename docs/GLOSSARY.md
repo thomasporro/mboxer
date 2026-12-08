@@ -58,4 +58,4 @@
 | Scanned document | A PDF whose pages are pictures, with no text layer: its words are found only when Find words in scanned documents is on | scan, image PDF |
 | Read every language | Find words in photos in any language and alphabet, not only the Mac's languages and English | detect language, all scripts, OCR languages |
 | Attachments (page) | The sidebar page showing every photo and document of the mailbox in a grid, each file once; the kind picker shows All, Photos, Documents or Other | Gallery, Files, Media |
-| Document type | What a document is: PDF, Text Document (Word, Pages, OpenDocument, RTF), Spreadsheet (Excel, Numbers, CSV), Presentation (PowerPoint, Keynote) or Plain Text; picked in the Document Type menu beside Documents | format, file type, extension, kind |
+| Document type | What a document is: PDF, Text Document (Word, Pages, OpenDocument, RTF), Spreadsheet (Excel, Numbers, CSV), Presentation (PowerPoint, Keynote) or Plain Text; picked in the Document Type menu beside Documents, or typed in Search as `type:pdf`, `type:document`, `type:spreadsheet`, `type:presentation`, `type:text` | format, file type, extension, kind |

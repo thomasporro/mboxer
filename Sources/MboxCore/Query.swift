@@ -2,10 +2,10 @@ import Foundation
 
 /// Gmail-style search. Words must all match (sender, recipients, subject, attachment names or body);
 /// "exact phrase", -exclude, OR, and the operators from: to: cc: bcc: subject: label: category: in: is:
-/// is:unreadable has:attachment filename: attachment: larger: smaller: size: after: before: older: newer: older_than: newer_than:
+/// is:unreadable has:attachment filename: type: attachment: larger: smaller: size: after: before: older: newer: older_than: newer_than:
 /// person: (every address of a person, S-104).
 public struct SearchQuery: Sendable {
-    public enum Field: Sendable { case text, attachmentText, from, to, subject, name, label, category, filename, attachment, unreadable, unread, larger, smaller, after, before }
+    public enum Field: Sendable { case text, attachmentText, from, to, subject, name, label, category, filename, type, attachment, unreadable, unread, larger, smaller, after, before }
 
     public struct Term: Sendable {
         public var field: Field
@@ -38,7 +38,7 @@ public struct SearchQuery: Sendable {
     }
 
     static let operators: Set<String> = ["from", "to", "cc", "bcc", "deliveredto", "subject", "label", "category", "in", "is",
-        "has", "filename", "attachment", "larger", "smaller", "size", "after", "before", "older", "newer", "older_than", "newer_than",
+        "has", "filename", "type", "attachment", "larger", "smaller", "size", "after", "before", "older", "newer", "older_than", "newer_than",
         "person"]
 
     /// System label keys by the name used in in:/is: (from `SystemLabel`).
@@ -80,6 +80,12 @@ public struct SearchQuery: Sendable {
 
     public func matches(_ f: SearchFields, body: (String) -> Bool) -> Bool {
         groups.allSatisfy { g in g.contains { $0.matches(f, body) != $0.negated } }
+    }
+
+    /// One attachment against the `type:` terms (S-150), so the Attachments page shows the PDFs, not every file of
+    /// the emails that have one. Groups with other terms were already checked on the email.
+    public func matchesDocument(_ type: GalleryItem.DocumentType?) -> Bool {
+        groups.allSatisfy { g in !g.allSatisfy { $0.field == .type } || g.contains { $0.isType(type) != $0.negated } }
     }
 
     // MARK: tokens
@@ -143,6 +149,8 @@ public struct SearchQuery: Sendable {
         case "to", "cc", "bcc", "deliveredto": return Term(field: .to, value: v)
         case "subject": return Term(field: .subject, value: v)
         case "filename": return Term(field: .filename, value: v)
+        case "type":   // a document type (S-150): type:pdf, type:spreadsheet…
+            return GalleryItem.DocumentType.searchWords[v].map { Term(field: .type, number: $0.rawValue) }
         case "attachment": return Term(field: .attachmentText, value: v)   // words inside attachments (S-074)
         case "label": return Term(field: .label, value: labelKey(raw))
         case "category": return Term(field: .category, value: labelKey(raw))
@@ -209,6 +217,8 @@ public struct SearchQuery: Sendable {
 }
 
 extension SearchQuery.Term {
+    func isType(_ t: GalleryItem.DocumentType?) -> Bool { t?.rawValue == number }
+
     func matches(_ f: SearchFields, _ body: (String) -> Bool) -> Bool {
         func has(_ field: String) -> Bool { MboxSearch.contains(field, value) }
         return switch field {
@@ -219,6 +229,8 @@ extension SearchQuery.Term {
         case .subject: has(f.subject)
         case .name: has(f.names)
         case .filename: has(f.files)
+        // normalize joins the names with spaces: each name's last word carries its extension
+        case .type: f.files.split(separator: " ").contains { isType(GalleryItem.DocumentType(fileName: String($0))) }
         case .attachment: f.hasAttachment
         case .unreadable: f.failed
         case .unread: MailFlags.isUnread(keys: f.labels)

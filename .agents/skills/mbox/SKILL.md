@@ -37,7 +37,7 @@ quoted history and signatures cut, long links as `[n host]`. A note in `[ ]` say
 | `mbox indexes` / `mbox indexes rm <path> --yes` | Indexes kept on this Mac / delete one (the mailbox stays) |
 
 Query (Gmail syntax): words, `"phrase"`, `-word`, `OR`, `from:` `to:` `subject:` `label:` `in:sent` `is:unread`
-`has:attachment` `filename:pdf` `larger:5M` `after:2024/01/31` `before:` `newer_than:7d` `older_than:1y`
+`has:attachment` `filename:pdf` `type:pdf` (also `document`, `spreadsheet`, `presentation`, `text`) `larger:5M` `after:2024/01/31` `before:` `newer_than:7d` `older_than:1y`
 `person:"Mario Rossi"` (every address of that person, as `mbox people` groups them).
 
 Everything else: `mbox help`, `mbox help <command>`. `--json` gives one JSON object (more tokens; use for scripts).
