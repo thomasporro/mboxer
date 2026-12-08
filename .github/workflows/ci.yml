@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Unit tests
+        run: swift test
+      - name: Grid
+        run: tools/grid-lint.sh
+      - name: Translations
+        run: tools/strings.sh && git diff --exit-code Resources/Localization/en.lproj

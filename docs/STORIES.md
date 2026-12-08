@@ -2,7 +2,7 @@
 
 Source: BRIEF.md, README.md, code audit 2026-12-05. App is v1-complete; this backlog improves it.
 Snapshot pages (added in S-001): `empty`, `indexing`, `list`, `reader`, `conversation`, `search-none`, `multi`, `settings`; each light and dark.
-Test file: ~/Downloads/Tutti i messaggi compresi Spam e Cestino-002.mbox (private; never log bodies).
+Test file: a private 3.9 GB Gmail Takeout mailbox kept outside the repository (never log bodies).
 
 ## M1 Correct and fast (the app stays smooth on the 3.9 GB mailbox)
 
@@ -1751,8 +1751,9 @@ repository is ready to make public.
 Acceptance:
 - [self] MIT LICENSE, README with install steps and the unsigned-app note, no personal paths in tracked files.
 - [self] A GitHub Actions workflow builds the unsigned (ad-hoc) Mboxer.dmg on a `v*` tag and attaches it to a release.
-- [self] `packaging/homebrew/mboxer.rb` passes `brew style`; the tap's README says how to publish it.
-Status: in progress
+- [self] `packaging/homebrew/Casks/mboxer.rb` passes `brew style` and `brew audit --strict`; the tap's README says how to publish it.
+- [self] A local install of the cask from the built dmg links `mbox`, clears quarantine, and uninstalls cleanly.
+Status: done (publishing the repo, tap and first release is the owner's step; see packaging/homebrew/README.md)
 
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.

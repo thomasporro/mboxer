@@ -1,6 +1,6 @@
 # MboxViewer: build brief
 
-Build a native macOS SwiftUI app, **MboxViewer**, and package it as `MboxViewer.dmg`. Project folder: /Users/tporro-w/personal/workspace/mbox-viewer. Swift 6.4 and Xcode 27.1 are installed; `hdiutil` is available. No web server, no accounts, no network.
+Build a native macOS SwiftUI app, **MboxViewer**, and package it as `MboxViewer.dmg`. Swift 6.4 and Xcode 27.1 are installed; `hdiutil` is available. No web server, no accounts, no network.
 
 ## Functions (version 1)
 - Open an mbox: file dialog or drag-and-drop. Read-only; never modify the file.
@@ -17,7 +17,7 @@ Build a native macOS SwiftUI app, **MboxViewer**, and package it as `MboxViewer.
 Sending, replying, editing, threading, upload to Outlook, PST export.
 
 ## Test file
-`~/Downloads/Tutti i messaggi compresi Spam e Cestino-002.mbox` (3.9 GB, 21,181 messages, Gmail Takeout, Italian labels). Do not copy it into the project, and do not commit it. Treat its contents as private; do not print message bodies in logs.
+A private Gmail Takeout mailbox outside the repository (3.9 GB, 21,181 messages, Gmail Takeout, Italian labels). Do not copy it into the project, and do not commit it. Treat its contents as private; do not print message bodies in logs.
 
 ## Packaging
 Build a release .app (Swift Package or Xcode project, your call; prefer what builds from the command line), then create `MboxViewer.dmg` with hdiutil containing the app and an Applications symlink. The DMG is unsigned (ad-hoc sign with `codesign -s -`). Add a short README with the Gatekeeper note: right-click the app, choose Open.
