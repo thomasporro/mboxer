@@ -194,3 +194,21 @@ time passed. One tap gesture now reads `clickCount`.
 
 Change kept: `BodyIndex.build` wraps each message in `autoreleasepool`, so a worker no longer holds every decoded
 photo and PDF page of its batch until the batch ends.
+
+## S-144 cold open 2026-12-08 (3.9 GB mailbox, release, M4 Pro)
+Truly cold runs: `scripts/perf.sh` on a fresh APFS clone of the mailbox (`cp -c`: a new file, so none of it is in the
+disk cache, with no `sudo purge`). Warm scan: `mboxcheck --bench` "scan (no cache)", which also checks the rescan equals
+the saved index.
+
+| Measure | Before | After | Budget |
+| --- | --- | --- | --- |
+| List shown, truly cold (5 runs after, 2 before) | 10.3 s | 3.97–5.19 s, median 4.13 s | 5 s: **met** (one run 0.19 s over) |
+| Scan, warm disk cache | 4.3–5.2 s | 1.9–2.6 s | — |
+| ‣ finding message starts (one thread → all cores) | 3.3 s | 0.6 s | — |
+| ‣ headers and attachment names (two passes → one) | 1.8 s | 1.55 s | — |
+| List shown, cached | 0.34–0.46 s | 0.33–0.47 s | unchanged path |
+| Stall while indexing | | max 29–32 ms | 100 ms |
+| Memory peak, cold | 565 MB (M20) | 574–590 MB | — |
+
+Tried and dropped: 4,096-message chunks for the header pass (no gain); `madvise(MADV_WILLNEED)` on the map (within
+noise, and it would prefetch past RAM on a mailbox larger than memory).

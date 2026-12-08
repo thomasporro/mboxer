@@ -106,25 +106,37 @@ public enum MboxScanner {
 
     /// Returns [] when cancelled; callers check `isCancelled` again before trusting the result.
     /// `progress` gets the fraction done and how many messages were found so far.
-    public static func scan(_ data: Data, progress: ((Double, Int) -> Void)? = nil,
+    public static func scan(_ data: Data, sliceBytes: Int = 64 << 20, progress: ((Double, Int) -> Void)? = nil,
                             isCancelled: () -> Bool = { false }) -> [MessageMeta] {
         data.withUnsafeBytes { raw -> [MessageMeta] in
             let n = raw.count
             guard n > 0, let p = raw.bindMemory(to: UInt8.self).baseAddress else { return [] }
-            var starts: [Int] = []
-            if isFromLine(p, 0, n) { starts.append(0) }
+            // Message starts, in 64 MB slices on all cores (S-144: one thread took 3.3 s of a 3.9 GB cold open).
+            // A slice owns the "\nFrom " hits whose newline falls inside it, so a hit across a slice edge is found once.
             let needle = Array("\nFrom ".utf8)
-            var pos = 0, lastReport = 0
-            while pos < n, let hit = memmem(p + pos, n - pos, needle, needle.count) {
-                let at = offset(p, hit) + 1
-                if isFromLine(p, at, n) { starts.append(at) }
-                pos = at
-                if pos - lastReport > 16 << 20 {
-                    if isCancelled() { return [] }
-                    lastReport = pos
-                    progress?(Double(pos) / Double(n) * 0.7, starts.count)
+            let slice = max(1, sliceBytes), slices = (n + slice - 1) / slice
+            var found = [[Int]](repeating: [], count: slices)
+            var sliceDone = 0
+            for group in stride(from: 0, to: slices, by: 16) {
+                if isCancelled() { return [] }
+                let count = min(16, slices - group)
+                found.withUnsafeMutableBufferPointer { buf in
+                    let b = buf
+                    DispatchQueue.concurrentPerform(iterations: count) { k in
+                        let a = (group + k) * slice, e = min(n, a + slice)
+                        var hits: [Int] = [], pos = a
+                        while pos < e, let hit = memmem(p + pos, min(n, e + needle.count - 1) - pos, needle, needle.count) {
+                            let at = offset(p, hit) + 1
+                            if isFromLine(p, at, n) { hits.append(at) }
+                            pos = at
+                        }
+                        b[group + k] = hits
+                    }
                 }
+                sliceDone += count
+                progress?(Double(sliceDone) / Double(slices) * 0.7, found.reduce(0) { $0 + $1.count })
             }
+            let starts = (isFromLine(p, 0, n) ? [0] : []) + found.joined()
             func metaAt(_ k: Int) -> (MessageMeta, ThreadLink) {
                 let s = starts[k]
                 let lineEnd = memchr(p + s, 10, n - s).map { offset(p, $0) } ?? n
@@ -195,25 +207,26 @@ public enum MboxScanner {
     /// File names from every filename= / filename*= parameter in the message, and from Content-Type name= / name*= when a
     /// part has no filename (S-063); inline images (a Content-ID and no "attachment") are left out, as the reader shows them.
     static func attachmentNames(_ p: BytePtr, _ start: Int, _ end: Int) -> [String] {
-        var out: [String] = []
-        func add(_ name: String) { if !name.isEmpty, !out.contains(name) { out.append(name) } }
-        for (needle, isFilename) in [(Array("ilename".utf8), true), (Array("name".utf8), false)] {
-            var pos = start
-            while pos < end, out.count < 50, let hit = memmem(p + pos, end - pos, needle, needle.count) {
-                let at = offset(p, hit)
-                pos = at + needle.count
-                guard at > start else { continue }
-                if isFilename {
-                    guard p[at - 1] | 0x20 == UInt8(ascii: "f") else { continue }
-                } else {
-                    let before = p[at - 1]   // "; name=" or a folded "\tname=", never "filename=" or "<input name="
-                    guard before == 59 || before == 32 || before == 9, pos < end, p[pos] == 61 || p[pos] == 42,
-                          isNameParam(p, at, start, end) else { continue }
-                }
-                if let v = paramValue(p, pos, start, end, key: isFilename ? "filename" : "name") { add(v) }
+        // One pass for "name" (S-144); a hit after "[Ff]ile" is a filename. Filenames still come before name= values.
+        var files: [String] = [], names: [String] = []
+        func add(_ v: String, _ list: inout [String]) { if !v.isEmpty, !list.contains(v) { list.append(v) } }
+        let needle = Array("name".utf8)
+        var pos = start
+        while pos < end, files.count < 50, let hit = memmem(p + pos, end - pos, needle, needle.count) {
+            let at = offset(p, hit)
+            pos = at + needle.count
+            if at - 3 > start, p[at - 3] == 105, p[at - 2] == 108, p[at - 1] == 101, p[at - 4] | 0x20 == UInt8(ascii: "f") {
+                if let v = paramValue(p, pos, start, end, key: "filename") { add(v, &files) }
+                continue
             }
+            guard at > start, names.count < 50 else { continue }
+            let before = p[at - 1]   // "; name=" or a folded "\tname=", never "filename=" or "<input name="
+            guard before == 59 || before == 32 || before == 9, pos < end, p[pos] == 61 || p[pos] == 42,
+                  isNameParam(p, at, start, end) else { continue }
+            if let v = paramValue(p, pos, start, end, key: "name") { add(v, &names) }
         }
-        return out
+        for v in names where files.count < 50 && !files.contains(v) { files.append(v) }
+        return files
     }
 
     static func isDigit(_ c: UInt8) -> Bool { c >= 48 && c <= 57 }

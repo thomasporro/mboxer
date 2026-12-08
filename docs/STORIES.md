@@ -1764,7 +1764,7 @@ Acceptance:
 - [self] `scripts/perf.sh` on the 3.9 GB mailbox, release, disk cache purged: list shown cold ≤ 5 s (M20: 11.1 s);
   PERF.md names where the time went before and after.
 - [self] Cached open stays ≤ 0.4 s; the stall after the list first shows stays ≤ 100 ms with the window placed.
-Status: todo
+Status: done (cold 3.97–5.19 s, median 4.13 s, from 10.3 s; see PERF.md S-144)
 
 ### S-145 A folder of mailboxes reopens as a folder
 As the user, I open a folder of mailboxes, quit, and on the next launch the sidebar shows the whole folder again.
