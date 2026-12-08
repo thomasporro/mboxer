@@ -62,12 +62,16 @@ struct ImageTextTests {
         defer { IndexStore.delete(of: [url]) }
         let (idx, _) = try IndexStore.loadOrBuild(f)
         #expect(idx.messages.count == 2)
-        let seen = Flag()
-        #expect(ImageTextHelper.run(mbox, f, photos: true, scans: false, progress: { _ in seen.set() }, isCancelled: { false }))
-        let images = try #require(BodyIndex.load(for: f, expectedCount: 2, kind: .images))
-        #expect(images.matches("ikea").contains(0))
-        #expect(images.matches("plumber").isEmpty)   // scans were off
-        #expect(seen.isSet)
+        // The helper, then (no helper: snapshot builds) this process: the same index either way.
+        for helper in [mbox, nil] {
+            try? FileManager.default.removeItem(at: BodyIndex.url(for: f, .images))   // this mailbox's only
+            let seen = Flag()
+            let images = try #require(ImageTextHelper.read(f, idx.messages, photos: true, scans: false, helper: helper,
+                                                           progress: { _ in seen.set() }, isCancelled: { false }))
+            #expect(images.matches("ikea").contains(0))
+            #expect(images.matches("plumber").isEmpty)   // scans were off
+            #expect(seen.isSet)
+        }
     }
 
     @Test func photoAndScanAreReadLogoIsSkipped() {
