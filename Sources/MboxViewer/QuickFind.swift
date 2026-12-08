@@ -52,7 +52,7 @@ final class QuickFind {
             }
             guard !Task.isCancelled, let self, self.text.trimmingCharacters(in: .whitespaces) == q else { return }
             self.query = query
-            let found = await model.search(forAsk: query, limit: 8)
+            let found = await model.search(forAsk: query, limit: 8, threads: model.groupThreads)
             guard !Task.isCancelled, self.text.trimmingCharacters(in: .whitespaces) == q else { return }
             self.emails = found
             self.searching = false
@@ -72,17 +72,23 @@ extension AppModel {
     func openEmail(_ id: Int) {
         quickFind.close()
         page = .mail
-        if !(selectedLabel.isEmpty && searchText.isEmpty && selectedYear == nil), !filtered.contains(where: { $0.id == id }) {
+        if !(selectedLabel.isEmpty && searchText.isEmpty && selectedYear == nil), !filtered.contains(where: { $0.id == id || groupThreads && $0.thread == meta(id)?.thread }) {
             selectedLabel = ""
             selectedYear = nil
             searchText = ""
             Task {
                 await filtersSettled()
-                selection = [id]
+                selection = [listRow(for: id)]
             }
         } else {
-            selection = [id]
+            selection = [listRow(for: id)]
         }
+    }
+
+    /// With conversations grouped, the list has one row per conversation: select that row, so the list shows it (S-125).
+    private func listRow(for id: Int) -> Int {
+        guard groupThreads, let t = meta(id)?.thread else { return id }
+        return filtered.first { $0.thread == t }?.id ?? id
     }
 
     func run(_ row: QuickFind.Row) {
@@ -203,13 +209,18 @@ struct QuickFindPanel: View {
             switch row {
             case .email(let id), .source(let id):
                 let s = mail.first { $0.id == id }
+                // grouped list: the row stands for its conversation (S-125)
+                let threads = model.groupThreads && { if case .email = row { true } else { false } }() ? model.meta(id).map(model.threadCount) ?? 1 : 1
                 if case .source = row, let n = ask.sources.firstIndex(where: { $0.id == id }) {
                     Text("\(n + 1)").monospacedDigit().font(.caption.bold()).frame(width: Space.xxl)
                 } else {
-                    Image(systemName: "envelope").frame(width: Space.xxl)
+                    Image(systemName: threads > 1 ? "bubble.left.and.bubble.right" : "envelope").frame(width: Space.xxl)
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(s?.subject.isEmpty == false ? s!.subject : "(no subject)").lineLimit(1)
+                    HStack(spacing: Space.xs) {
+                        Text(s?.subject.isEmpty == false ? s!.subject : "(no subject)").lineLimit(1)
+                        ThreadBadge(n: threads)
+                    }
                     Text(s?.from ?? "").scaledFont(.caption).opacity(0.7).lineLimit(1)
                 }
                 Spacer(minLength: Space.sm)

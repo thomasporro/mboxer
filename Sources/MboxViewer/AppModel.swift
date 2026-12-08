@@ -571,14 +571,15 @@ final class AppModel {
     @ObservationIgnored var threadAskTask: Task<Void, Never>?
 
     /// The search field's search, off the main thread, for Ask: the `limit` newest matches with their opening words.
-    func search(forAsk q: String, limit: Int = 20) async -> [AskSource] {
+    /// `threads`: one row per conversation, its newest match (Quick Find with conversations grouped, S-125).
+    func search(forAsk q: String, limit: Int = 20, threads: Bool = false) async -> [AskSource] {
         guard let file, !q.isEmpty else { return [] }
         let query = SearchQuery(q, people: people)
         let index = bodyIndex, atts = attachmentIndex, images = imageIndex, messages = messages, fields = fields
         return await Task.detached(priority: .userInitiated) {
             var hits: [String: Set<Int>] = [:]
             for t in query.textTerms { hits[t] = BodyIndex.matches(t, body: index, attachments: atts, images: images) }
-            let rows = MessageFilter.rows(messages, query: query, label: "", hits: hits, fields: fields, oneRowPerThread: false)
+            let rows = MessageFilter.rows(messages, query: query, label: "", hits: hits, fields: fields, oneRowPerThread: threads)
             return Self.sources(rows.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }.prefix(limit), in: file)
         }.value
     }
