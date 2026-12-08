@@ -23,15 +23,18 @@ struct ContentView: View {
         NavigationSplitView {
             Sidebar()
                 .environment(\.sidebarRowSize, TextSize.sidebarRowSize(textStep))   // the sidebar's own native sizes
+                .scaledFont(.body)
+                .controlSize(TextSize.controlSize(textStep))
                 .navigationSplitViewColumnWidth(min: 180, ideal: 230)
         } detail: {
             detail.id(ObjectIdentifier(model))   // each mailbox gets a fresh list and reader: message ids repeat across mailboxes
+                .scaledFont(.body)   // the app's text size (S-080) for every view without its own style
+                .controlSize(TextSize.controlSize(textStep))
         }
+        // text size goes on the columns, not the split view: the toolbar keeps the system's size and round glass (S-132)
         .navigationTitle(model.file == nil ? "MboxViewer" : model.mailboxName)
         .navigationSubtitle(model.source?.subtitle ?? "")   // where the mailbox came from (S-041)
         .toolbar { toolbarItems }
-        .scaledFont(.body)   // the app's text size (S-080) for every view without its own style
-        .controlSize(TextSize.controlSize(textStep))
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
             guard !files.isEmpty else { return false }

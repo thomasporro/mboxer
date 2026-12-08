@@ -1628,6 +1628,15 @@ Acceptance:
 - [snap] When the list column is too narrow for their words, the three show icons only; the title keeps its width.
 Status: done
 
+### S-132 Round glass toolbar buttons
+As the user, I see the toolbar buttons (sidebar, Open Mailbox…, Export, attachments, images) as round Liquid Glass
+buttons, not tall narrow pills.
+Screens: search, list
+Acceptance:
+- [snap] Each one-icon toolbar button is a circle; Export (icon and arrow) is a capsule. The app's text size still sets
+  the sidebar, list and reader, not the toolbar.
+Status: done
+
 ## Later
 - People: recognise the mailbox owner ("Me") and leave them out of People, or pin them apart; today they top the list.
 - A search row matched only inside an attachment shows "📎 Invoice.pdf: …words…" as its snippet (S-074's leftover).
