@@ -42,11 +42,17 @@ struct MessageList: View {
 
     var body: some View {
         @Bindable var model = model
-        List(model.filtered, selection: $model.selection) { m in
-            MessageRow(m: m, threadCount: model.groupThreads ? model.threadCount(m) : 1, snippets: model.snippets)
+        ScrollViewReader { proxy in
+            List(model.filtered, selection: $model.selection) { m in
+                MessageRow(m: m, threadCount: model.groupThreads ? model.threadCount(m) : 1, snippets: model.snippets)
+            }
+            .listStyle(.inset)
+            .messageContextMenu(model)
+            // nil anchor scrolls the least: a row clicked in view stays put, one picked in Quick Find comes into view.
+            .onChange(of: model.selection) { _, sel in
+                if sel.count == 1, let id = sel.first { proxy.scrollTo(id) }
+            }
         }
-        .listStyle(.inset)
-        .messageContextMenu(model)
     }
 }
 

@@ -92,7 +92,10 @@ struct MessageTable: NSViewRepresentable {
             if table.sortDescriptors != wanted { table.sortDescriptors = wanted }
             if selectedIDs() != model.selection {
                 let index = Dictionary(uniqueKeysWithValues: rows.enumerated().map { ($1.id, $0) })
-                table.selectRowIndexes(IndexSet(model.selection.compactMap { index[$0] }), byExtendingSelection: false)
+                let picked = IndexSet(model.selection.compactMap { index[$0] })
+                table.selectRowIndexes(picked, byExtendingSelection: false)
+                // Selection set from outside (Quick Find, a link): bring the row into view.
+                if let first = picked.first { table.scrollRowToVisible(first) }
             }
         }
 

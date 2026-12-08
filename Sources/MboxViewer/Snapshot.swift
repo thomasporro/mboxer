@@ -23,7 +23,11 @@ enum Snapshot {
     }
     static let openSettings = Notification.Name("MboxViewerSnapshotOpenSettings")
     static let openWelcome = Notification.Name("MboxViewerSnapshotOpenWelcome")
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "trust", "trust-warn", "summary", "quick-find", "quick-find-ask"]
+    static func tables(in v: NSView) -> [NSTableView] {
+        (v as? NSTableView).map { [$0] } ?? v.subviews.flatMap { tables(in: $0) }
+    }
+
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "trust", "trust-warn", "summary", "quick-find", "quick-find-open", "quick-find-ask"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
     nonisolated(unsafe) static var openDelivery = false   // "trust": the reader's Delivery section starts open
@@ -88,6 +92,13 @@ enum Snapshot {
                                                                     charactersIgnoringModifiers: down, isARepeat: false, keyCode: 125) { NSApp.postEvent(e, atStart: false) }
                     try? await Task.sleep(for: .milliseconds(300))
                     log("SNAPSHOT quick-find: \(model.quickFind.emails.count) emails, ↓ moved the highlight: \(model.quickFind.highlight == 1)")
+                case "quick-find-open":   // the oldest email, far below the fold: openEmail must scroll the list to it (S-119)
+                    model.selection = []
+                    if let last = ids.last { model.openEmail(last) }
+                    try? await Task.sleep(for: .milliseconds(500))
+                    let table = mainWindow?.contentView.flatMap { Self.tables(in: $0) }?.first { $0.selectedRow >= 0 }
+                    let shown = table.map { $0.rows(in: $0.visibleRect).contains($0.selectedRow) } ?? false
+                    log("SNAPSHOT quick-find-open: row \(table?.selectedRow ?? -1) of \(ids.count), visible: \(shown)")
                 case "quick-find-ask":   // a canned answer: snapshots never run the model
                     model.selection = []
                     if let m = model.filtered.first(where: { $0.subject == "Fattura novembre" }) {

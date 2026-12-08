@@ -248,3 +248,9 @@ Symptom: clicking a file in Attachments took about half a second to select it.
 Cause: `.onTapGesture(count: 2)` before `.onTapGesture` makes SwiftUI wait the double-click interval before firing the single tap.
 Fix: one tap gesture; `NSApp.currentEvent?.clickCount == 2` opens Quick Look.
 Rule: never stack a count-2 tap gesture over a single tap on something people click to select; read `clickCount` instead.
+
+## Quick Find opened an email the list didn't show (S-119)
+Symptom: picking an email in ⌘K selected it and showed the preview, but the message list stayed where it was.
+Cause: the list mirrors `model.selection` (NSTableView `selectRowIndexes`, SwiftUI `List(selection:)`), and neither scrolls.
+Fix: the table calls `scrollRowToVisible` after a model-driven selection; the two-line list `scrollTo`s the single selected id.
+Rule: when code (not a click) sets a list's selection, scroll the row into view in the same place.
