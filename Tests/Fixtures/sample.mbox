@@ -26,6 +26,7 @@ From: Me <me@example.com>
 To: Anna Rossi <anna@example.com>
 Subject: Re: Preventivo cucina
 Date: Mon, 30 Nov 2026 11:40:00 +0100
+X-Mailer: Apple Mail (2.3826.300.87)
 X-GM-THRID: 1001
 X-Gmail-Labels: Posta inviata,Aperto
 
@@ -38,6 +39,7 @@ From: Anna Rossi <anna@example.com>
 To: Me <me@example.com>
 Subject: Re: Preventivo cucina
 Date: Tue, 01 Dec 2026 08:05:00 +0100
+X-Mailer: iPhone Mail (22B91)
 X-GM-THRID: 1001
 X-Gmail-Labels: Posta in arrivo,Non letti,Progetti/Casa
 
@@ -48,6 +50,7 @@ From: Weekly Digest <news@example.org>
 To: me@example.com
 Subject: Your weekly digest: 5 stories worth reading
 Date: Wed, 02 Dec 2026 07:00:00 +0000
+List-Id: Weekly Digest <digest.example.org>
 X-Gmail-Labels: Categoria: Aggiornamenti,Aperto
 Content-Type: text/html; charset=utf-8
 
@@ -59,6 +62,7 @@ To: Me <me@example.com>
 Cc: Sara Verdi <sara@example.net>
 Subject: Fattura novembre
 Date: Thu, 03 Dec 2026 15:30:00 +0100
+X-Mailer: Microsoft Outlook 16.0
 X-Gmail-Labels: Posta in arrivo,Speciali,Importanti,Aperto,Lavoro
 Content-Type: multipart/mixed; boundary=b1
 
@@ -81,6 +85,7 @@ From: GitHub <noreply@example.dev>
 To: me@example.com
 Subject: [mbox-viewer] Build passed
 Date: Fri, 04 Dec 2026 18:02:00 +0000
+List-Id: mbox-viewer <mbox-viewer.example.dev>
 X-Gmail-Labels: Posta in arrivo,Non letti,Lavoro
 
 All checks have passed on main.
@@ -90,6 +95,7 @@ From: Me <me@example.com>
 To: Giulia Neri <giulia@example.com>
 Subject: Cena sabato?
 Date: Sat, 05 Dec 2026 10:15:00 +0100
+X-Mailer: Apple Mail (2.3826.300.87)
 X-Gmail-Labels: Posta inviata,Aperto
 
 Ciao Giulia, sabato sei libera per cena?
@@ -122,6 +128,7 @@ From: Old Friend <friend@example.com>
 To: me@example.com
 Subject: Long time no see
 Date: Mon, 06 Jan 2025 20:00:00 +0000
+User-Agent: Mozilla Thunderbird
 X-Gmail-Labels: Archiviata,Aperto
 
 It has been a while. How are you doing?

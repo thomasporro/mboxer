@@ -105,6 +105,18 @@ Download `Mboxer.dmg` from [Releases](https://github.com/thomasporro/mboxer/rele
       <sub>Browse photos, PDFs, and files in one deduplicated grid with Quick Look, batch save, and searchable image text.</sub>
     </td>
   </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/statistics-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/assets/statistics-light.webp" />
+        <img src="docs/assets/statistics-light.webp" alt="Statistics page with a summary card and ranked cards for top senders, recipients, domains, mailing lists, and mail apps" />
+      </picture>
+      <br />
+      <strong>Mailbox Statistics (⇧⌘S)</strong><br />
+      <sub>See who and what fills a mailbox: top senders, the people you write to, domains, mailing lists, and mail apps. Click any row to search for it.</sub>
+    </td>
+  </tr>
 </table>
 
 ---
@@ -164,9 +176,10 @@ Download `Mboxer.dmg` from [Releases](https://github.com/thomasporro/mboxer/rele
 - **Sender verification & route** — Click a sender's status badge to inspect `SPF`, `DKIM`, and `DMARC` results recorded on arrival, trace every `Received` hop with delays and TLS indicators, or optionally enable **Settings › Privacy › Check senders online** (off by default) to re-verify DKIM keys and DMARC policies via DNS.
 - **Privacy controls** — Remote images are blocked until you click **Load Remote Images** (or opt in globally in **Settings › Privacy**). Optional sender pictures (Gravatar / BIMI logos) are off by default and cached locally in `~/Library/Caches/Mboxer/Avatars`.
 
-### People, Attachments & Export
+### People, Statistics, Attachments & Export
 
 - **People** — Lists everyone in the mailbox with sent/received counts and a per-year activity chart. Multiple email addresses for the same person are grouped automatically, with split, merge, and undo support.
+- **Statistics (`⇧⌘S`)** — Open from the toolbar (or **View › Show Statistics**) for a summary of emails, people, domains, and mailing lists, plus ranked cards for *Top Senders*, *You Write To*, *Domains*, *Mailing Lists* (`List-Id`), and *Mail Apps* (`X-Mailer` / `User-Agent`). The numbers follow the current search, year, and person; click a row to search for it (`from:`, `to:`, `list:`). `mbox stats --by domain|list|app` prints the same rankings.
 - **Attachments Gallery** — A deduplicated visual grid of photos, documents, and other files across the mailbox, including photos and documents packed inside `.zip` attachments (read in memory, never unpacked to disk). Navigate with arrow keys, preview with **Quick Look** (`Space`), and save one or all files.
 - **Export (`⇧⌘E`)** — Export single messages, full conversations, or multi-selections as `.eml`, `.mbox`, or paginated `.pdf` files. Large exports run in the background with progress and cancel support.
 
