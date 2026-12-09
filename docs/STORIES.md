@@ -618,9 +618,9 @@ Acceptance:
 - [unit] `SavedSearch` encodes/decodes cleanly to JSON, supports adding, renaming, deleting, and matching `(query, label)`.
 - [snap] With a search active, the list header offers "Save Search…"; the Save Search sheet asks for a name (prefilled with the query) with Save and Cancel.
 - [snap] Saved searches appear in a "Saved Searches" sidebar section with a magnifying-glass icon; clicking one fills Search and selects its label.
-- [manual] Right-click a saved search in the sidebar to Rename… or Delete; saved searches persist across relaunches (never written in snapshot mode).
+- [manual] Right-click a saved search in the sidebar, or click its "…" button (shown on hover and while selected), to Rename… or Delete; saved searches persist across relaunches (never written in snapshot mode).
 UX:
-- Flow: type a search -> click "Save Search…" (or File › Save Search… ⌘S) -> sheet opens with Name focused and prefilled -> Return saves -> item appears under Saved Searches in the sidebar; click it anytime to run it; right-click -> Rename… or Delete
+- Flow: type a search -> click "Save Search…" (or File › Save Search… ⌘S) -> sheet opens with Name focused and prefilled -> Return saves -> item appears under Saved Searches in the sidebar; click it anytime to run it; "…" button or right-click -> Rename… or Delete
 - Surface: sheet for Save Search / Rename Saved Search (one short task that must finish or cancel before going on); sidebar section "Saved Searches" (a place people come back to)
 - States: no saved searches -> section hidden; active search already saved -> list header shows its saved name and hides "Save Search…"; blank name -> Save disabled; editing Search after clicking a saved search moves sidebar selection back to the active mailbox/label
 - Words: button and menu "Save Search…"; sheet title "Save Search" / "Rename Saved Search", field "Name", buttons "Cancel" and "Save"; sidebar section "Saved Searches"; context menu "Rename…" and "Delete"; tooltip "Save this search to the sidebar (⌘S)"

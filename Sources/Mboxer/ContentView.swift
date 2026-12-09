@@ -348,15 +348,8 @@ struct Sidebar: View {
             if !model.savedSearches.isEmpty {
                 Section("Saved Searches") {
                     ForEach(model.savedSearches, id: \.savedTag) { s in
-                        Label(s.name, systemImage: "magnifyingglass")
-                            .lineLimit(1)
-                            .help(s.label.isEmpty ? s.query : "\(s.query) — in \(s.label)")
+                        SavedSearchRow(search: s, selected: model.activeSavedSearch?.id == s.id)
                             .tag(Optional(s.savedTag))
-                            .contextMenu {
-                                Button("Rename…") { model.savedSearchSheet = .rename(s) }
-                                Divider()
-                                Button("Delete", role: .destructive) { model.deleteSavedSearch(s.id) }
-                            }
                     }
                 }
             }
@@ -442,6 +435,37 @@ struct Reader: View {
                 }
             }
         }
+    }
+}
+
+/// A saved search in the sidebar. Its Rename and Delete sit behind a "…" button that shows on hover
+/// or while selected, as in Mail's sidebar, and on right-click.
+private struct SavedSearchRow: View {
+    @Environment(AppModel.self) var model
+    let search: SavedSearch
+    let selected: Bool
+    @State private var hover = false
+
+    var body: some View {
+        Label(search.name, systemImage: "magnifyingglass")
+            .lineLimit(1)
+            .help(search.label.isEmpty ? search.query : "\(search.query) — in \(search.label)")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .trailing) {
+                Menu { actions } label: { Image(systemName: "ellipsis.circle").foregroundStyle(.secondary) }
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                    .opacity(hover || selected ? 1 : 0)
+                    .accessibilityLabel(Text("Options for \(search.name)"))
+                    .help("Rename or delete this saved search")
+            }
+            .onHover { hover = $0 }
+            .contextMenu { actions }
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button("Rename…") { model.savedSearchSheet = .rename(search) }
+        Divider()
+        Button("Delete", role: .destructive) { model.deleteSavedSearch(search.id) }
     }
 }
 
