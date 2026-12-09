@@ -14,7 +14,7 @@ cask "mboxer" do
     strategy :github_latest
   end
 
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   app "Mboxer.app"
   binary "#{appdir}/Mboxer.app/Contents/Helpers/mbox"
