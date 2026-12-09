@@ -4,7 +4,7 @@
 
 # Mboxer
 
-**A fast, read-only native macOS viewer and agent CLI for large email archives.**  
+**A fast, read-only mbox viewer for Mac, with an agent CLI for large email archives.**  
 Gmail Takeout · Apple Mail · Thunderbird · Maildir · Standard `.mbox`
 
 [![CI](https://github.com/thomasporro/mboxer/actions/workflows/ci.yml/badge.svg)](https://github.com/thomasporro/mboxer/actions/workflows/ci.yml)
@@ -26,7 +26,7 @@ Gmail Takeout · Apple Mail · Thunderbird · Maildir · Standard `.mbox`
 
 <br />
 
-Mboxer opens multi-gigabyte email archives straight from disk without importing them into Apple Mail or Thunderbird. It never modifies your archive, works offline, and ships with a token-efficient CLI and MCP server for AI agents.
+Mboxer opens `.mbox` files and multi-gigabyte email archives on your Mac straight from disk, without importing them into Apple Mail or Thunderbird. It never modifies your archive, works offline, and ships with a token-efficient CLI and MCP server for AI agents.
 
 - **Read-only & offline by default** — Your archives stay untouched. HTML scripts and remote images are blocked unless you choose to load them.
 - **Built for gigabytes** — Memory-mapped scanning and an on-disk index open a cached 3.9 GB (21,000+ messages) Gmail Takeout in ~0.34 s.
