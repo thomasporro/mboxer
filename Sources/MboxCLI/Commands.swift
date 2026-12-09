@@ -49,8 +49,8 @@ enum Commands {
                 params: searchParams, example: "mbox search from:anna has:attachment after:2024/01/01 --limit 10", run: runSearch),
         Command(name: "count", summary: "Count matches for a query: all, then per label.",
                 params: [query, limit(15)], example: "mbox count invoice from:amazon", run: runCount),
-        Command(name: "stats", summary: "Count messages by year, month, sender, domain, to or label (for a query too).",
-                params: [query, p("by", "year (default), month, sender, domain, to or label"), label, limit(20), offset],
+        Command(name: "stats", summary: "Count messages by year, month, sender, domain, list, app, to or label (for a query too).",
+                params: [query, p("by", "year (default), month, sender, domain, list (mailing list), app (mail app), to or label"), label, limit(20), offset],
                 example: "mbox stats from:amazon --by year", run: runStats),
         Command(name: "labels", summary: "List labels and mailboxes with message counts.",
                 params: [], example: "mbox labels", run: runLabels),
@@ -174,7 +174,9 @@ extension Commands {
                     if names[k] == nil, !name.isEmpty { names[k] = name }
                 }
             case "label": m.labels.forEach(add)
-            default: throw CLIError.usage("--by is year, month, sender, domain, to or label, not \"\(by)\"")
+            case "list": if !m.list.isEmpty { add(m.list) }       // as the app's Statistics page (S-154); `list:` finds them
+            case "app": if !m.mailer.isEmpty { add(m.mailer) }
+            default: throw CLIError.usage("--by is year, month, sender, domain, list, app, to or label, not \"\(by)\"")
             }
         }
         let time = by == "year" || by == "month"
