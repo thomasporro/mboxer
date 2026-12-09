@@ -183,6 +183,8 @@ struct AppCommands: Commands {
             Divider()
             Toggle("Show Conversations", isOn: $groupThreads).keyboardShortcut(key("conversations"))
             Toggle("Show Message Preview", isOn: $twoLineRows).keyboardShortcut(key("preview"))
+            Button("Show Statistics") { model.page = model.page == .statistics ? .mail : .statistics }
+                .keyboardShortcut(key("statistics")).disabled(model.file == nil)
             Picker("Reader", selection: $readerOnRight) {
                 Text("Reader Below").tag(false)
                 Text("Reader on Right").tag(true)

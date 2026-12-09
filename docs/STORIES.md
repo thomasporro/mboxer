@@ -1935,18 +1935,20 @@ Status: done (MessageMeta keeps `list` and `mailer`, reduced at scan time; index
   there). Statistics is a sidebar page counting the emails the list would show, like Attachments. MailStatsTests;
   snapshot `statistics` (sample.mbox has no List-Id or X-Mailer, so it shows those two sections' empty state).)
 UX (2026-12-09):
-- Flow: sidebar Mailboxes › Statistics -> three ranked lists for the emails the list would show (Search, year and
+- Flow: toolbar Statistics toggle (beside Open Mailbox), or View › Show Statistics (⇧⌘S) -> ranked lists for the emails the list would show (Search, year and
   person apply, as on Attachments) -> click a domain or mailing list, or select it and press Return -> Search becomes
   `from:amazon.it` / `list:dev-list.org` and the message list shows those emails -> clear Search (or ⌘Z in the field)
   to go back to everything
-- Surface: sidebar page beside People and Attachments (a place people come back to); it takes the whole content area,
+- Surface: a page opened from the toolbar (user feedback 2026-12-09: moved out of the sidebar; the sidebar then shows
+  no selection and any row goes back to the mail); it takes the whole content area,
   no reader (user feedback 2026-12-09): a summary card (Emails, People, Domains, Mailing Lists), then one card per
   ranking with a bar per row. Top Senders and You Write To (the owner's sent mail; the owner left out) open
   `from:`/`to:` searches
 - States: empty section: "No mailing lists in these emails." / "No mail app named in these emails." in secondary text
   under its title; loading: none (counted from the index in memory); too much: top 20 per section, names truncate in the
   middle with the full name in the tooltip; no emails: existing "No Messages Found"
-- Words: sidebar row and page title "Statistics"; sections "Domains", "Mailing Lists", "Mail Apps"; each row
+- Words: toolbar toggle and page title "Statistics", tooltip "Show who and what these emails come from (⇧⌘S)", menu
+  "Show Statistics"; sections "Domains", "Mailing Lists", "Mail Apps"; each row
   "amazon.it  1,050  6%"; tooltip on clickable rows "Show emails from amazon.it" / "Show emails from this mailing list";
   Mail Apps rows are not clickable (no search word for them)
 - Access: rows are buttons: with Full Keyboard Access, Tab moves through them and Space runs the search; VoiceOver

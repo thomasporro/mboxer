@@ -196,6 +196,15 @@ extension ContentView {
                 .help("Open an mbox file or an Apple Mail export (⌘O)")
         }
         if model.file != nil {
+            ToolbarItem(placement: .navigation) {   // swaps the whole content area, so it sits with the mailbox, not the message actions
+                Toggle(isOn: Binding(get: { model.page == .statistics }, set: { model.page = $0 ? .statistics : .mail })) {
+                    Label("Statistics", systemImage: "chart.bar")
+                }
+                .toggleStyle(.button)
+                .help("Show who and what these emails come from (⇧⌘S)")
+            }
+        }
+        if model.file != nil {
             ToolbarItemGroup(placement: .primaryAction) {
                 ExportMenu()   // a document icon, not the Share glyph: it saves files, it doesn't share
                 let atts = model.shownMessages.flatMap(\.allAttachments)
@@ -244,7 +253,6 @@ struct Sidebar: View {
     static let yearPrefix = "\u{1}year:"
     static let people = "\u{1}people"     // sidebar tag of the People page (S-075)
     static let attachments = "\u{1}attachments"   // and of the attachments gallery (S-100)
-    static let statistics = "\u{1}statistics"     // and of the Statistics page (S-154)
     static let openPrefix = "\u{1}open:"  // an open mailbox's row (S-087): selecting it switches mailbox
     @Environment(Workspace.self) var workspace
     @AppStorage("sidebarYearsExpanded") private var yearsExpanded = false
@@ -297,14 +305,13 @@ struct Sidebar: View {
         let deleted = model.labelCounts.first { $0.name == MailFlags.deleted }?.count ?? 0   // not in All Messages
         let mailboxes = [LabelCount(name: Self.all, count: model.messages.count - deleted),
                          LabelCount(name: Self.people, count: model.people.persons.count),
-                LabelCount(name: Self.attachments, count: model.galleryItems?.count ?? 0),
-                         LabelCount(name: Self.statistics, count: 0)] + system
+                LabelCount(name: Self.attachments, count: model.galleryItems?.count ?? 0)] + system
         let sc = model.searchCounts
         List(selection: Binding<String?>(
             get: {
                 if model.showPeople { return Self.people }
                 if model.page == .attachments { return Self.attachments }
-                if model.page == .statistics { return Self.statistics }
+                if model.page == .statistics { return nil }   // opened from the toolbar: any row goes back to the mail
                 if let saved = model.activeSavedSearch { return saved.savedTag }
                 if let y = model.selectedYear { return Self.yearPrefix + String(y) }
                 return model.selectedLabel.isEmpty ? Self.all : model.selectedLabel
@@ -313,8 +320,6 @@ struct Sidebar: View {
                 guard let tag else { return }
                 if tag == Self.attachments {
                     model.page = .attachments
-                } else if tag == Self.statistics {
-                    model.page = .statistics
                 } else if tag == Self.people {
                     model.showPeople = true
                     if model.selectedPerson == nil { model.selectedPerson = model.people.persons.first?.id }
@@ -341,11 +346,9 @@ struct Sidebar: View {
             Section("Mailboxes") {
                 ForEach(mailboxes) { l in
                     let all = l.name == Self.all, people = l.name == Self.people, files = l.name == Self.attachments
-                    let stats = l.name == Self.statistics   // no badge: its numbers are on the page
-                    let c = people || files || stats ? l.count : count(l)
-                    Label(all ? String(localized: "All Messages") : people ? String(localized: "People") : files ? String(localized: "Attachments")
-                            : stats ? String(localized: "Statistics") : l.name,
-                          systemImage: all ? "tray.full" : people ? "person.2" : files ? "photo.on.rectangle" : stats ? "chart.bar" : GmailLabels.icon(l.name))
+                    let c = people || files ? l.count : count(l)
+                    Label(all ? String(localized: "All Messages") : people ? String(localized: "People") : files ? String(localized: "Attachments") : l.name,
+                          systemImage: all ? "tray.full" : people ? "person.2" : files ? "photo.on.rectangle" : GmailLabels.icon(l.name))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .overlay(alignment: .trailing) {   // a spinner in the badge's place while the attachment list loads
                             if files, let p = model.galleryProgress {
@@ -353,7 +356,7 @@ struct Sidebar: View {
                             }
                         }
                         // People and Attachments show totals, not search matches: never dimmed
-                        .opacity(sc != nil && c == 0 && !people && !files && !stats ? 0.45 : 1)
+                        .opacity(sc != nil && c == 0 && !people && !files ? 0.45 : 1)
                         .badge(files && model.galleryProgress != nil ? 0 : c).tag(Optional(l.name))
                 }
             }

@@ -589,3 +589,5 @@
 "Show emails to %@" = "Mostra le email a %@";
 "Top Senders" = "Chi ti scrive di più";
 "You Write To" = "A chi scrivi";
+"Show Statistics" = "Mostra statistiche";
+"Show who and what these emails come from (⇧⌘S)" = "Mostra da chi e da cosa arrivano queste email (⇧⌘S)";

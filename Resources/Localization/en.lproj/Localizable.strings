@@ -74,6 +74,7 @@
 "Saved Searches" = "Saved Searches";
 "Search" = "Search";
 "Search results in %@" = "Search results in %@";
+"Show who and what these emails come from (⇧⌘S)" = "Show who and what these emails come from (⇧⌘S)";
 "Statistics" = "Statistics";
 "This message has no attachments" = "This message has no attachments";
 "Years" = "Years";
@@ -243,6 +244,7 @@
 "Show Conversations" = "Show Conversations";
 "Show Message Preview" = "Show Message Preview";
 "Show Original" = "Show Original";
+"Show Statistics" = "Show Statistics";
 "Smaller" = "Smaller";
 "Spreadsheet (.csv)…" = "Spreadsheet (.csv)…";
 
