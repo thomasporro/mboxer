@@ -48,7 +48,8 @@ import Testing
     }
     let people = People(metas)
     #expect(people.all.count == 20_000)
-    let limit = _isDebugAssertConfiguration() ? 0.4 : 0.1   // both directions: 50 ms each in release; debug runs ~5× slower in parallel
+    // both directions: 50 ms each in release; debug runs ~5× slower in parallel; GitHub's shared VMs need 3× headroom
+    let limit = (_isDebugAssertConfiguration() ? 0.4 : 0.1) * (ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 3)
     for column in People.Sort.allCases {
         let t = Date()
         let up = people.sorted(by: column, ascending: true)
