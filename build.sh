@@ -25,9 +25,8 @@ vtool -set-build-version macos 14.0 "$(xcrun --sdk macosx --show-sdk-version)" -
 
 DIST=dist
 APP=$DIST/Mboxer.app
-STAGE=$DIST/dmg
-rm -rf "$APP" "$STAGE" "$DIST/Mboxer.dmg"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources" "$STAGE"
+rm -rf "$APP" "$DIST/Mboxer.dmg"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Mboxer"
 # The `mbox` command line for agents (README, Command line); scripts/install-cli.sh puts it on PATH.
 cp "$CLI" "$APP/Contents/Helpers/mbox"
@@ -109,11 +108,11 @@ codesign --force --sign - --entitlements Resources/QuickLook/MboxQuickLook.entit
 codesign --force --sign - "$APP"
 codesign --verify --strict "$APP"
 
-cp -R "$APP" "$STAGE/"
-ln -s /Applications "$STAGE/Applications"
-cp README.md "$STAGE/README.md"
-hdiutil create -volname Mboxer -srcfolder "$STAGE" -ov -format UDZO "$DIST/Mboxer.dmg"
-rm -rf "$STAGE"
+# The DMG window: background with an arrow, the app and Applications side by side (packaging/dmg).
+# dmgbuild writes Finder's layout into the image directly, so it needs no Finder (CI too).
+DMGBUILD=.build/dmgbuild/bin/dmgbuild
+[ -x "$DMGBUILD" ] || { python3 -m venv .build/dmgbuild && .build/dmgbuild/bin/pip install -q dmgbuild==2.0.0; }
+"$DMGBUILD" -s packaging/dmg/settings.py -D app="$APP" Mboxer "$DIST/Mboxer.dmg"
 # The Dock draws the bundle's icon before the app can set its colour (AppIcon.swift), so a fresh bundle flashes
 # indigo. Put this Mac's picked colour on dist's bundle now, after the DMG, which keeps the default.
 ICON="$(defaults read local.mboxer appIcon 2>/dev/null || true)"
