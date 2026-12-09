@@ -1,11 +1,16 @@
 #!/bin/sh
 # Builds Mboxer.app (release, universal arm64 + x86_64, ad-hoc signed) and Mboxer.dmg in ./dist.
 # Not signed with a Developer ID and not notarized: the ad-hoc signature only lets Apple Silicon run it
-# (README › Install says how to open it the first time). VERSION=1.2 ./build.sh sets the version.
+# (README › Install says how to open it the first time). VERSION=1.0.0 ./build.sh sets the version.
 set -eu
 cd "$(dirname "$0")"
-VERSION="${VERSION:-1.2}"
-BUILD="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
+VERSION="${VERSION:-1.0.0}"
+# Build number YYMMDDBB: the day of HEAD's commit (UTC) and its place among that day's commits, so a commit always
+# gets the same number and every later commit a bigger one.
+DAY="$(TZ=UTC git log -1 --date=format-local:%y%m%d --format=%cd)"
+BB="$(TZ=UTC git log --date=format-local:%y%m%d --format=%cd | grep -c "^$DAY\$")"
+[ "$BB" -le 99 ] || { echo "More than 99 commits on $DAY: the build number YYMMDDBB overflows"; exit 1; }
+BUILD="$(printf '%s%02d' "$DAY" "$BB")"
 
 ARCHS="--arch arm64 --arch x86_64"
 swift build -c release $ARCHS --product Mboxer
@@ -53,8 +58,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIconName</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.1</string>
-    <key>CFBundleVersion</key><string>2</string>
+    <key>CFBundleShortVersionString</key><string>1.0.0</string>
+    <key>CFBundleVersion</key><string>1</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>NSHighResolutionCapable</key><true/>
@@ -94,7 +99,9 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
-/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" -c "Set :CFBundleVersion $BUILD" "$APP/Contents/Info.plist"
+for plist in "$APP/Contents/Info.plist" "$APPEX/Contents/Info.plist"; do
+  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" -c "Set :CFBundleVersion $BUILD" "$plist"
+done
 # Which build this is (S-129): Settings › About shows the date and commit.
 /usr/libexec/PlistBuddy -c "Add :MBVBuildDate string $(date +%Y-%m-%d)" -c "Add :MBVCommit string $(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo '+')" "$APP/Contents/Info.plist"
 codesign --force --sign - "$APP/Contents/Helpers/mbox"
