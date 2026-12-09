@@ -25,7 +25,7 @@ struct AboutSettings: View {
         return parts.isEmpty ? String(localized: "Development build") : parts.joined(separator: " · ")
     }
 
-    /// "Version 1.1 (2)", or without the build when the bundle has none.
+    /// "Version 1.0.0 (26120901)", or without the build when the bundle has none.
     var version: String {
         let short = info["CFBundleShortVersionString"] as? String ?? "–"
         return (info["CFBundleVersion"] as? String).map { String(localized: "Version \(short) (\($0))") } ?? String(localized: "Version \(short)")

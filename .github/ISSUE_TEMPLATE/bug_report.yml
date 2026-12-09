@@ -45,7 +45,7 @@ body:
     attributes:
       label: Mboxer version
       description: Found in Mboxer › Settings › About (or `mbox --version`).
-      placeholder: e.g. 1.2 (Homebrew / DMG / built from source)
+      placeholder: e.g. 1.0.0 (26120901) (Homebrew / DMG / built from source)
     validations:
       required: true
 

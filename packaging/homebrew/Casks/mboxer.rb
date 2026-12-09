@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 cask "mboxer" do
-  version "1.2"
+  version "1.0.0"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
 
   url "https://github.com/thomasporro/mboxer/releases/download/v#{version}/Mboxer.dmg"
