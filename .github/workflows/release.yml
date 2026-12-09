@@ -1,10 +1,12 @@
 name: Release
 
 # Push a tag like v1.0.0 to build the unsigned Mboxer.dmg, attach it to a GitHub release, and update the Homebrew cask.
+# Run it by hand (Actions › Release › Run workflow) for a dry run: same build, the DMG as a run artifact, no release, tap untouched.
 # No Developer ID signing and no notarization (by design): build.sh signs ad-hoc so Apple Silicon can run it.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -27,6 +29,7 @@ jobs:
       - name: Build Mboxer.dmg
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
+          [ "$GITHUB_REF_TYPE" = tag ] || VERSION="$(sed -n 's/^  version "\(.*\)"/\1/p' packaging/homebrew/Casks/mboxer.rb)"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           VERSION="$VERSION" ./build.sh
           shasum -a 256 dist/Mboxer.dmg | cut -d' ' -f1 > dist/Mboxer.dmg.sha256
@@ -35,14 +38,32 @@ jobs:
         run: |
           sed -e "s/^  version \".*\"/  version \"$VERSION\"/" -e "s/^  sha256 .*/  sha256 \"$SHA256\"/" \
             packaging/homebrew/Casks/mboxer.rb > dist/mboxer.rb
+      - name: Dry run - keep the DMG and cask on the run
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mboxer-dry-run
+          path: |
+            dist/Mboxer.dmg*
+            dist/mboxer.rb
+      - name: Dry run - the deploy key can push to the tap
+        if: github.ref_type != 'tag' && env.TAP_DEPLOY_KEY != ''
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$TAP_DEPLOY_KEY" > ~/.ssh/tap_key && chmod 600 ~/.ssh/tap_key
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/tap_known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/tap_key -o IdentitiesOnly=yes -o UserKnownHostsFile=~/.ssh/tap_known_hosts"
+          git clone git@github.com:thomasporro/homebrew-tap.git tap
+          git -C tap push --dry-run origin HEAD   # a read-only key is refused here
       - name: GitHub release
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/Mboxer.dmg dist/Mboxer.dmg.sha256 dist/mboxer.rb \
             --title "Mboxer $VERSION" --generate-notes
       - name: Update the tap (thomasporro/homebrew-tap)
-        if: env.TAP_DEPLOY_KEY != ''
+        if: github.ref_type == 'tag' && env.TAP_DEPLOY_KEY != ''
         run: |
           mkdir -p ~/.ssh
           printf '%s\n' "$TAP_DEPLOY_KEY" > ~/.ssh/tap_key && chmod 600 ~/.ssh/tap_key
