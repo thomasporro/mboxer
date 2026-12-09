@@ -44,6 +44,12 @@ public struct MailStats: Sendable, Equatable {
         domainCount = domain.count; listCount = list.count; peopleCount = people.count
     }
 
+    /// Stand-in numbers for the page while the real ones are counted: drawn redacted, only their shape shows.
+    public static let placeholder = MailStats((0 ..< 24).map { i in
+        MessageMeta(id: i, offset: 0, length: 0, date: nil, from: "Someone <p\(i % 6)@site\(i % 6 % 4).example>", subject: "",
+                    labels: [], failed: false, to: "q\(i % 4)@placeholder.example", list: "list\(i % 4).example", mailer: "Mail \(i % 3)")
+    }, me: ["p0@site0.example"])
+
     /// "amazon.it" for "Amazon <ship@amazon.it>".
     public static func domain(_ m: MessageMeta) -> String {
         guard let a = MIME.addresses(m.from).first?.address, let at = a.lastIndex(of: "@") else { return "" }
