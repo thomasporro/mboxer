@@ -5,7 +5,7 @@
 # Mboxer
 
 **A fast, read-only native macOS viewer and agent CLI for large email archives.**  
-Gmail Takeout · Apple Mail · Thunderbird · Standard `.mbox`
+Gmail Takeout · Apple Mail · Thunderbird · Maildir · Standard `.mbox`
 
 [![CI](https://github.com/thomasporro/mboxer/actions/workflows/ci.yml/badge.svg)](https://github.com/thomasporro/mboxer/actions/workflows/ci.yml)
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B%20(Apple%20Silicon%20%26%20Intel)-5856D6?logo=apple&logoColor=white)
@@ -118,6 +118,7 @@ Download `Mboxer.dmg` from [Releases](https://github.com/thomasporro/mboxer/rele
 | **Gmail Takeout (`.mbox`, `.zip`, `.tgz`)** | Double-click, drag onto the window, or **File › Open…** (`⌘O`) | `X-Gmail-Labels` (Mailboxes, Categories, coloured Labels), threads |
 | **Apple Mail (`Name.mbox` folder)** | Double-click, Finder **Open With**, or drag onto the window | Source detection, read/flagged status, folders of mailboxes |
 | **Thunderbird (`Inbox`, no extension)** | **File › Open…** (`⌘O`) or open a folder of mailboxes | `X-Mozilla-Status` (read, starred, deleted), Thunderbird tags |
+| **Maildir (`cur`/`new` folder: mutt, Dovecot, mbsync)** | **File › Open…** (`⌘O`) or drag the folder; `.Sent`-style subfolders open as mailboxes | File-name flags (read, starred, deleted); copied once into the index folder, again when files change |
 | **Standard `.mbox` & other mail apps** | Double-click, drag, or **File › Open…** (`⌘O`) | `Status:` headers; uncompacted deleted mail stays under **Deleted** |
 
 - The first open scans the file once and saves a binary index in `~/Library/Application Support/Mboxer/Indexes`; subsequent opens of the unchanged file are near-instant.

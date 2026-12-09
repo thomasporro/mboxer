@@ -311,7 +311,7 @@ final class AppModel {
         reset()
         openedURL = url
         indexing = true
-        indexingName = (try? MailboxSource.resolve(url).name) ?? url.deletingPathExtension().lastPathComponent
+        indexingName = MailboxSource.name(url)   // resolve would copy a Maildir here, on the main thread
         let flag = CancelFlag()
         openFlag = flag
         let order = sortOrder

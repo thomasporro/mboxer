@@ -208,6 +208,7 @@
 "From Apple Mail" = "From Apple Mail";
 "From Gmail" = "From Gmail";
 "From Thunderbird" = "From Thunderbird";
+"From Maildir" = "From Maildir";
 "From another mail app" = "From another mail app";
 
 /* MboxerApp.swift */

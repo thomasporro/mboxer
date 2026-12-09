@@ -2,7 +2,7 @@ import Foundation
 
 /// Where a mailbox came from, guessed from the first messages' headers and the files around it.
 public enum MailboxSource: String, Sendable, CaseIterable {
-    case gmail, appleMail, thunderbird, other
+    case gmail, appleMail, thunderbird, maildir, other
 
     /// Window subtitle: "From Gmail".
     public var subtitle: String {
@@ -10,6 +10,7 @@ public enum MailboxSource: String, Sendable, CaseIterable {
         case .gmail: String(localized: "From Gmail")
         case .appleMail: String(localized: "From Apple Mail")
         case .thunderbird: String(localized: "From Thunderbird")
+        case .maildir: String(localized: "From Maildir")
         case .other: String(localized: "From another mail app")
         }
     }
@@ -22,6 +23,7 @@ public enum MailboxSource: String, Sendable, CaseIterable {
     public static func detect(opened: URL, file: URL, head: Data) -> MailboxSource {
         let headers = headerNames(head.prefix(headBytes))
         if headers.contains("x-gm-thrid") || headers.contains("x-gmail-labels") { return .gmail }
+        if Maildir.isMaildir(opened) { return .maildir }
         if isAppleMailFolder(opened) || (file.lastPathComponent == "mbox" && isAppleMailFolder(file.deletingLastPathComponent())) {
             return .appleMail
         }
@@ -29,9 +31,20 @@ public enum MailboxSource: String, Sendable, CaseIterable {
         return .other
     }
 
+    /// The mailbox's name, without reading it (see `resolve`).
+    public static func name(_ opened: URL) -> String {
+        if Maildir.isMaildir(opened) { return Maildir.name(opened) }
+        if opened.lastPathComponent == "mbox", isAppleMailFolder(opened.deletingLastPathComponent()) {
+            return opened.deletingLastPathComponent().deletingPathExtension().lastPathComponent
+        }
+        return opened.deletingPathExtension().lastPathComponent
+    }
+
     /// The mbox file to read for what the user opened, and the mailbox's name: an Apple Mail `Name.mbox` folder reads its
-    /// `mbox` file and is named "Name"; the `mbox` file inside one is named after the folder; any other file is itself.
+    /// `mbox` file and is named "Name"; the `mbox` file inside one is named after the folder; a Maildir reads its copy
+    /// in the cache, made or refreshed here (S-153); any other file is itself.
     public static func resolve(_ opened: URL) throws -> (file: URL, name: String) {
+        if Maildir.isMaildir(opened) { return (try Maildir.mbox(for: opened), Maildir.name(opened)) }
         var dir: ObjCBool = false
         let name = opened.deletingPathExtension().lastPathComponent
         if FileManager.default.fileExists(atPath: opened.path, isDirectory: &dir), dir.boolValue {
@@ -51,6 +64,7 @@ public enum MailboxSource: String, Sendable, CaseIterable {
     /// The mailboxes to open for what the user opened (S-057): a file or an Apple Mail export is itself; any other folder
     /// lists its mbox files and Apple Mail exports, and those of its subfolders one level down, sorted by name.
     public static func mailboxes(in opened: URL) -> [URL] {
+        if Maildir.isMaildir(opened) { return Maildir.mailboxes(opened) }
         guard isFolder(opened), !isAppleMailFolder(opened) else { return [opened] }
         func children(_ dir: URL) -> [URL] {
             ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? [])
@@ -58,6 +72,7 @@ public enum MailboxSource: String, Sendable, CaseIterable {
         }
         return children(opened).flatMap { url -> [URL] in
             if isAppleMailFolder(url) { return [url] }
+            if Maildir.isMaildir(url) { return Maildir.mailboxes(url) }
             if isFolder(url) { return children(url).filter { isAppleMailFolder($0) || startsLikeMbox($0) } }
             return startsLikeMbox(url) ? [url] : []
         }

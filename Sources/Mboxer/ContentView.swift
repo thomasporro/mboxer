@@ -265,7 +265,7 @@ struct Sidebar: View {
             Section(folder.name) {
                 ForEach(folder.mailboxes, id: \.boxTag) { url in
                     let open = url == model.openedURL
-                    Label((try? MailboxSource.resolve(url).name) ?? url.lastPathComponent, systemImage: open ? "archivebox.fill" : "archivebox")
+                    Label(MailboxSource.name(url), systemImage: open ? "archivebox.fill" : "archivebox")
                         .fontWeight(open ? .semibold : nil)
                         .lineLimit(1)
                         .help(url.path)

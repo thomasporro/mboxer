@@ -114,3 +114,36 @@ private func tempDir() throws -> URL {
     #expect(MailboxSource.mailboxes(in: d.appendingPathComponent("notes.txt")).count == 1)   // a file opens as itself
     #expect(MailboxSource.mailboxes(in: deep.deletingLastPathComponent().appendingPathComponent("empty")).count == 1)
 }
+
+// S-153: a Maildir opens through a copy in the cache.
+private let maildir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../Fixtures/Maildir").standardizedFileURL
+
+@Test func maildirOpensWithItsFlagsAndSubfolders() throws {
+    let cache = try tempDir(); defer { try? FileManager.default.removeItem(at: cache) }
+    #expect(Maildir.isMaildir(maildir) && !Maildir.isMaildir(maildir.appendingPathComponent("cur")))
+    #expect(MailboxSource.mailboxes(in: maildir).map(MailboxSource.name) == ["Maildir", "Sent"])
+    #expect(Maildir.name(URL(fileURLWithPath: "/x/.Archive.2024")) == "Archive/2024")
+
+    let copy = try Maildir.mbox(for: maildir, in: cache)
+    let f = try MboxFile(url: copy)
+    let m = MboxScanner.scan(f.data)
+    #expect(m.map(\.subject) == ["Welcome", "Train tickets", "Old newsletter", "Dinner Friday?"])   // tmp left out
+    #expect(m.map(\.labels) == [[], ["Starred"], ["Deleted"], ["Unread"]])
+    let tickets = ParsedMessage(data: f.rawMessage(m[1]), forDisplay: false)
+    #expect(tickets.plainText?.contains("\nFrom the station") == true)   // quoted in the copy, so it didn't split the email
+    #expect(MailboxSource.detect(opened: maildir, file: copy, head: f.data.prefix(MailboxSource.headBytes)) == .maildir)
+
+    // Unchanged: the same copy. A new email: copied again.
+    let stamp = try FileManager.default.attributesOfItem(atPath: copy.path)[.modificationDate] as? Date
+    #expect(try Maildir.mbox(for: maildir, in: cache) == copy)
+    #expect(try FileManager.default.attributesOfItem(atPath: copy.path)[.modificationDate] as? Date == stamp)
+    let extra = maildir.appendingPathComponent("new/1793000009.M9P1.host")
+    try Data("Subject: Late\n\nhi\n".utf8).write(to: extra)
+    defer { try? FileManager.default.removeItem(at: extra) }
+    #expect(MboxScanner.scan(try MboxFile(url: try Maildir.mbox(for: maildir, in: cache)).data).count == 5)
+}
+
+@Test func maildirSeparatorWithoutColon() {
+    let r = String(decoding: Maildir.record(Data("Subject: a\n\nb".utf8), name: "1.M1.host!2,FS", new: false, date: Date(timeIntervalSince1970: 0)), as: UTF8.self)
+    #expect(r.hasPrefix("From MAILER-DAEMON Thu Jan 01 00:00:00 1970\nStatus: RO\nX-Status: F\nSubject: a\n\nb\n\n"))
+}

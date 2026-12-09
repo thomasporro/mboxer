@@ -1907,13 +1907,17 @@ As the user, I open a Maildir folder (with `cur`, `new` and `tmp` inside) and re
 Screens: list (FIXTURE=Tests/Fixtures/Maildir)
 Acceptance:
 - [unit] A folder with `cur`/`new` is a Maildir: every file in `cur` and `new` is one email; `tmp` is ignored.
-- [unit] Flags from the file name's `:2,` suffix: S read, F starred, R replied, T deleted (shown under Deleted only,
-  like Thunderbird), D draft; mail in `new` is unread.
-- [unit] Maildir++ subfolders (`.Sent`, `.Archive.2024`) appear as labels in the sidebar.
+- [unit] Flags from the file name's `:2,` (or `!2,`) suffix: S read, F starred, T deleted (shown under Deleted only,
+  like Thunderbird); mail in `new` is unread. R (replied) and D (draft) have no label and are ignored.
+- [unit] Maildir++ subfolders (`.Sent`, `.Archive.2024`) open as mailboxes of their own ("Sent", "Archive/2024"),
+  listed in the sidebar like a folder of mbox files (S-057).
 - [snap] Title is the folder name, subtitle "From Maildir"; File › Open Mailbox…, drag and drop and Recent Mailboxes
   open it; the index is cached like an mbox and refreshes when files are added or removed.
 - [self] `mbox` CLI opens a Maildir path the same way.
-Status: todo
+Status: done (`Maildir` copies cur/ and new/ into an mbox in the index cache, flags as `Status`/`X-Status`, body
+  "From " lines quoted; copied again when the file names change. `MailboxSource.resolve` does it, `MailboxSource.name`
+  names a mailbox without copying. Fixture Tests/Fixtures/Maildir; MailboxSourceTests cover it; snapshot `list` with
+  FIXTURE=Tests/Fixtures/Maildir. A big Maildir is copied on first open with no progress shown yet.)
 
 ### S-154 See who fills a mailbox
 As the user, I open Mailbox Statistics and see which domains, mailing lists and mail apps my mail comes from.
