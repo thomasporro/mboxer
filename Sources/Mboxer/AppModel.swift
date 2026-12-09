@@ -103,7 +103,7 @@ final class AppModel {
         didSet {
             guard page != oldValue else { return }
             if page == .attachments, Self.galleryOn { loadGallery() }
-            if page.everyMessage != oldValue.everyMessage { refilter() }
+            if page.everyMessage != oldValue.everyMessage { refilter() } else if page == .statistics { updateStats() }
         }
     }
     var showPeople: Bool {
@@ -299,7 +299,7 @@ final class AppModel {
         filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
-        file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); page = .mail; galleryTask?.cancel(); galleryItems = nil; galleryProgress = nil; galleryShown = []; galleryDocTypes = []; gallerySelection = []; thumbnails = Thumbnails(); selectedPerson = nil; labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
+        file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); page = .mail; galleryTask?.cancel(); galleryItems = nil; galleryProgress = nil; galleryShown = []; galleryDocTypes = []; gallerySelection = []; statsTask?.cancel(); stats = nil; thumbnails = Thumbnails(); selectedPerson = nil; labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; selectedYear = nil; yearCounts = []; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; attachmentIndex = nil; attachmentIndexProgress = nil; imageIndex = nil; imageTextProgress = nil; bodySearching = false
         indexing = false; unpacking = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
     }
@@ -451,10 +451,28 @@ final class AppModel {
             if rows.map(\.id) != self.filtered.map(\.id) { self.rowsVersion += 1 }
             self.filtered = rows
             if gallery { self.updateGalleryShown() }
+            if self.page == .statistics { self.updateStats() }
             if top != self.topSenders { self.topSenders = top }
             if counts != self.searchCounts { self.searchCounts = counts }
             let shown = Set(rows.map(\.id))
             if !self.selection.isSubset(of: shown) { self.selection = self.selection.intersection(shown) }   // reader never shows a hidden row
+        }
+    }
+
+    /// Statistics of the listed emails (S-154), counted once the filter has settled: counting on appear read the
+    /// one-row-per-thread list still showing, so the page flashed other numbers first. Kept between visits.
+    private(set) var stats: MailStats?
+    @ObservationIgnored private var statsTask: Task<Void, Never>?
+
+    private func updateStats() {
+        statsTask?.cancel()
+        let ms = filtered
+        let me = Set(people.persons.first { $0.id == people.me }
+            .map { [$0.address] + $0.addresses.map(\.address) }?.map { $0.lowercased() } ?? [])
+        statsTask = Task { [weak self] in
+            let s = await Task.detached(priority: .userInitiated) { MailStats(ms, me: me) }.value   // addresses of 200k emails
+            guard let self, !Task.isCancelled else { return }
+            self.stats = s
         }
     }
 

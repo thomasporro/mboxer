@@ -60,7 +60,7 @@
 | Read every language | Find words in photos in any language and alphabet, not only the Mac's languages and English | detect language, all scripts, OCR languages |
 | Attachments (page) | The sidebar page showing every photo and document of the mailbox in a grid, each file once; the kind picker shows All, Photos, Documents or Other | Gallery, Files, Media |
 | Document type | What a document is: PDF, Text Document (Word, Pages, OpenDocument, RTF), Spreadsheet (Excel, Numbers, CSV), Presentation (PowerPoint, Keynote) or Plain Text; picked in the Document Type menu beside Documents, or typed in Search as `type:pdf`, `type:document`, `type:spreadsheet`, `type:presentation`, `type:text` | format, file type, extension, kind |
-| Statistics (page) | The sidebar page ranking where the mailbox's emails come from and who is in them: Top Senders, You Write To, Domains, Mailing Lists, Mail Apps | Stats, Insights, Analytics, Report |
+| Statistics (page) | The page, opened from the toolbar or View › Show Statistics, ranking where the mailbox's emails come from and who is in them: Top Senders, You Write To, Domains, Mailing Lists, Mail Apps | Stats, Insights, Analytics, Report |
 | Domain | The part of a sender's address after @ (amazon.it); typed in Search as `from:amazon.it` | host, site, company |
 | Mailing list | A list or newsletter that sent the email, from its List-Id header; typed in Search as `list:` | newsletter, group, list-id |
 | Mail app | The program that wrote the email (Apple Mail, Outlook, Gmail), from X-Mailer or User-Agent | client, mailer, user agent |

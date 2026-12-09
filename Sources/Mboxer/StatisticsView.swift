@@ -5,13 +5,10 @@ import SwiftUI
 /// area (no reader: there is no email to show). Clicking a person, domain or mailing list searches for it.
 struct StatisticsView: View {
     @Environment(AppModel.self) var model
-    @State private var stats: MailStats?
-
-    private struct Key: Equatable { let count: Int, first: Int?, last: Int?, me: String? }
 
     var body: some View {
         ScrollView {
-            if let stats {
+            if let stats = model.stats {
                 VStack(alignment: .leading, spacing: Space.sm) {
                     summary(stats)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: Space.sm, alignment: .top)], spacing: Space.sm) {
@@ -34,12 +31,6 @@ struct StatisticsView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .task(id: Key(count: model.filtered.count, first: model.filtered.first?.id, last: model.filtered.last?.id, me: model.people.me)) {
-            let ms = model.filtered
-            let me = Set(model.people.persons.first { $0.id == model.people.me }
-                .map { [$0.address] + $0.addresses.map(\.address) }?.map { $0.lowercased() } ?? [])
-            stats = await Task.detached(priority: .userInitiated) { MailStats(ms, me: me) }.value   // addresses of 200k emails: off the main thread
-        }
     }
 
     /// The page title and four totals, in one card across the top.

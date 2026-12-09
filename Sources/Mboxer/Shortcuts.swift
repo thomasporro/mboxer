@@ -37,6 +37,7 @@ enum Shortcuts {
         .init(id: "smaller", title: "Smaller", menu: "View", standard: "⌘-"),
         .init(id: "conversations", title: "Show Conversations", menu: "View", standard: "⌥⌘T"),
         .init(id: "preview", title: "Show Message Preview", menu: "View", standard: "⌥⌘P"),
+        .init(id: "statistics", title: "Show Statistics", menu: "View", standard: "⇧⌘S"),
         .init(id: "next", title: "Next Message", menu: "Message", standard: "⌥⌘↓"),
         .init(id: "previous", title: "Previous Message", menu: "Message", standard: "⌥⌘↑"),
         .init(id: "quickLook", title: "Quick Look", menu: "Message", standard: "⌘Y"),
