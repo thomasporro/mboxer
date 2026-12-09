@@ -1,22 +1,47 @@
 import Foundation
 
-/// Where a mailbox's emails come from (S-154): sender domains, mailing lists and mail apps, most emails first.
+/// Where a mailbox's emails come from (S-154): sender domains, mailing lists and mail apps, and the people who write
+/// most and whom the owner writes to most; most emails first.
 public struct MailStats: Sendable, Equatable {
-    public struct Row: Sendable, Hashable { public let name: String; public let count: Int }
+    /// `name` is what a row counts (an address for people); `title` the person's name, when known.
+    public struct Row: Sendable, Hashable { public let name: String; public let count: Int; public var title = "" }
     public let total: Int
-    public let domains, lists, apps: [Row]
+    public let domains, lists, apps, senders, recipients: [Row]
+    /// How many different ones there are, beyond the top rows.
+    public let domainCount, listCount, peopleCount: Int
 
-    public init(_ ms: [MessageMeta], top: Int = 20) {
+    /// `me`: the owner's addresses, lowercased; left out of the people, whose recipients are of the owner's own emails.
+    public init(_ ms: [MessageMeta], me: Set<String> = [], top: Int = 20) {
         total = ms.count
-        func rank(_ key: (MessageMeta) -> String) -> [Row] {
-            var counts: [String: Int] = [:]
-            for m in ms { let k = key(m); if !k.isEmpty { counts[k, default: 0] += 1 } }
-            return Array(counts.map { Row(name: $0.key, count: $0.value) }
+        var names: [String: String] = [:]
+        func rank(_ counts: [String: Int]) -> [Row] {
+            Array(counts.map { Row(name: $0.key, count: $0.value, title: names[$0.key] ?? "") }
                 .sorted { $0.count != $1.count ? $0.count > $1.count : $0.name < $1.name }.prefix(top))
         }
-        domains = rank(Self.domain)
-        lists = rank(\.list)
-        apps = rank(\.mailer)
+        var domain: [String: Int] = [:], list: [String: Int] = [:], app: [String: Int] = [:], from: [String: Int] = [:], to: [String: Int] = [:]
+        var people = Set<String>()
+        for m in ms {
+            let d = Self.domain(m)
+            if !d.isEmpty { domain[d, default: 0] += 1 }
+            if !m.list.isEmpty { list[m.list, default: 0] += 1 }
+            if !m.mailer.isEmpty { app[m.mailer, default: 0] += 1 }
+            let sender = MIME.addresses(m.from).first.map { (name: $0.name, address: $0.address.lowercased()) }
+            let mine = sender.map { me.contains($0.address) } ?? false
+            if let sender, sender.address.contains("@"), !mine {
+                from[sender.address, default: 0] += 1
+                people.insert(sender.address)
+                if names[sender.address] == nil, !sender.name.isEmpty { names[sender.address] = sender.name }
+            }
+            for r in MIME.addresses(m.to) {
+                let a = r.address.lowercased()
+                guard a.contains("@"), !me.contains(a) else { continue }
+                people.insert(a)
+                if mine { to[a, default: 0] += 1 }
+                if names[a] == nil, !r.name.isEmpty { names[a] = r.name }
+            }
+        }
+        domains = rank(domain); lists = rank(list); apps = rank(app); senders = rank(from); recipients = rank(to)
+        domainCount = domain.count; listCount = list.count; peopleCount = people.count
     }
 
     /// "amazon.it" for "Amazon <ship@amazon.it>".

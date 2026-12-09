@@ -528,16 +528,20 @@
 "Unpacking “%@”" = "Unpacking “%@”";
 
 /* StatisticsView.swift */
-"%@ emails" = "%@ emails";
 "%@, %@ emails, %@" = "%@, %@ emails, %@";
 "Domains" = "Domains";
 "Mail Apps" = "Mail Apps";
 "Mailing Lists" = "Mailing Lists";
+"No emails you sent in these emails." = "No emails you sent in these emails.";
 "No mail app named in these emails." = "No mail app named in these emails.";
 "No mailing lists in these emails." = "No mailing lists in these emails.";
 "No sender addresses in these emails." = "No sender addresses in these emails.";
+"No senders in these emails." = "No senders in these emails.";
 "Show emails from %@" = "Show emails from %@";
 "Show emails from this mailing list" = "Show emails from this mailing list";
+"Show emails to %@" = "Show emails to %@";
+"Top Senders" = "Top Senders";
+"You Write To" = "You Write To";
 
 /* Style.swift */
 "%lld messages in this conversation" = "%lld messages in this conversation";

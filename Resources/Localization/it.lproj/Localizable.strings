@@ -570,7 +570,6 @@
 "Emails" = "Email";
 
 /* S-152, S-154, saved-search options */
-"%@ emails" = "%@ email";
 "%@ — in %@" = "%@ — dentro %@";
 "%@, %@ emails, %@" = "%@, %@ email, %@";
 "%@, in %@" = "%@, dentro %@";
@@ -585,3 +584,8 @@
 "Show emails from %@" = "Mostra le email da %@";
 "Show emails from this mailing list" = "Mostra le email di questa mailing list";
 "Statistics" = "Statistiche";
+"No emails you sent in these emails." = "Nessuna email inviata da te tra queste.";
+"No senders in these emails." = "Nessun mittente in queste email.";
+"Show emails to %@" = "Mostra le email a %@";
+"Top Senders" = "Chi ti scrive di più";
+"You Write To" = "A chi scrivi";

@@ -92,7 +92,7 @@ struct ContentView: View {
         switch model.page {
         case .people: PeopleTable()
         case .attachments: GalleryView()
-        case .statistics: StatisticsView()
+        case .statistics: EmptyView()   // shown full size instead of the panes
         case .mail: messageList
         }
     }
@@ -154,6 +154,9 @@ struct ContentView: View {
             EmptyWindow()
         } else {
             VStack(spacing: Space.sm) {
+            if model.page == .statistics {
+                StatisticsView()   // no email to read beside it: the page takes the whole area
+            } else {
             // Own split instead of HSplitView/VSplitView: those resize the list to fit whatever email is opened.
             GeometryReader { geo in
                 if readerOnRight {
@@ -171,6 +174,7 @@ struct ContentView: View {
                             .gridProbe("reader pane", area: "panes")
                     }
                 }
+            }
             }
             }
             .padding([.horizontal, .bottom], Space.sm)

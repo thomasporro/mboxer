@@ -40,3 +40,17 @@ private func scan(_ headers: [String]) -> [MessageMeta] {
     let back = try #require(IndexStore.decode(IndexStore.encode(ms, st), st))
     #expect(back[0].list == "l.x" && back[0].mailer == "Outlook")
 }
+
+@Test func statsRankPeopleAndWhomTheOwnerWritesTo() {
+    let ms = scan([
+        "From: Anna <anna@x.it>\nTo: Me <me@x.it>",
+        "From: anna@X.it\nTo: me@x.it, Bo <bo@x.it>",
+        "From: Me <me@x.it>\nTo: Anna <anna@x.it>, Cy <cy@x.it>",
+        "From: Me <me@x.it>\nTo: anna@x.it",
+    ])
+    let s = MailStats(ms, me: ["me@x.it"])
+    #expect(s.senders == [.init(name: "anna@x.it", count: 2, title: "Anna")])   // the owner left out
+    #expect(s.recipients.map(\.name) == ["anna@x.it", "cy@x.it"] && s.recipients[0].count == 2)
+    #expect(s.peopleCount == 3)   // anna, bo, cy
+    #expect(MailStats(ms).senders.count == 2)   // owner unknown: everyone counts
+}

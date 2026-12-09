@@ -1939,7 +1939,10 @@ UX (2026-12-09):
   person apply, as on Attachments) -> click a domain or mailing list, or select it and press Return -> Search becomes
   `from:amazon.it` / `list:dev-list.org` and the message list shows those emails -> clear Search (or ⌘Z in the field)
   to go back to everything
-- Surface: sidebar page beside People and Attachments (a place people come back to); no sheet, no new window
+- Surface: sidebar page beside People and Attachments (a place people come back to); it takes the whole content area,
+  no reader (user feedback 2026-12-09): a summary card (Emails, People, Domains, Mailing Lists), then one card per
+  ranking with a bar per row. Top Senders and You Write To (the owner's sent mail; the owner left out) open
+  `from:`/`to:` searches
 - States: empty section: "No mailing lists in these emails." / "No mail app named in these emails." in secondary text
   under its title; loading: none (counted from the index in memory); too much: top 20 per section, names truncate in the
   middle with the full name in the tooltip; no emails: existing "No Messages Found"
