@@ -11,7 +11,10 @@ public struct GalleryItem: Codable, Sendable, Hashable, Identifiable {
     public let kind: Kind
     public let size: Int
     public let hash: UInt64    // of the first and last 64 KB and the size: equal files sent again share it
-    public var id: Int64 { Int64(message) << 16 | Int64(part) }
+    /// A file inside a .zip attachment (S-152): its place in the zip, and the zip's name. nil for the attachment itself.
+    public var entry: Int? = nil
+    public var zip: String? = nil
+    public var id: Int64 { Int64(message) << 32 | Int64(part) << 16 | Int64(entry.map { $0 + 1 } ?? 0) }
 
     /// What a document is (S-149), from its file name; nil for photos and other files.
     public enum DocumentType: Int, CaseIterable, Sendable {
@@ -46,7 +49,7 @@ public struct GalleryItem: Codable, Sendable, Hashable, Identifiable {
 
 /// Every attachment of a mailbox, built once in the background and saved beside its index (`.gallery`).
 public enum Gallery {
-    static let version = 1
+    static let version = 2   // 2: files inside .zip attachments (S-152)
     /// Images smaller than this on their short side are logos, icons and spacers: left out.
     static let minPhotoSide = 120
 
@@ -90,7 +93,7 @@ public enum Gallery {
                 DispatchQueue.concurrentPerform(iterations: end - start) { i in
                     let m = withAttachments[s + i]
                     let msg = ParsedMessage(data: f.rawMessage(m), forDisplay: false)
-                    b[i] = msg.allAttachments.enumerated().compactMap { j, part in item(part, message: m.id, index: j) }
+                    b[i] = msg.allAttachments.enumerated().flatMap { j, part in items(part, message: m.id, index: j) }
                 }
             }
             all += found.joined()
@@ -104,18 +107,47 @@ public enum Gallery {
         return all
     }
 
-    static func item(_ part: MimePart, message: Int, index: Int) -> GalleryItem? {
-        guard part.mimeType.lowercased() != "message/rfc822" else { return nil }   // forwarded emails list their own parts
+    /// The attachment, then the photos and documents inside it when it is a .zip.
+    static func items(_ part: MimePart, message: Int, index: Int) -> [GalleryItem] {
+        guard part.mimeType.lowercased() != "message/rfc822" else { return [] }   // forwarded emails list their own parts
         let data = part.decodedData()
-        guard !data.isEmpty else { return nil }
-        let kind = kind(name: part.displayName, type: part.mimeType)
+        guard !data.isEmpty, let me = item(data, name: part.displayName, type: part.mimeType, message: message, part: index) else { return [] }
+        let type = part.mimeType.lowercased()
+        let isZip = (me.name as NSString).pathExtension.lowercased() == "zip" || type.hasSuffix("/zip") || type.hasSuffix("zip-compressed")
+        return [me] + (isZip ? zipItems(data, zip: me.name, message: message, part: index) : [])
+    }
+
+    /// Photos and documents packed in a .zip attachment (S-152). Folders, Mac metadata, nested zips and other files stay
+    /// inside; an encrypted or damaged zip gives none, so it shows only as itself.
+    static func zipItems(_ data: Data, zip: String, message: Int, part: Int) -> [GalleryItem] {
+        guard let entries = try? Archive.zipEntries(data) else { return [] }
+        return entries.enumerated().compactMap { i, e in
+            let path = e.name.split(separator: "/")
+            guard i < 0xFFFF, !e.name.hasSuffix("/"), let file = path.last.map(String.init), !file.hasPrefix("."),
+                  !path.contains("__MACOSX"), kind(name: file, type: "") != .other,
+                  let d = try? Archive.zipData(data, e), !d.isEmpty else { return nil }
+            return item(d, name: file, type: "", message: message, part: part, entry: i, zip: zip)
+        }
+    }
+
+    /// The file's bytes: the attachment, or the file inside its .zip.
+    public static func data(_ item: GalleryItem, in parts: [MimePart]) -> Data? {
+        guard parts.indices.contains(item.part) else { return nil }
+        let d = parts[item.part].decodedData()
+        guard let entry = item.entry else { return d }
+        guard let entries = try? Archive.zipEntries(d), entries.indices.contains(entry) else { return nil }
+        return try? Archive.zipData(d, entries[entry])
+    }
+
+    static func item(_ data: Data, name: String, type: String, message: Int, part: Int, entry: Int? = nil, zip: String? = nil) -> GalleryItem? {
+        let kind = kind(name: name, type: type)
         if kind == .photo {
             guard let src = CGImageSourceCreateWithData(data as CFData, nil),
                   let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
                   let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int,
                   min(w, h) >= minPhotoSide else { return nil }
         }
-        return GalleryItem(message: message, part: index, name: part.displayName, kind: kind, size: data.count, hash: fingerprint(data))
+        return GalleryItem(message: message, part: part, name: name, kind: kind, size: data.count, hash: fingerprint(data), entry: entry, zip: zip)
     }
 
     /// FNV-1a of the size, first 64 KB and last 64 KB: cheap on big files, and two different files rarely share all three.
@@ -146,9 +178,10 @@ extension Gallery {
         for (message, group) in Dictionary(grouping: items, by: \.message).sorted(by: { $0.key < $1.key }) {
             if isCancelled() { break }
             let parts = ParsedMessage(data: f.rawMessage(metas[message]), forDisplay: false).allAttachments
-            for item in group where parts.indices.contains(item.part) {
+            for item in group {
+                guard let bytes = data(item, in: parts) else { continue }
                 let url = Exporter.uniqueURL(in: dir, name: Exporter.safeName(item.name, fallback: "attachment"))
-                try parts[item.part].decodedData().write(to: url, options: .withoutOverwriting)
+                try bytes.write(to: url, options: .withoutOverwriting)
                 if let date = metas[message].date {
                     try? FileManager.default.setAttributes([.creationDate: date, .modificationDate: date], ofItemAtPath: url.path)
                 }

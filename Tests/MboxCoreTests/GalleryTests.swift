@@ -14,19 +14,48 @@ struct GalleryTests {
 
     @Test func listsFilesSkipsLogosAndShowsEachFileOnce() throws {
         let (f, metas, all) = try items()
-        #expect(all.count == 12)   // 13 attachments, the 64 px logo left out
+        #expect(all.count == 16)   // 15 attachments, the 64 px logo left out, and 2 files inside holiday.zip
         #expect(!all.contains { $0.name == "logo.png" })
         let unique = Gallery.unique(all.sorted { (metas[$0.message].date ?? .distantPast) > (metas[$1.message].date ?? .distantPast) })
-        #expect(unique.count == 11)   // beach.png was sent twice
+        #expect(unique.count == 15)   // beach.png was sent twice
         #expect(unique.first { $0.name == "beach.png" }?.message == 3)   // the newer copy stays
-        #expect(all.filter { $0.kind == .photo }.count == 7)
-        #expect(Set(all.filter { $0.kind == .document }.map(\.name)) == ["Quote kitchen.pdf", "budget.xlsx", "notes.txt", "Invoice 1042.pdf"])
-        #expect(all.filter { $0.kind == .other }.map(\.name) == ["archive.zip"])
+        #expect(all.filter { $0.kind == .photo }.count == 8)
+        #expect(Set(all.filter { $0.kind == .document }.map(\.name)) == ["Quote kitchen.pdf", "budget.xlsx", "notes.txt", "Invoice 1042.pdf", "Menu.pdf"])
+        #expect(all.filter { $0.kind == .other }.map(\.name) == ["archive.zip", "holiday.zip", "locked.zip"])
         #expect(Dictionary(uniqueKeysWithValues: all.filter { $0.kind == .document }.map { ($0.name, $0.documentType) })
-                == ["Quote kitchen.pdf": .pdf, "budget.xlsx": .spreadsheet, "notes.txt": .plainText, "Invoice 1042.pdf": .pdf])
+                == ["Quote kitchen.pdf": .pdf, "budget.xlsx": .spreadsheet, "notes.txt": .plainText, "Invoice 1042.pdf": .pdf, "Menu.pdf": .pdf])
         #expect(all.filter { $0.kind != .document }.allSatisfy { $0.documentType == nil })
         #expect(Gallery.load(for: f, expectedCount: metas.count) == all)   // saved beside the index
         IndexStore.delete(of: [fixture])
+    }
+
+    @Test func showsThePhotosAndDocumentsInsideAZip() throws {   // S-152
+        let (f, metas, all) = try items()
+        defer { IndexStore.delete(of: [fixture]) }
+        let inZip = all.filter { $0.zip != nil }
+        // a folder, __MACOSX, .DS_Store, a 48 px icon, a nested zip and a .md stay inside; locked.zip is encrypted
+        #expect(Set(inZip.map(\.name)) == ["harbour.png", "Menu.pdf"])
+        #expect(inZip.allSatisfy { $0.zip == "holiday.zip" && $0.message == 8 })
+        let zipItem = try #require(all.first { $0.name == "holiday.zip" })
+        #expect(zipItem.entry == nil && inZip.allSatisfy { $0.part == zipItem.part })
+        #expect(Set(all.map(\.id)).count == all.count)   // the zip and its files each have their own id
+
+        let parts = ParsedMessage(data: f.rawMessage(metas[8]), forDisplay: false).allAttachments
+        let harbour = try #require(inZip.first { $0.name == "harbour.png" })
+        let png = try #require(Gallery.data(harbour, in: parts))   // deflated
+        #expect(png.starts(with: [0x89, 0x50, 0x4E, 0x47]) && png.count == harbour.size)
+        #expect(try #require(Gallery.data(inZip.first { $0.name == "Menu.pdf" }!, in: parts)).starts(with: Array("%PDF".utf8)))   // stored
+
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("gallery-zip-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let urls = try Gallery.save(inZip, from: f, metas: metas, to: dir)
+        #expect(Set(urls.map(\.lastPathComponent)) == ["harbour.png", "Menu.pdf"])   // the files, not the zip
+    }
+
+    @Test func aZipBombIsCutOff() throws {
+        let e = Archive.ZipEntry(name: "big.bin", method: 8, compressed: 10, size: Archive.zipEntryLimit + 1, offset: 0)
+        #expect(throws: (any Error).self) { try Archive.zipData(Data(count: 64), e) }
     }
 
     @Test func documentTypesComeFromTheFileName() {   // S-149

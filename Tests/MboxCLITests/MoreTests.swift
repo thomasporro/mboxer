@@ -8,10 +8,10 @@ import MboxCore
 @Test func filesListsTheGalleryByKindOncePerFile() throws {
     let all = mbox("files", "--limit", "0", box: "gallery.mbox")
     #expect(all.code == 0)
-    #expect(all.out.hasPrefix("# 11 files"))
+    #expect(all.out.hasPrefix("# 13 files"))   // the files inside holiday.zip (S-152) stay out: `n` names the zip
     #expect(all.out.contains("photo\tcity.png"))
     let docs = mbox("files", "--kind", "document", "--limit", "0", box: "gallery.mbox").out
-    #expect(docs.contains("Invoice 1042.pdf") && !docs.contains("city.png"))
+    #expect(docs.contains("Invoice 1042.pdf") && !docs.contains("city.png") && !docs.contains("Menu.pdf"))
     #expect(mbox("files", "--kind", "song", box: "gallery.mbox").code == 2)
     let j = try json(mbox("files", "--kind", "photo", "--limit", "1", "--json", box: "gallery.mbox"))
     #expect((j["rows"] as? [[String: Any]])?.first?["kind"] as? String == "photo")
