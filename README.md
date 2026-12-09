@@ -126,7 +126,7 @@ Download `Mboxer.dmg` from [Releases](https://github.com/thomasporro/mboxer/rele
 
 ### Search, Quick Find & OCR
 
-- **Search (`⌘F`)** matches sender, recipients, subject, attachment filenames, message bodies, document text (PDF, Word, RTF, CSV, plain text), and text inside photos and scanned PDFs via on-device **Vision OCR**.
+- **Search (`⌘F`)** matches sender, recipients, subject, attachment filenames, message bodies, document text (PDF, Word, RTF, CSV, plain text), and text inside photos and scanned PDFs via on-device **Vision OCR** (toggles in **Settings › Attachments**).
 - **Quick Find (`⌘K`)** turns plain words into filters, lets you pick people with `@name`, jumps straight to messages or conversations, and highlights matched terms in the reader.
 - **Filter chips & Search Options** — Click the quick filter chips above the list (*From*, *Any Time*, *Has attachment*, *Unread*, *Starred*, *Important*) or the `⚙︎` button for Gmail's search form.
 - **Saved Searches (`⌘S`)** — Save frequent queries to the sidebar with live counts.
@@ -156,16 +156,16 @@ Download `Mboxer.dmg` from [Releases](https://github.com/thomasporro/mboxer/rele
 
 ### Reader, Conversations & Trust
 
-- **Conversations** (**Settings › List shows: One row per conversation**) groups Gmail threads with a message count and displays every email as an expandable glass card, with quoted history neatly folded behind `•••`.
-- **Rich email rendering** — Toggle HTML or plain text, dark backgrounds for simple emails in Dark Mode, two-line list previews, and side-by-side or stacked reader layouts (`⌘,`).
+- **Conversations** (**Settings › Reading › Show: Conversations**) groups Gmail threads with a message count and displays every email as an expandable glass card, with quoted history neatly folded behind `•••`.
+- **Rich email rendering** — Toggle HTML or plain text, dark backgrounds for simple emails in Dark Mode, two-line list previews, and side-by-side or stacked reader layouts (**Settings › Reading**).
 - **Complex mail handled natively** — Inline images and animated GIFs, forwarded messages (`message/rfc822`) as inset cards, calendar invitations (`.ics`) as event cards, Outlook `winmail.dat` (TNEF) unpacked as normal attachments, S/MIME and PGP signature badges, and encrypted-email notices.
-- **Sender verification & route** — Click a sender's status badge to inspect `SPF`, `DKIM`, and `DMARC` results recorded on arrival, trace every `Received` hop with delays and TLS indicators, or optionally enable **Check senders online** (off by default) to re-verify DKIM keys and DMARC policies via DNS.
-- **Privacy controls** — Remote images are blocked until you click **Load Remote Images** (or opt in globally in Settings). Optional sender pictures (Gravatar / BIMI logos) are off by default and cached locally in `~/Library/Caches/Mboxer/Avatars`.
+- **Sender verification & route** — Click a sender's status badge to inspect `SPF`, `DKIM`, and `DMARC` results recorded on arrival, trace every `Received` hop with delays and TLS indicators, or optionally enable **Settings › Privacy › Check senders online** (off by default) to re-verify DKIM keys and DMARC policies via DNS.
+- **Privacy controls** — Remote images are blocked until you click **Load Remote Images** (or opt in globally in **Settings › Privacy**). Optional sender pictures (Gravatar / BIMI logos) are off by default and cached locally in `~/Library/Caches/Mboxer/Avatars`.
 
 ### People, Attachments & Export
 
 - **People** — Lists everyone in the mailbox with sent/received counts and a per-year activity chart. Multiple email addresses for the same person are grouped automatically, with split, merge, and undo support.
-- **Attachments Gallery** — A deduplicated visual grid of photos, documents, and other files across the mailbox. Navigate with arrow keys, preview with **Quick Look** (`Space`), and save one or all files.
+- **Attachments Gallery** — A deduplicated visual grid of photos, documents, and other files across the mailbox, including photos and documents packed inside `.zip` attachments (read in memory, never unpacked to disk). Navigate with arrow keys, preview with **Quick Look** (`Space`), and save one or all files.
 - **Export (`⇧⌘E`)** — Export single messages, full conversations, or multi-selections as `.eml`, `.mbox`, or paginated `.pdf` files. Large exports run in the background with progress and cancel support.
 
 ### On-Device Intelligence & Native macOS
