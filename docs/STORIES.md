@@ -1880,12 +1880,66 @@ UX (2026-12-09):
 - Words: page titles "Appearance", "Attachments", "Storage"; section "Emails"; no section header repeats its page title
 - Access: sidebar reached with arrow keys; VoiceOver reads page titles as in the sidebar
 
+## M23 Open more, see more (from `Later`, research: `docs/research/after-m14.md`, 2026-12-09)
+
+### S-152 See the photos inside a .zip attachment
+As the user, I open Attachments and see the photos and documents packed inside a .zip someone sent me, beside the rest.
+Screens: gallery, gallery-documents
+Depends: S-100
+Acceptance:
+- [unit] A .zip attachment's entries are listed without unpacking it to disk (central directory read from the decoded
+  attachment); stored and deflate entries only, others skipped; nested zips not opened.
+- [unit] Each image or document entry becomes a gallery item with the entry's name, size and kind, the parent email's
+  date and sender, and the .zip's name as its source; folders, `__MACOSX/` and dot-files are skipped.
+- [snap] An entry shows a thumbnail like any attachment and a small zip badge; its tooltip says "In <zip name>".
+- [self] Space shows Quick Look of the entry; Return opens the email; Save All and Save to Folder… write the entry's
+  own file, not the .zip.
+- [self] An encrypted or broken .zip shows as one Other item (the .zip itself), as today.
+- [manual] 3.9 GB mailbox: building the attachment list takes at most 10% longer than before (docs/PERF.md).
+Status: todo
+
+### S-153 Open a Maildir folder
+As the user, I open a Maildir folder (with `cur`, `new` and `tmp` inside) and read it like any mailbox.
+Screens: list (FIXTURE=Tests/Fixtures/Maildir)
+Acceptance:
+- [unit] A folder with `cur`/`new` is a Maildir: every file in `cur` and `new` is one email; `tmp` is ignored.
+- [unit] Flags from the file name's `:2,` suffix: S read, F starred, R replied, T deleted (shown under Deleted only,
+  like Thunderbird), D draft; mail in `new` is unread.
+- [unit] Maildir++ subfolders (`.Sent`, `.Archive.2024`) appear as labels in the sidebar.
+- [snap] Title is the folder name, subtitle "From Maildir"; File › Open Mailbox…, drag and drop and Recent Mailboxes
+  open it; the index is cached like an mbox and refreshes when files are added or removed.
+- [self] `mbox` CLI opens a Maildir path the same way.
+Status: todo
+
+### S-154 See who fills a mailbox
+As the user, I open Mailbox Statistics and see which domains, mailing lists and mail apps my mail comes from.
+Screens: stats (new snapshot page, light and dark)
+Acceptance:
+- [unit] Counts come from the index (From domain, `List-Id`, `X-Mailer`/`User-Agent` reduced to the app name);
+  the index format bumps once to keep the two headers.
+- [snap] Three ranked lists (Domains, Mailing Lists, Mail Apps), top 20 each with count and share of the mailbox;
+  the window follows the current search and year, like the sidebar counts.
+- [self] Clicking a domain or list searches for it (`from:@domain`, `list:id`); a new `list:` operator is documented in
+  README, `mbox --help` and the mbox skill.
+- [self] `mbox stats` prints the same three lists (JSON with `--json`).
+Status: todo
+
+### S-155 Find emails from Shortcuts
+As the user, I build a Shortcut with "Find Emails in Mboxer" and get the matching emails to use in later steps.
+Screens: none (App Intents)
+Acceptance:
+- [unit] An `EmailEntity` (subject, sender, date, mailbox, has attachments) and a "Find Emails" intent that takes a
+  search (same operators as the Search field), a mailbox (open or recent) and a limit (default 20).
+- [unit] "Open Email" opens the entity in Mboxer; "Get Attachments" returns its files.
+- [manual] The actions show in Shortcuts under Mboxer and in Spotlight; a Shortcut lists last week's invoices from
+  the sample mailbox.
+- [self] Runs read-only and never prompts for anything but the mailbox; works while the app is closed.
+Status: todo
+
 ## Later
 - Local tags and notes in a file beside the mailbox: three leaders have them, but they change the read-only brief; waiting on the user.
 - Wildcards and searching any header: few people ask for them.
 - Repairing a damaged mbox: S-064 already reads past one broken email.
-- Photos inside .zip attachments in the gallery (S-100's leftover).
-- Maildir folders; header statistics (domains, lists, mail clients); App Intents entities for Shortcuts (research after-m14).
 - Search by meaning (vector embeddings): prototype after S-109; ~22 min and 205–410 MB to build for 200k emails [M].
 
 ## Dropped
