@@ -28,8 +28,11 @@ import MboxCore
     let fwd = mbox("show", "0", box: "inside.mbox").out
     #expect(fwd.contains("---- forwarded") && fwd.contains("new worktop"))
     #expect(fwd.contains("Att: 1 message.eml"))
-    #expect(mbox("show", "1", box: "inside.mbox").out.contains("Event: invitation, \"Kitchen measurements\", 2026-12-09 09:00-10:00"))
-    #expect(mbox("events", box: "inside.mbox").out.contains("1\t2026-12-09 09:00\tinvite\tKitchen measurements"))
+    // The invite is 09:00-10:00 in Rome; mbox shows it in this machine's time zone.
+    let rome = { (hour: Int) in Calendar(identifier: .gregorian).date(from: DateComponents(timeZone: TimeZone(identifier: "Europe/Rome"), year: 2026, month: 12, day: 9, hour: hour))! }
+    let start = Fmt.minute(rome(9)), end = Fmt.formatter("HH:mm").string(from: rome(10))
+    #expect(mbox("show", "1", box: "inside.mbox").out.contains("Event: invitation, \"Kitchen measurements\", \(start)-\(end)"))
+    #expect(mbox("events", box: "inside.mbox").out.contains("1\t\(start)\tinvite\tKitchen measurements"))
     #expect(mbox("show", "5", box: "inside.mbox").out.contains("Encrypted"))
     #expect(mbox("atts", "2", box: "inside.mbox").out.contains("2\tFloor plan notes.txt\ttext/plain"))
     #expect(mbox("att", "2", "2", box: "inside.mbox").code == 0)
