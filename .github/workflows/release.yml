@@ -12,6 +12,9 @@ permissions:
 jobs:
   release:
     runs-on: macos-26
+    env:
+      # Private half of a write deploy key on thomasporro/homebrew-tap (packaging/homebrew/README.md).
+      TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,16 +42,17 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/Mboxer.dmg dist/Mboxer.dmg.sha256 dist/mboxer.rb \
             --title "Mboxer $VERSION" --generate-notes
       - name: Update the tap (thomasporro/homebrew-tap)
-        # Needs a fine-grained token with Contents: write on the tap repository, saved as the TAP_TOKEN secret.
-        env:
-          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
-        if: env.TAP_TOKEN != ''
+        if: env.TAP_DEPLOY_KEY != ''
         run: |
-          git clone "https://x-access-token:${TAP_TOKEN}@github.com/thomasporro/homebrew-tap.git" tap
+          mkdir -p ~/.ssh
+          printf '%s\n' "$TAP_DEPLOY_KEY" > ~/.ssh/tap_key && chmod 600 ~/.ssh/tap_key
+          # GitHub's published SSH host key, pinned rather than trusted on first use.
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/tap_known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/tap_key -o IdentitiesOnly=yes -o UserKnownHostsFile=~/.ssh/tap_known_hosts"
+          git clone git@github.com:thomasporro/homebrew-tap.git tap
           mkdir -p tap/Casks && cp dist/mboxer.rb tap/Casks/mboxer.rb
           cd tap
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Casks/mboxer.rb
-          git commit -m "mboxer $VERSION"
-          git push
+          git diff --cached --quiet || { git commit -m "mboxer $VERSION" && git push; }
