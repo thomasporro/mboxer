@@ -8,8 +8,8 @@ struct StatisticsView: View {
 
     var body: some View {
         ScrollView {
-            if let stats = model.stats {
-                VStack(alignment: .leading, spacing: Space.sm) {
+            let stats = model.stats ?? .placeholder   // the cards' shape at once, redacted, while the first count runs
+            VStack(alignment: .leading, spacing: Space.sm) {
                     summary(stats)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: Space.sm, alignment: .top)], spacing: Space.sm) {
                         section("Top Senders", "person.crop.circle", stats.senders, total: stats.total,
@@ -27,8 +27,10 @@ struct StatisticsView: View {
                         section("Mail Apps", "app.badge", stats.apps, total: stats.total, empty: "No mail app named in these emails.",
                                 help: nil, search: nil)
                     }
-                }
             }
+            .redacted(reason: model.stats == nil ? .placeholder : [])
+            .allowsHitTesting(model.stats != nil)
+            .accessibilityHidden(model.stats == nil)
         }
         .scrollContentBackground(.hidden)
     }
@@ -36,7 +38,7 @@ struct StatisticsView: View {
     /// The page title and four totals, in one card across the top.
     private func summary(_ s: MailStats) -> some View {
         VStack(alignment: .leading, spacing: Space.md) {
-            Text("Statistics").scaledFont(.title2, weight: .bold)
+            Text("Statistics").scaledFont(.title2, weight: .bold).unredacted()
             HStack(alignment: .top, spacing: Space.xxl) {
                 figure(s.total, "Emails")
                 figure(s.peopleCount, "People")
@@ -54,7 +56,7 @@ struct StatisticsView: View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text(n.formatted()).scaledFont(.title, weight: .semibold, monospacedDigits: true)
                 .contentTransition(.numericText()).animation(Motion.numberRoll, value: n)
-            Text(label).scaledFont(.callout).foregroundStyle(.secondary)
+            Text(label).scaledFont(.callout).foregroundStyle(.secondary).unredacted()
         }
         .accessibilityElement(children: .combine)
     }
@@ -63,7 +65,7 @@ struct StatisticsView: View {
     private func section(_ title: LocalizedStringKey, _ symbol: String, _ rows: [MailStats.Row], total: Int, empty: LocalizedStringKey,
                          help: ((String) -> String)?, search: ((String) -> String)?) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Label(title, systemImage: symbol).scaledFont(.headline)
+            Label(title, systemImage: symbol).scaledFont(.headline).unredacted()
                 .padding(.horizontal, Space.sm).padding(.bottom, Space.xs)
                 .accessibilityAddTraits(.isHeader)
             if rows.isEmpty {
@@ -92,6 +94,7 @@ private struct StatRow: View {
     let help: String?
     let run: (() -> Void)?
     @State private var hover = false
+    @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
         let share = total == 0 ? 0 : Double(row.count) / Double(total)
@@ -110,7 +113,7 @@ private struct StatRow: View {
             // the bar repeats the count for the eye; the number says it for everyone
             Capsule().fill(.quaternary).frame(height: 4)
                 .overlay(alignment: .leading) {
-                    GeometryReader { g in Capsule().fill(.tint).frame(width: max(4, g.size.width * Double(row.count) / Double(top))) }
+                    GeometryReader { g in Capsule().fill(redaction.isEmpty ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary)).frame(width: max(4, g.size.width * Double(row.count) / Double(top))) }
                 }
         }
         .padding(.horizontal, Space.sm).padding(.vertical, Space.xs)
