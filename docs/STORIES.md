@@ -1959,7 +1959,10 @@ Acceptance:
 - [manual] The actions show in Shortcuts under Mboxer and in Spotlight; a Shortcut lists last week's invoices from
   the sample mailbox.
 - [self] Runs read-only and never prompts for anything but the mailbox; works while the app is closed.
-Status: todo
+Status: todo (blocked: Shortcuts lists an app's intents from the Metadata.appintents that Xcode's build writes
+  (appintentsmetadataprocessor fed by the compiler's const-value output). build.sh builds with `swift build`, which
+  writes none, so intents would compile but never show. Needs that step added to build.sh, or an Xcode project for
+  the app target. Meanwhile Shortcuts' "Run Shell Script" can call `mbox search …`.)
 
 ## Later
 - Local tags and notes in a file beside the mailbox: three leaders have them, but they change the read-only brief; waiting on the user.
