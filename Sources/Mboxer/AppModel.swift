@@ -684,17 +684,18 @@ final class AppModel {
         if searchText.localizedCaseInsensitiveContains("person:") { refilter() }
     }
 
-    /// The attachment as it is in its email (decoded off the main thread by the caller).
-    nonisolated static func part(_ item: GalleryItem, in file: MboxFile, _ meta: MessageMeta) -> MimePart? {
-        let all = ParsedMessage(data: file.rawMessage(meta), forDisplay: false).allAttachments
-        return all.indices.contains(item.part) ? all[item.part] : nil
+    /// The file's bytes, from its email or the .zip in it (call off the main thread).
+    nonisolated static func data(_ item: GalleryItem, in file: MboxFile, _ meta: MessageMeta) -> Data? {
+        Gallery.data(item, in: ParsedMessage(data: file.rawMessage(meta), forDisplay: false).allAttachments)
     }
 
     func previewGalleryItem(_ item: GalleryItem) {
         guard let file, let m = meta(item.message) else { return }
-        Task {
-            guard let part = await Task.detached(priority: .userInitiated, operation: { Self.part(item, in: file, m) }).value else { return }
-            preview(part)
+        preview { dir in
+            guard let data = Self.data(item, in: file, m) else { return nil }
+            let url = Exporter.uniqueURL(in: dir, name: Exporter.safeName(item.name, fallback: "attachment"))
+            try data.write(to: url)
+            return url
         }
     }
 

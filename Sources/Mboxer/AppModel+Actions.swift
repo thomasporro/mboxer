@@ -311,7 +311,10 @@ extension AppModel {
     }
 
     /// Quick Look needs a file: decode (off the main thread) into a private temp folder, cleared on next preview and at quit.
-    func preview(_ part: MimePart) {
+    func preview(_ part: MimePart) { preview { try Exporter.saveAttachments([part], to: $0).first } }
+
+    /// Quick Look of whatever `write` puts in the temp folder it is given (a file inside a .zip, S-152).
+    func preview(_ write: @escaping @Sendable (URL) throws -> URL?) {
         clearPreviews()
         let dir = Self.previewDir.appendingPathComponent(UUID().uuidString, isDirectory: true)
         Task {
@@ -319,7 +322,7 @@ extension AppModel {
                 previewURL = try await Task.detached(priority: .userInitiated) {
                     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
                                                             attributes: [.posixPermissions: 0o700])
-                    return try Exporter.saveAttachments([part], to: dir).first
+                    return try write(dir)
                 }.value
             } catch {
                 errorTitle = String(localized: "Couldn't Preview Attachment")

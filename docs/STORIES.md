@@ -1896,7 +1896,11 @@ Acceptance:
   own file, not the .zip.
 - [self] An encrypted or broken .zip shows as one Other item (the .zip itself), as today.
 - [manual] 3.9 GB mailbox: building the attachment list takes at most 10% longer than before (docs/PERF.md).
-Status: todo
+Status: done (`GalleryItem.entry`/`zip`, `Gallery.zipItems` reads the zip's central directory with Archive's reader;
+  `Gallery.data` gives any item's bytes to thumbnails, Quick Look and Save. Entries over 256 MB are skipped (zip bombs).
+  Gallery.version 2, so each mailbox lists its attachments once more. `mbox files` leaves zip entries out (`shortcut:`).
+  Fixture gallery.mbox gains holiday.zip and an encrypted locked.zip; GalleryTests cover it; snapshot `gallery` with
+  FIXTURE=Tests/Fixtures/gallery.mbox. The 3.9 GB timing is not measured yet.)
 
 ### S-153 Open a Maildir folder
 As the user, I open a Maildir folder (with `cur`, `new` and `tmp` inside) and read it like any mailbox.

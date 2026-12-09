@@ -231,14 +231,20 @@ private struct GalleryCell: View {
                 RoundedRectangle(cornerRadius: Space.sm, style: .continuous)
                     .strokeBorder(selected ? Palette.accent : Color.secondary.opacity(0.2), lineWidth: selected ? 3 : 1)
             }
+            .overlay(alignment: .bottomTrailing) {   // a file from inside a .zip (S-152)
+                if item.zip != nil {
+                    Image(systemName: "doc.zipper").scaledFont(.caption).foregroundStyle(.secondary)
+                        .padding(Space.xs).background(.regularMaterial, in: Circle()).padding(Space.xs)
+                }
+            }
             Text(item.name).scaledFont(.caption).lineLimit(1).truncationMode(.middle)
                 .foregroundStyle(selected ? Palette.accent : .primary)
                 .frame(width: GalleryView.cell)
         }
         .contentShape(Rectangle())
-        .help(item.name)
+        .help(item.zip.map { String(localized: "\(item.name) — in \($0)") } ?? item.name)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(item.name)
+        .accessibilityLabel(item.zip.map { String(localized: "\(item.name), in \($0)") } ?? item.name)
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
         .task(id: item.id) {
             guard item.kind != .other, let file = model.file, let meta = model.meta(item.message) else { return }
@@ -269,8 +275,8 @@ final class Thumbnails {
             // Concurrency threads don't drain autorelease pools between tasks: without this, ImageIO and PDFKit
             // objects pile up until the thread is reused.
             autoreleasepool {
-                guard let part = AppModel.part(item, in: file, meta) else { return nil }
-                return Self.render(part.decodedData(), kind: item.kind, name: item.name, pixels: pixels)
+                guard let data = AppModel.data(item, in: file, meta) else { return nil }
+                return Self.render(data, kind: item.kind, name: item.name, pixels: pixels)
             }
         }.value
         guard let made else { return nil }

@@ -36,7 +36,9 @@ extension Commands {
             let ids = Set(box.filter(query, label: label, sorted: box.messages, note: ctx.note).map(\.id))
             items = items.filter { ids.contains($0.message) }
         }
-        items = items.filter { kinds.contains($0.kind) }
+        // shortcut: files inside a .zip (S-152) are left out, since `n` names the attachment `mbox att` saves; add an
+        // entry column if agents ask for them
+        items = items.filter { kinds.contains($0.kind) && $0.entry == nil }
         if !a.flag("repeats") { items = Gallery.unique(items) }
         items.sort { a, b in
             let x = box.messages[a.message].sortDate, y = box.messages[b.message].sortDate

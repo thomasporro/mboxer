@@ -271,7 +271,7 @@ public enum Archive {
 
     // MARK: zip
 
-    struct ZipEntry { var name: String; var method: Int; var compressed: Int; var size: Int; var offset: Int }
+    struct ZipEntry { var name: String; var method: Int; var compressed: Int; var size: Int; var offset: Int; var flags = 0 }
 
     /// Entries from the central directory, Zip64 included (Takeouts over 4 GB).
     static func zipEntries(_ d: Data) throws -> [ZipEntry] {
@@ -297,7 +297,7 @@ public enum Archive {
             let nameLen = u16(p + 28), extraLen = u16(p + 30), commentLen = u16(p + 32)
             guard p + 46 + nameLen + extraLen <= d.count else { throw bad }
             var e = ZipEntry(name: String(decoding: d[d.startIndex + p + 46 ..< d.startIndex + p + 46 + nameLen], as: UTF8.self),
-                             method: u16(p + 10), compressed: u32(p + 20), size: u32(p + 24), offset: u32(p + 42))
+                             method: u16(p + 10), compressed: u32(p + 20), size: u32(p + 24), offset: u32(p + 42), flags: u16(p + 8))
             var x = p + 46 + nameLen
             let xEnd = x + extraLen
             while x + 4 <= xEnd {   // Zip64 extra field: the 0xFFFFFFFF fields, in order
@@ -316,17 +316,40 @@ public enum Archive {
         return entries
     }
 
+    /// Where an entry's data starts, after its local header.
+    static func entryStart(_ d: Data, _ e: ZipEntry) throws -> Int {
+        func u16(_ i: Int) -> Int { Int(d[d.startIndex + i]) | Int(d[d.startIndex + i + 1]) << 8 }
+        guard e.offset + 30 <= d.count, u16(e.offset) == 0x4b50, u16(e.offset + 2) == 0x0403 else {
+            throw Failure(message: "This .zip file is damaged or incomplete. Download it from Google Takeout again.")
+        }
+        let start = e.offset + 30 + u16(e.offset + 26) + u16(e.offset + 28)
+        guard start + e.compressed <= d.count else { throw Failure(message: "This .zip file is incomplete. Download it from Google Takeout again.") }
+        return start
+    }
+
+    static let zipEntryLimit = 256 << 20
+
+    /// One entry of a small .zip in memory (a file inside an attachment, S-152): stored or deflated, not encrypted.
+    static func zipData(_ d: Data, _ e: ZipEntry) throws -> Data {
+        guard e.flags & 1 == 0, e.method == 0 || e.method == 8 else { throw Failure(message: "“\(e.name)” can't be read from its .zip.") }
+        let start = try entryStart(d, e)
+        if e.method == 0 { return d.subdata(in: d.startIndex + start ..< d.startIndex + start + e.compressed) }
+        let tooBig = Failure(message: "“\(e.name)” is too big to show from its .zip.")
+        guard e.size <= zipEntryLimit else { throw tooBig }
+        var out = Data(capacity: e.size)
+        try inflate(d, from: start, count: e.compressed, total: e.compressed, progress: { _ in }, isCancelled: { false }) {
+            guard out.count + $0.count <= zipEntryLimit else { throw tooBig }   // a zip bomb lies about its size
+            out.append($0)
+        }
+        return out
+    }
+
     static func unzip(_ d: Data, into out: inout Output, progress: (Double) -> Void, isCancelled: () -> Bool) throws {
         let mailboxes = try zipEntries(d).compactMap { e in mailboxName(e.name).map { (e, $0) } }
         let total = mailboxes.reduce(0) { $0 + $1.0.compressed }
         var done = 0
         for (e, name) in mailboxes {
-            func u16(_ i: Int) -> Int { Int(d[d.startIndex + i]) | Int(d[d.startIndex + i + 1]) << 8 }
-            guard e.offset + 30 <= d.count, u16(e.offset) == 0x4b50, u16(e.offset + 2) == 0x0403 else {
-                throw Failure(message: "This .zip file is damaged or incomplete. Download it from Google Takeout again.")
-            }
-            let start = e.offset + 30 + u16(e.offset + 26) + u16(e.offset + 28)
-            guard start + e.compressed <= d.count else { throw Failure(message: "This .zip file is incomplete. Download it from Google Takeout again.") }
+            let start = try entryStart(d, e)
             try out.begin(name)
             switch e.method {
             case 0:   // stored: copy in blocks
