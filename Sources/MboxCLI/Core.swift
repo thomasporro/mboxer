@@ -171,7 +171,7 @@ final class Box {
 
     static func name(of path: String) -> String {
         let url = URL(fileURLWithPath: path)
-        return (try? MailboxSource.resolve(url).name) ?? url.deletingPathExtension().lastPathComponent
+        return MailboxSource.name(url)
     }
 
     static func open(_ url: URL, note: @escaping (String) -> Void) throws -> Box {

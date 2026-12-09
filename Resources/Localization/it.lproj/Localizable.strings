@@ -209,6 +209,7 @@
 "From Apple Mail" = "Da Apple Mail";
 "From Gmail" = "Da Gmail";
 "From Thunderbird" = "Da Thunderbird";
+"From Maildir" = "Da Maildir";
 "From another mail app" = "Da un’altra app di posta";
 
 /* MboxerApp.swift */

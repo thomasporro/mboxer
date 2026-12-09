@@ -51,6 +51,7 @@ extension MailboxSource {
         case .gmail: "envelope"
         case .appleMail: "envelope.fill"
         case .thunderbird: "bird"
+        case .maildir: "folder"
         case .other: "tray.full"
         }
     }

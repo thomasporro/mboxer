@@ -1,6 +1,6 @@
 ---
 name: mbox
-description: Read the user's email archives (.mbox, Gmail Takeout, Apple Mail, Thunderbird) from the shell with `mbox`, the Mboxer command line: search, read messages and threads, attachment text (OCR for photos and scans), every attachment, sender checks, counts, people, invitations, export, saved searches. Use when the user asks about old mail or names Mboxer.
+description: Read the user's email archives (.mbox, Gmail Takeout, Apple Mail, Thunderbird, Maildir) from the shell with `mbox`, the Mboxer command line: search, read messages and threads, attachment text (OCR for photos and scans), every attachment, sender checks, counts, people, invitations, export, saved searches. Use when the user asks about old mail or names Mboxer.
 ---
 
 # mbox
