@@ -1930,7 +1930,24 @@ Acceptance:
 - [self] Clicking a domain or list searches for it (`from:@domain`, `list:id`); a new `list:` operator is documented in
   README, `mbox --help` and the mbox skill.
 - [self] `mbox stats` prints the same three lists (JSON with `--json`).
-Status: todo
+Status: done (MessageMeta keeps `list` and `mailer`, reduced at scan time; index magic MBVIDX06, so each mailbox indexes
+  once more. `MailStats` ranks; `list:` in Query; the existing `mbox stats --by` gains `list` and `app` (`domain` was
+  there). Statistics is a sidebar page counting the emails the list would show, like Attachments. MailStatsTests;
+  snapshot `statistics` (sample.mbox has no List-Id or X-Mailer, so it shows those two sections' empty state).)
+UX (2026-12-09):
+- Flow: sidebar Mailboxes › Statistics -> three ranked lists for the emails the list would show (Search, year and
+  person apply, as on Attachments) -> click a domain or mailing list, or select it and press Return -> Search becomes
+  `from:amazon.it` / `list:dev-list.org` and the message list shows those emails -> clear Search (or ⌘Z in the field)
+  to go back to everything
+- Surface: sidebar page beside People and Attachments (a place people come back to); no sheet, no new window
+- States: empty section: "No mailing lists in these emails." / "No mail app named in these emails." in secondary text
+  under its title; loading: none (counted from the index in memory); too much: top 20 per section, names truncate in the
+  middle with the full name in the tooltip; no emails: existing "No Messages Found"
+- Words: sidebar row and page title "Statistics"; sections "Domains", "Mailing Lists", "Mail Apps"; each row
+  "amazon.it  1,050  6%"; tooltip on clickable rows "Show emails from amazon.it" / "Show emails from this mailing list";
+  Mail Apps rows are not clickable (no search word for them)
+- Access: rows are buttons: with Full Keyboard Access, Tab moves through them and Space runs the search; VoiceOver
+  reads "amazon.it, 1,050 emails, 6%"; the share is a number, never only a bar
 
 ### S-155 Find emails from Shortcuts
 As the user, I build a Shortcut with "Find Emails in Mboxer" and get the matching emails to use in later steps.

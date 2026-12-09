@@ -5,7 +5,7 @@ import Foundation
 /// is:unreadable has:attachment filename: type: attachment: larger: smaller: size: after: before: older: newer: older_than: newer_than:
 /// person: (every address of a person, S-104).
 public struct SearchQuery: Sendable {
-    public enum Field: Sendable { case text, attachmentText, from, to, subject, name, label, category, filename, type, attachment, unreadable, unread, larger, smaller, after, before }
+    public enum Field: Sendable { case text, attachmentText, from, to, subject, name, list, label, category, filename, type, attachment, unreadable, unread, larger, smaller, after, before }
 
     public struct Term: Sendable {
         public var field: Field
@@ -38,7 +38,7 @@ public struct SearchQuery: Sendable {
     }
 
     static let operators: Set<String> = ["from", "to", "cc", "bcc", "deliveredto", "subject", "label", "category", "in", "is",
-        "has", "filename", "type", "attachment", "larger", "smaller", "size", "after", "before", "older", "newer", "older_than", "newer_than",
+        "has", "filename", "type", "list", "attachment", "larger", "smaller", "size", "after", "before", "older", "newer", "older_than", "newer_than",
         "person"]
 
     /// System label keys by the name used in in:/is: (from `SystemLabel`).
@@ -149,6 +149,7 @@ public struct SearchQuery: Sendable {
         case "to", "cc", "bcc", "deliveredto": return Term(field: .to, value: v)
         case "subject": return Term(field: .subject, value: v)
         case "filename": return Term(field: .filename, value: v)
+        case "list": return Term(field: .list, value: v)   // the mailing list's List-Id (S-154)
         case "type":   // a document type (S-150): type:pdf, type:spreadsheet…
             return GalleryItem.DocumentType.searchWords[v].map { Term(field: .type, number: $0.rawValue) }
         case "attachment": return Term(field: .attachmentText, value: v)   // words inside attachments (S-074)
@@ -229,6 +230,7 @@ extension SearchQuery.Term {
         case .subject: has(f.subject)
         case .name: has(f.names)
         case .filename: has(f.files)
+        case .list: has(f.list)
         // normalize joins the names with spaces: each name's last word carries its extension
         case .type: f.files.split(separator: " ").contains { isType(GalleryItem.DocumentType(fileName: String($0))) }
         case .attachment: f.hasAttachment
@@ -248,7 +250,7 @@ extension SearchQuery.Term {
 
 /// A message's searchable header data, folded once when the mailbox opens.
 public struct SearchFields: Sendable {
-    public let from, to, subject, files: String
+    public let from, to, subject, files, list: String
     /// Sender and recipient names, never addresses, one per line, for @name.
     public let names: String
     public let labels, categories: [String]
@@ -272,6 +274,7 @@ public struct SearchFields: Sendable {
         to = MboxSearch.normalize(m.to)
         subject = MboxSearch.normalize(m.subject)
         files = MboxSearch.normalize(m.attachments.joined(separator: "\n"))
+        list = MboxSearch.normalize(m.list)
         names = MIME.addresses(m.from + ", " + m.to).map { MboxSearch.normalize($0.name) }.joined(separator: "\n")
         labels = m.labels.map(SearchQuery.labelKey)
         categories = m.labels.compactMap(SearchQuery.categoryName).map(SearchQuery.labelKey)

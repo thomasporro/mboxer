@@ -94,12 +94,16 @@ final class AppModel {
     }
     /// What the list pane shows: messages, People (S-075) or the attachments gallery (S-100). A label or year goes back
     /// to messages; a search goes back from People but filters the gallery (`from:`, `after:` pick a person or year).
-    enum Page { case mail, people, attachments }
+    enum Page {
+        case mail, people, attachments, statistics
+        /// The gallery and Statistics (S-154) count every message, not one per thread.
+        var everyMessage: Bool { self == .attachments || self == .statistics }
+    }
     var page = Page.mail {
         didSet {
             guard page != oldValue else { return }
             if page == .attachments, Self.galleryOn { loadGallery() }
-            if (page == .attachments) != (oldValue == .attachments) { refilter() }   // the gallery wants every message, not one per thread
+            if page.everyMessage != oldValue.everyMessage { refilter() }
         }
     }
     var showPeople: Bool {
@@ -430,7 +434,7 @@ final class AppModel {
     private func refilter(debounce: Bool = false) {
         filterTask?.cancel()
         let query = SearchQuery(searchText, people: people)
-        let label = selectedLabel, year = selectedYear, hits = textHits, fields = fields, messages = messages, group = groupThreads, gallery = page == .attachments
+        let label = selectedLabel, year = selectedYear, hits = textHits, fields = fields, messages = messages, group = groupThreads, gallery = page == .attachments, every = page.everyMessage
         filterTask = Task { [weak self] in
             if debounce {
                 try? await Task.sleep(for: .milliseconds(100))
@@ -439,7 +443,7 @@ final class AppModel {
                 if let self, self.bodyIndex != nil, self.bodySearching { return }
             }
             let (rows, top, counts) = await Task.detached(priority: .userInitiated) {
-                let rows = MessageFilter.rows(messages, query: query, label: label, year: year, hits: hits, fields: fields, oneRowPerThread: group && !gallery)
+                let rows = MessageFilter.rows(messages, query: query, label: label, year: year, hits: hits, fields: fields, oneRowPerThread: group && !every)
                 let counts = query.isEmpty ? nil : MessageFilter.labelCounts(messages, query: query, hits: hits, fields: fields)
                 return (rows, MessageFilter.topSenders(rows), counts)
             }.value

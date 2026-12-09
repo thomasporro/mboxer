@@ -27,7 +27,7 @@ enum Snapshot {
         (v as? NSTableView).map { [$0] } ?? v.subviews.flatMap { tables(in: $0) }
     }
 
-    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "gallery-documents", "gallery-type", "trust", "trust-online", "trust-warn", "summary", "conversation-ask", "quick-find", "quick-find-threads", "quick-find-people", "quick-find-highlight", "quick-find-search", "quick-find-open", "quick-find-ask"]
+    static let allPages = ["empty", "indexing", "list", "reader", "conversation", "search", "save-search", "search-none", "multi", "settings", "find", "search-options", "loading", "years", "original", "people", "mailboxes", "welcome", "unpacking", "gallery-off", "gallery", "gallery-narrow", "gallery-documents", "gallery-type", "statistics", "trust", "trust-online", "trust-warn", "summary", "conversation-ask", "quick-find", "quick-find-threads", "quick-find-people", "quick-find-highlight", "quick-find-search", "quick-find-open", "quick-find-ask"]
     /// The "loading" page shows the reader's skeleton instead of the email.
     static var forceLoading = false
     nonisolated(unsafe) static var openDelivery = false   // "trust": the reader's Delivery section starts open
@@ -79,7 +79,10 @@ enum Snapshot {
                     if page == "gallery" {   // turning the gallery on starts image text without reopening (S-120)
                         log("SNAPSHOT gallery: image text started: \(model.imageTextProgress != nil || model.imageIndex != nil)")
                     }
-                } else if model.page == .attachments { model.page = .mail }
+                } else if page == "statistics" {
+                    model.page = .statistics
+                    try? await Task.sleep(for: .milliseconds(500))   // counted off the main thread
+                } else if model.page == .attachments || model.page == .statistics { model.page = .mail }
                 if page == "people" {
                     for _ in 0 ..< 50 where model.people.all.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
                     // an address of a grouped person, so the row shows opened (S-102)

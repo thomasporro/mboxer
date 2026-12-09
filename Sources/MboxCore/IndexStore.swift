@@ -4,7 +4,7 @@ import Foundation
 /// so a mailbox that is moved or renamed (mtime kept) reuses its index.
 /// Old indexes are deleted when the mailbox at their path changes, and after 90 days unused (`prune`, S-059).
 public enum IndexStore {
-    static let magic: UInt64 = 0x4D42_5649_4458_3035  // "MBVIDX05": charset supersets, RFC 2231 continued names (S-069)
+    static let magic: UInt64 = 0x4D42_5649_4458_3036  // "MBVIDX06": mailing list and mail app (S-154)
 
     public static var directory: URL {
         // Perf runs (scripts/perf.sh) index into a scratch folder, so a cold run never deletes the user's caches.
@@ -191,7 +191,7 @@ public enum IndexStore {
 
     // MARK: binary format
     // magic | size | mtime | head | count, then per message: offset, length, flags (1 failed, 2 has date), [date],
-    // from, subject, thread, sender, to, labels, attachments. Integers are little-endian u64, strings u32 length + UTF-8.
+    // from, subject, thread, sender, to, list, mailer, labels, attachments. Integers are little-endian u64, strings u32 length + UTF-8.
 
     static func encode(_ ms: [MessageMeta], _ s: Stamp) -> Data {
         var d = Data()
@@ -207,7 +207,7 @@ public enum IndexStore {
             u64(UInt64(m.offset)); u64(UInt64(m.length))
             d.append((m.failed ? 1 : 0) | (m.date != nil ? 2 : 0))
             if let t = m.date { u64(t.timeIntervalSince1970.bitPattern) }
-            for v in [m.from, m.subject, m.thread, m.sender, m.to] { str(v) }
+            for v in [m.from, m.subject, m.thread, m.sender, m.to, m.list, m.mailer] { str(v) }
             list(m.labels); list(m.attachments)
         }
         return d
@@ -246,9 +246,10 @@ public enum IndexStore {
                     let flags = raw[try take(1)]
                     let date = flags & 2 != 0 ? Date(timeIntervalSince1970: Double(bitPattern: try u64())) : nil
                     let from = try str(), subject = try str(), thread = try str(), sender = try str(), to = try str()
+                    let mailingList = try str(), mailer = try str()
                     out.append(MessageMeta(id: id, offset: offset, length: length, date: date, from: from, subject: subject,
                                            labels: try list(), failed: flags & 1 != 0, thread: thread, sender: sender,
-                                           to: to, attachments: try list()))
+                                           to: to, attachments: try list(), list: mailingList, mailer: mailer))
                 }
                 return i == raw.count ? out : nil
             } catch { return nil }

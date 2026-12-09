@@ -443,7 +443,6 @@
 "Show emails in Spotlight" = "Mostra le email in Spotlight";
 "Show messages or conversations" = "Mostra messaggi o conversazioni";
 "Source code" = "Codice sorgente";
-"Stored on This Mac" = "Archiviato su questo Mac";
 "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added." = "Oggetti, mittenti e date delle caselle che apri si trovano con Spotlight su questo Mac. Il testo dei messaggi non viene aggiunto.";
 "System" = "Sistema";
 "System (%@)" = "Sistema (%@)";
@@ -569,3 +568,20 @@
 "The mailbox closes and its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "La casella si chiude e il suo indice (%@) viene rimosso da questo Mac. La casella non viene toccata; riaprendola l’indice verrà ricreato.";
 "Storage" = "Spazio di archiviazione";
 "Emails" = "Email";
+
+/* S-152, S-154, saved-search options */
+"%@ emails" = "%@ email";
+"%@ — in %@" = "%@ — dentro %@";
+"%@, %@ emails, %@" = "%@, %@ email, %@";
+"%@, in %@" = "%@, dentro %@";
+"Domains" = "Domini";
+"Mail Apps" = "App di posta";
+"Mailing Lists" = "Mailing list";
+"No mail app named in these emails." = "Nessuna app di posta indicata in queste email.";
+"No mailing lists in these emails." = "Nessuna mailing list in queste email.";
+"No sender addresses in these emails." = "Nessun indirizzo del mittente in queste email.";
+"Options for %@" = "Opzioni per %@";
+"Rename or delete this saved search" = "Rinomina o elimina questa ricerca salvata";
+"Show emails from %@" = "Mostra le email da %@";
+"Show emails from this mailing list" = "Mostra le email di questa mailing list";
+"Statistics" = "Statistiche";

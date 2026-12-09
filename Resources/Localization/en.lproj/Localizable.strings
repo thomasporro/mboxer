@@ -54,6 +54,7 @@
 "Drop to Open" = "Drop to Open";
 "Export as Email Files…" = "Export as Email Files…";
 "Export as Mailbox…" = "Export as Mailbox…";
+"Finding attachments %lld%%" = "Finding attachments %lld%%";
 "Labels" = "Labels";
 "List height" = "List height";
 "List width" = "List width";
@@ -64,13 +65,16 @@
 "OK" = "OK";
 "Open Mailbox…" = "Open Mailbox…";
 "Open an mbox file or an Apple Mail export (⌘O)" = "Open an mbox file or an Apple Mail export (⌘O)";
+"Options for %@" = "Options for %@";
 "People" = "People";
+"Rename or delete this saved search" = "Rename or delete this saved search";
 "Rename…" = "Rename…";
 "Save Attachments…" = "Save Attachments…";
 "Save ^[%lld attachment](inflect: true) to a folder" = "Save ^[%lld attachment](inflect: true) to a folder";
 "Saved Searches" = "Saved Searches";
 "Search" = "Search";
 "Search results in %@" = "Search results in %@";
+"Statistics" = "Statistics";
 "This message has no attachments" = "This message has no attachments";
 "Years" = "Years";
 "^[%lld Conversation](inflect: true) Selected" = "^[%lld Conversation](inflect: true) Selected";
@@ -143,13 +147,14 @@
 
 /* GalleryView.swift */
 " " = " ";
+"%@ — in %@" = "%@ — in %@";
+"%@, in %@" = "%@, in %@";
 "All" = "All";
 "All Types" = "All Types";
 "Attachments Are Off" = "Attachments Are Off";
 "Copy these files to a folder, each dated like its email" = "Copy these files to a folder, each dated like its email";
 "Document Type" = "Document Type";
 "Documents" = "Documents";
-"Finding attachments %lld%%" = "Finding attachments %lld%%";
 "Kind" = "Kind";
 "No Attachments" = "No Attachments";
 "No Attachments Found" = "No Attachments Found";
@@ -207,8 +212,8 @@
 /* MailboxSource.swift */
 "From Apple Mail" = "From Apple Mail";
 "From Gmail" = "From Gmail";
-"From Thunderbird" = "From Thunderbird";
 "From Maildir" = "From Maildir";
+"From Thunderbird" = "From Thunderbird";
 "From another mail app" = "From another mail app";
 
 /* MboxerApp.swift */
@@ -400,35 +405,31 @@
 "A theme colours the window and the accent, in light and dark. The app icon colour shows in the Dock and in Finder. Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too." = "A theme colours the window and the accent, in light and dark. The app icon colour shows in the Dock and in Finder. Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too.";
 "Adds Summarise and Ask to conversations, and answers questions in Quick Find (⌘K). It runs on this Mac; your mail never leaves it." = "Adds Summarise and Ask to conversations, and answers questions in Quick Find (⌘K). It runs on this Mac; your mail never leaves it.";
 "App icon" = "App icon";
-"Appearance" = "Appearance";
-"Below the List" = "Below the List";
-"Compact" = "Compact";
-"Conversations" = "Conversations";
 "Dark" = "Dark";
 "Language" = "Language";
 "Light" = "Light";
 "Mboxer uses the new language the next time it opens." = "Mboxer uses the new language the next time it opens.";
-"Message List" = "Message List";
 "Missing a language? CONTRIBUTING.md on GitHub says how to add one." = "Missing a language? CONTRIBUTING.md on GitHub says how to add one.";
-"One row per conversation; selecting it shows every email in the thread." = "One row per conversation; selecting it shows every email in the thread.";
-"One row per email. Drag the divider between the list and the reader to resize them." = "One row per email. Drag the divider between the list and the reader to resize them.";
-"Right of the List" = "Right of the List";
-"Rows" = "Rows";
-"Show" = "Show";
+"Show emails in Spotlight" = "Show emails in Spotlight";
+"Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added." = "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added.";
 "System" = "System";
 "System (%@)" = "System (%@)";
 "Text size" = "Text size";
 "Theme" = "Theme";
+"Turning this on adds each mailbox to Spotlight the next time you open it." = "Turning this on adds each mailbox to Spotlight the next time you open it.";
 "Use Apple Intelligence" = "Use Apple Intelligence";
-"With Preview" = "With Preview";
 
 /* SettingsPrivacy.swift */
 "%@ · %@" = "%@ · %@";
 "%@ · mailbox moved or deleted" = "%@ · mailbox moved or deleted";
 "%@ · rebuilt when needed" = "%@ · rebuilt when needed";
+"Below the List" = "Below the List";
+"Compact" = "Compact";
+"Conversations" = "Conversations";
 "Dark background for simple emails" = "Dark background for simple emails";
 "Delete this mailbox’s index; opening the mailbox again rebuilds it" = "Delete this mailbox’s index; opening the mailbox again rebuilds it";
 "Delete…" = "Delete…";
+"Emails" = "Emails";
 "Empty" = "Empty";
 "Find words in photos" = "Find words in photos";
 "Find words in scanned documents" = "Find words in scanned documents";
@@ -437,27 +438,31 @@
 "Load remote images" = "Load remote images";
 "Load sender pictures" = "Load sender pictures";
 "Mailbox indexes" = "Mailbox indexes";
+"Message List" = "Message List";
 "Needs the attachments gallery. Until then, photos and scans are not read and use no memory." = "Needs the attachments gallery. Until then, photos and scans are not read and use no memory.";
 "Off: photos and scans are not read and use no memory. Turning one on reads them in the background and keeps their text on this Mac." = "Off: photos and scans are not read and use no memory. Turning one on reads them in the background and keeps their text on this Mac.";
+"One row per conversation; selecting it shows every email in the thread." = "One row per conversation; selecting it shows every email in the thread.";
+"One row per email. Drag the divider between the list and the reader to resize them." = "One row per email. Drag the divider between the list and the reader to resize them.";
 "PDFs that are pictures of pages. Words in other PDFs are always found." = "PDFs that are pictures of pages. Words in other PDFs are always found.";
 "Photos and Scans" = "Photos and Scans";
 "Plain Text When Available" = "Plain Text When Available";
 "Plain text skips the sender's layout, colours and images. In Dark Mode, emails that are mostly text are shown light-on-dark; designed newsletters keep their own colours." = "Plain text skips the sender's layout, colours and images. In Dark Mode, emails that are mostly text are shown light-on-dark; designed newsletters keep their own colours.";
 "Read every language" = "Read every language";
+"Right of the List" = "Right of the List";
+"Rows" = "Rows";
 "Sender pictures" = "Sender pictures";
 "Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos. Checking senders online looks up each sender’s signing key and DMARC policy in DNS, so their domain can see the lookup." = "Senders can tell when you open their email. When off, emails show “Remote images blocked” with Load Once. Sender pictures come from Gravatar (it receives a hash of each address) and BIMI logos. Checking senders online looks up each sender’s signing key and DMARC policy in DNS, so their domain can see the lookup.";
+"Show" = "Show";
 "Show attachments gallery" = "Show attachments gallery";
 "Show emails as" = "Show emails as";
-"Show emails in Spotlight" = "Show emails in Spotlight";
-"Stored on This Mac" = "Stored on This Mac";
-"Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added." = "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added.";
 "Text is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read, using up to about 500 MB of memory while reading, freed when reading ends." = "Text is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Only your Mac’s languages and English are read, using up to about 500 MB of memory while reading, freed when reading ends.";
 "Text is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Reading every language and alphabet uses up to about 700 MB of memory while reading, freed when reading ends." = "Text is read on this Mac, using half its cores and pausing in Low Power Mode, so searches find receipts and scans. Reading every language and alphabet uses up to about 700 MB of memory while reading, freed when reading ends.";
 "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Finding words in photos and scans needs it." = "The Attachments page lists every photo and document once per mailbox, then keeps the list on this Mac. Finding words in photos and scans needs it.";
-"Turning this on adds each mailbox to Spotlight the next time you open it." = "Turning this on adds each mailbox to Spotlight the next time you open it.";
+"With Preview" = "With Preview";
 
 /* SettingsView.swift */
 "About" = "About";
+"Appearance" = "Appearance";
 "General" = "General";
 "Message list rows" = "Message list rows";
 "Privacy" = "Privacy";
@@ -465,6 +470,7 @@
 "Reading" = "Reading";
 "Shortcuts" = "Shortcuts";
 "Show messages or conversations" = "Show messages or conversations";
+"Storage" = "Storage";
 "Version" = "Version";
 
 /* Shortcuts.swift */
@@ -521,6 +527,18 @@
 "Search Options…" = "Search Options…";
 "Unpacking “%@”" = "Unpacking “%@”";
 
+/* StatisticsView.swift */
+"%@ emails" = "%@ emails";
+"%@, %@ emails, %@" = "%@, %@ emails, %@";
+"Domains" = "Domains";
+"Mail Apps" = "Mail Apps";
+"Mailing Lists" = "Mailing Lists";
+"No mail app named in these emails." = "No mail app named in these emails.";
+"No mailing lists in these emails." = "No mailing lists in these emails.";
+"No sender addresses in these emails." = "No sender addresses in these emails.";
+"Show emails from %@" = "Show emails from %@";
+"Show emails from this mailing list" = "Show emails from this mailing list";
+
 /* Style.swift */
 "%lld messages in this conversation" = "%lld messages in this conversation";
 "Copy Sender Address" = "Copy Sender Address";
@@ -573,5 +591,3 @@
 "Delete the index of “%@”?" = "Delete the index of “%@”?";
 "Its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "Its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.";
 "The mailbox closes and its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "The mailbox closes and its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.";
-"Storage" = "Storage";
-"Emails" = "Emails";

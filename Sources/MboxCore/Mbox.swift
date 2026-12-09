@@ -19,6 +19,9 @@ public struct MessageMeta: Codable, Identifiable, Hashable, Sendable {
     public var to: String = ""
     /// Attachment file names (from filename= parameters).
     public var attachments: [String] = []
+    /// The mailing list it came from (List-Id, "dev.example.org") and the app that wrote it ("Outlook"); S-154.
+    public var list: String = ""
+    public var mailer: String = ""
 }
 
 public struct MboxIndex: Sendable {
@@ -200,7 +203,8 @@ public enum MboxScanner {
                            thread: threadKey(get, id: id),
                            sender: MIME.displayNames(get("From") ?? "").first ?? "",
                            to: ["To", "Cc", "Bcc"].compactMap { get($0).map(MIME.decodeWords) }.joined(separator: ", "),
-                           attachments: attachmentNames(p, start, end))
+                           attachments: attachmentNames(p, start, end),
+                           list: MailStats.listID(get("List-Id")), mailer: MailStats.app(get("X-Mailer") ?? get("User-Agent")))
         return (meta, threadLink(get))
     }
 
