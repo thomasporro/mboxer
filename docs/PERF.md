@@ -267,3 +267,11 @@ Tried and dropped: batches of 512, 1,024 and 2,048 messages (no faster in the ap
 localized comparison contradicts itself on a few subjects, and 30 rows changed place).
 Checked, nothing to win: unpacking a Takeout .zip (240–320 MB/s, 85 % inside Apple's single-stream decoder); no timers when idle.
 `swift build --product Mboxer` leaves `mboxcheck` and `mbox` old: run `swift build -c release` before comparing them.
+
+### The stall after opening, profiled (S-111, same day)
+Every cached open pays one layout of about 150 ms. "List shown" reads 0.13 s when the layout runs after it (then it logs as a
+stall) and 0.29 s when it runs before; the list is on screen about 0.29 s after the open call either way (6 runs).
+Main thread, `sample` at 1 ms, mean of 2 opens (parts overlap): `layoutIfNeeded` 149 ms, of which the toolbar 61 ms and automatic row
+heights 26 ms; the rest is SwiftUI sizing the panes. No app code stands out.
+So fixed row heights, the next idea above, would save 26 ms at most and still miss 100 ms: not done. Getting under needs a
+simpler toolbar or panes that appear one after the other, both visible changes.
