@@ -170,7 +170,8 @@ enum PerfProbe {
         try? await Task.sleep(for: .milliseconds(500))
         watch.reset()
         var t = Date()
-        UserDefaults.standard.set(true, forKey: AppModel.galleryKey)   // off by default (S-112)
+        // Off by default (S-112). For this run only: saved, it made every later perf run read text in photos for minutes.
+        UserDefaults.standard.setVolatileDomain([AppModel.galleryKey: true], forName: UserDefaults.argumentDomain)
         model.page = .attachments
         while model.galleryItems == nil { try? await Task.sleep(for: .milliseconds(10)) }
         var s = watch.summary()
