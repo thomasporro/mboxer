@@ -12,6 +12,7 @@ BIN="$(swift build -c "$CONFIG" --show-bin-path)/Mboxer"
 APP=.build/snap-$CONFIG/Mboxer.app
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 vtool -set-build-version macos 14.0 "$(xcrun --sdk macosx --show-sdk-version)" -replace -output "$APP/Contents/MacOS/Mboxer" "$BIN"
+mkdir -p "$APP/Contents/Frameworks" && ditto "$(dirname "$BIN")/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 cp Resources/Assets.car Resources/AppIcon.icns Resources/AppIconVariants/*.heic "$APP/Contents/Resources/"
 rm -rf "$APP/Contents/Resources/"*.lproj && cp -R Resources/Localization/*.lproj "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<'PLIST'

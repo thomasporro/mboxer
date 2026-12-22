@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) { AppIcon.apply() }   // before the Dock tile shows
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Task { try? await Task.sleep(for: .seconds(2)); Updates.shared.start() }   // after the window is up
         AppAppearance.apply()   // snapshot mode sets its own light and dark later
         if Snapshot.dir == nil {   // once per launch, after the launch open has touched its index
             Task.detached(priority: .background) { try? await Task.sleep(for: .seconds(10)); IndexStore.prune() }
@@ -119,6 +120,7 @@ struct AppCommands: Commands {
     func key(_ id: String) -> KeyboardShortcut? { Shortcuts.shortcut(id, customShortcuts) }
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) { CheckForUpdatesButton() }
         CommandGroup(replacing: .newItem) {
             Button("Open Mailbox…") { workspace.openPanel() }.keyboardShortcut(key("open"))
             Menu("Open Recent") {

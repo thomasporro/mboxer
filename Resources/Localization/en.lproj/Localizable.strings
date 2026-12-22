@@ -407,6 +407,8 @@
 "A theme colours the window and the accent, in light and dark. The app icon colour shows in the Dock and in Finder. Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too." = "A theme colours the window and the accent, in light and dark. The app icon colour shows in the Dock and in Finder. Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too.";
 "Adds Summarise and Ask to conversations, and answers questions in Quick Find (⌘K). It runs on this Mac; your mail never leaves it." = "Adds Summarise and Ask to conversations, and answers questions in Quick Find (⌘K). It runs on this Mac; your mail never leaves it.";
 "App icon" = "App icon";
+"Asks GitHub once a day for a new version, and asks you before installing it. Your mail is never sent." = "Asks GitHub once a day for a new version, and asks you before installing it. Your mail is never sent.";
+"Check for updates automatically" = "Check for updates automatically";
 "Dark" = "Dark";
 "Language" = "Language";
 "Light" = "Light";
@@ -583,6 +585,9 @@
 "Paper" = "Paper";
 "Rose" = "Rose";
 "Solarized" = "Solarized";
+
+/* Updates.swift */
+"Check for Updates…" = "Check for Updates…";
 
 /* WelcomeView.swift */
 "An .mbox file, an Apple Mail export or a folder of mailboxes" = "An .mbox file, an Apple Mail export or a folder of mailboxes";
