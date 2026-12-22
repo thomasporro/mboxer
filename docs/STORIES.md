@@ -1969,6 +1969,16 @@ Status: todo (blocked: Shortcuts lists an app's intents from the Metadata.appint
   writes none, so intents would compile but never show. Needs that step added to build.sh, or an Xcode project for
   the app target. Meanwhile Shortcuts' "Run Shell Script" can call `mbox search …`.)
 
+### S-156 Get new versions from inside the app
+As the user, I am told when a new version is out and install it without downloading a DMG.
+Screens: Mboxer menu, Settings › General, Sparkle's own windows
+Acceptance:
+- [manual] No update request before the user agrees; Sparkle asks once, on the second launch.
+- [manual] "Check for Updates…" finds a newer signed release, installs it and reopens Mboxer.
+- [manual] An update signed with another key is refused.
+- [snap] Settings › General has "Check for updates automatically"; it is off and disabled in builds without a key.
+Status: in progress (needs a first release that carries it)
+
 ## Later
 - Local tags and notes in a file beside the mailbox: three leaders have them, but they change the read-only brief; waiting on the user.
 - Wildcards and searching any header: few people ask for them.

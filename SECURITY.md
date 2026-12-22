@@ -4,7 +4,7 @@ Mboxer is designed to inspect untrusted, archived email safely and locally:
 
 - **Read-only**: your `.mbox`, `.zip`, `.tgz`, Apple Mail, and Thunderbird files are never modified.
 - **Offline by default**: HTML scripts are blocked, remote images are blocked unless you explicitly load them, sender avatars and online DKIM/DMARC DNS re-checks are off by default, and on-device Apple Intelligence summaries run locally on your Mac.
-- **No telemetry**: the only optional outbound network calls are user-initiated (remote images, sender avatars, online DKIM checks, or fetching the GitHub star count in Settings › About).
+- **No telemetry**: the only optional outbound network calls are user-initiated (remote images, sender avatars, online DKIM checks, checking GitHub for a new version, or fetching the GitHub star count in Settings › About). Mboxer asks once whether to check for updates automatically and makes no update request before you say yes. Updates are verified against a signing key built into the app, and you confirm each install.
 
 ## Reporting a Vulnerability
 

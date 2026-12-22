@@ -591,3 +591,6 @@
 "You Write To" = "A chi scrivi";
 "Show Statistics" = "Mostra statistiche";
 "Show who and what these emails come from (⇧⌘S)" = "Mostra da chi e da cosa arrivano queste email (⇧⌘S)";
+"Asks GitHub once a day for a new version, and asks you before installing it. Your mail is never sent." = "Chiede a GitHub una volta al giorno se c'è una nuova versione, e chiede a te prima di installarla. La tua posta non viene mai inviata.";
+"Check for Updates…" = "Verifica aggiornamenti…";
+"Check for updates automatically" = "Verifica automaticamente gli aggiornamenti";
