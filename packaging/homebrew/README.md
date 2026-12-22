@@ -21,12 +21,8 @@ the tap as untrusted, run `brew trust thomasporro/tap` once.
 
 ## Release a version
 
-```sh
-git tag v1.0.0 && git push origin v1.0.0
-```
-
-`.github/workflows/release.yml` then tests, builds `Mboxer.dmg` with `VERSION=1.0.0 ./build.sh`, attaches the dmg, its
-SHA-256 and a filled-in `mboxer.rb` to the GitHub release, and, with `TAP_DEPLOY_KEY`, commits that cask to the tap.
+Merge to `main` (CONTRIBUTING.md › Releases). `.github/workflows/release.yml` then tests, builds `Mboxer.dmg`, attaches the
+dmg, its SHA-256, the update feed and a filled-in `mboxer.rb` to the GitHub release, and, with `TAP_DEPLOY_KEY`, commits that cask to the tap.
 
 By hand instead: `VERSION=1.0.0 ./build.sh`, upload `dist/Mboxer.dmg` to a release named `v1.0.0`, then set `version` and
 `sha256` (`shasum -a 256 dist/Mboxer.dmg`) in the tap's `Casks/mboxer.rb`.

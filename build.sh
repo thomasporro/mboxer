@@ -4,7 +4,8 @@
 # (README › Install says how to open it the first time). VERSION=1.0.0 ./build.sh sets the version.
 set -eu
 cd "$(dirname "$0")"
-VERSION="${VERSION:-1.0.0}"
+# The next release, unless it is out already (scripts/next-version.sh). Raise it here to start 1.2 or 2.0.
+VERSION="${VERSION:-1.1.0}"
 # Public half of the key that signs updates (CONTRIBUTING.md › Releases). Empty builds an app without updates.
 SPARKLE_PUBLIC_KEY="${SPARKLE_PUBLIC_KEY-72lOLZ/LUdaR3GBttAOznhhW9fNPAM0znLNOavrvb/k=}"
 # Build number YYMMDDBB: the day of HEAD's commit (UTC) and its place among that day's commits, so a commit always
