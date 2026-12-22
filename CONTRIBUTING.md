@@ -69,4 +69,8 @@ new lines to your file; delete the ones it reports as no longer used.
 ## Releases
 
 A tag `v<version>` runs `.github/workflows/release.yml`, which builds the unsigned (ad-hoc signed) `Mboxer.dmg` and
-attaches it to a GitHub release. `packaging/homebrew/README.md` says how to update the Homebrew cask.
+attaches it to a GitHub release with `appcast.xml`, the feed installed copies read to find the update. `packaging/homebrew/README.md` says how to update the Homebrew cask.
+
+Updates are signed with an EdDSA key. `build.sh` holds the public half (`SPARKLE_PUBLIC_KEY`); the private half is the
+`SPARKLE_PRIVATE_KEY` repository secret, with a backup outside GitHub. Never lose or change it: installed copies accept
+only updates signed with it, and without a Developer ID there is no way to move them to a new key.

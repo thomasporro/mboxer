@@ -1,13 +1,14 @@
 import MboxCore
 import SwiftUI
 
-// Settings › General (language, Apple Intelligence, Spotlight) and Settings › Appearance.
+// Settings › General (language, Apple Intelligence, Spotlight, updates) and Settings › Appearance.
 
 struct GeneralSettings: View {
     @State private var language = AppLanguage.chosen
     @State private var launchLanguage = AppLanguage.chosen
     @AppStorage(Summarise.key) private var useAI = true
     @AppStorage(SpotlightIndexer.enabledKey) private var showInSpotlight = true
+    @ObservedObject private var updates = Updates.shared
 
     var body: some View {
         Form {
@@ -42,6 +43,16 @@ struct GeneralSettings: View {
                 Text(showInSpotlight
                      ? "Subjects, senders and dates of the mailboxes you open can be found with Spotlight on this Mac. Message text is not added."
                      : "Turning this on adds each mailbox to Spotlight the next time you open it.")
+                    .settingsFooter()
+            }
+            Section {
+                Toggle(isOn: Binding(get: { updates.automatic }, set: { updates.setAutomatic($0) })) {
+                    SettingLabel("Check for updates automatically", "arrow.triangle.2.circlepath", .green)
+                }
+                .disabled(!updates.available)
+                .settingHighlight("updates")
+            } footer: {
+                Text("Asks GitHub once a day for a new version, and asks you before installing it. Your mail is never sent.")
                     .settingsFooter()
             }
         }
