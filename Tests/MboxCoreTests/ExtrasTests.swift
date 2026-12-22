@@ -308,6 +308,21 @@ import Testing
     } } }
 }
 
+/// `inOrder` keeps ties in file order and treats texts the comparator calls equal alike, as `sorted(using:)` does.
+@Test func inOrderMatchesStandardSort() {
+    let names = ["anna", "Anna", "Ànna", "zoe", "", "file 10", "file 9", "anna"]
+    let ms = (0 ..< 200).map { i in
+        MessageMeta(id: i, offset: 0, length: 0, date: i % 7 == 0 ? nil : Date(timeIntervalSince1970: Double(i * 37 % 11)), from: "",
+                    subject: names[i * 5 % 8], labels: [], failed: false, sender: names[i * 3 % 8])
+    }
+    for order in [SortOrder.forward, .reverse] {
+        for by in [KeyPathComparator(\MessageMeta.sortDate, order: order), KeyPathComparator(\.sender, order: order),
+                   KeyPathComparator(\.subject, order: order), KeyPathComparator(\.length, order: order)] {
+            #expect(ms.inOrder([by]) == ms.sorted(using: by))
+        }
+    }
+}
+
 /// The byte search finds what `memmem` finds, at both ends and when the rare byte repeats.
 @Test func findMatchesMemmem() {
     for (needle, rare) in [("\nFrom ", 5), (">From ", 0), ("--b", 0)] {

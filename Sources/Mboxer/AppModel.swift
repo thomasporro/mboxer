@@ -329,14 +329,30 @@ final class AppModel {
                 let (idx, cached) = try IndexStore.loadOrBuild(f, progress: { p, n in
                     Task { @MainActor in if let self, self.openFlag === flag { self.progress = p; self.indexingFound = n } }
                 }, isCancelled: { flag.cancelled })
+                async let sorted = idx.messages.inOrder(order)   // beside the folding, which leaves cores free at its end
+                async let counts = OpenCounts(idx.messages)
                 let fields = SearchFields.all(idx.messages)
                 let recorded = RecordedStates(fields)
-                let sorted = idx.messages.sorted(using: order)
+                let (rows, tallies) = await (sorted, counts)
                 let secs = Date().timeIntervalSince(t0)
-                await self?.finishOpen(f, idx, opened: url, name: name, source: source, recorded: recorded, sorted: sorted, order: order, fields: fields, info: cached ? String(localized: "Index loaded from cache") : String(localized: "Indexed in \(secs.formatted(.number.precision(.fractionLength(1)))) s"), flag)
+                await self?.finishOpen(f, idx, opened: url, name: name, source: source, recorded: recorded, sorted: rows, order: order, fields: fields, counts: tallies, info: cached ? String(localized: "Index loaded from cache") : String(localized: "Indexed in \(secs.formatted(.number.precision(.fractionLength(1)))) s"), flag)
             } catch {
                 await self?.fail(error.localizedDescription, flag)
             }
+        }
+    }
+
+    /// What the sidebar and conversations need of every message, counted off the main thread before the list shows.
+    private struct OpenCounts: Sendable {
+        let threads: [String: [Int]], years: [(year: Int, count: Int)], labels: [LabelCount]
+
+        init(_ ms: [MessageMeta]) {
+            threads = Dictionary(grouping: ms.map(\.id), by: { ms[$0].thread })
+            years = MessageFilter.yearCounts(ms)
+            var counts: [String: Int] = [:]
+            for m in ms { for l in m.labels { counts[l, default: 0] += 1 } }
+            labels = counts.map { LabelCount(name: $0.key, count: $0.value) }
+                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
     }
 
@@ -348,14 +364,14 @@ final class AppModel {
     }
 
     private func finishOpen(_ f: MboxFile, _ idx: MboxIndex, opened: URL, name: String, source: MailboxSource, recorded: RecordedStates, sorted: [MessageMeta], order: [KeyPathComparator<MessageMeta>],
-                            fields: [SearchFields], info: String, _ flag: CancelFlag) {
+                            fields: [SearchFields], counts: OpenCounts, info: String, _ flag: CancelFlag) {
         guard openFlag === flag, !flag.cancelled else { return }   // superseded by a newer open or close
         guard !idx.messages.isEmpty else {
             return fail(String(localized: "“\(opened.lastPathComponent)” contains no messages. Choose an .mbox file, such as one from Google Takeout."), flag)
         }
         openFlag = nil
         byID = idx.messages
-        threadIDs = Dictionary(grouping: idx.messages.map(\.id), by: { idx.messages[$0].thread })
+        threadIDs = counts.threads
         self.fields = fields
         let all = idx.messages
         Task { [weak self] in   // ~0.3 s on 21k messages: after the list shows, so opening doesn't wait for it
@@ -375,13 +391,10 @@ final class AppModel {
                 if self.searchText.localizedCaseInsensitiveContains("person:") { self.refilter() }   // typed before People was ready
             }
         }
-        messages = order == sortOrder ? sorted : idx.messages.sorted(using: sortOrder)   // re-sort only if changed meanwhile
+        messages = order == sortOrder ? sorted : idx.messages.inOrder(sortOrder)   // re-sort only if changed meanwhile
         failedCount = idx.failedCount
-        var counts: [String: Int] = [:]
-        for m in idx.messages { for l in m.labels { counts[l, default: 0] += 1 } }
-        yearCounts = MessageFilter.yearCounts(idx.messages)
-        labelCounts = counts.map { LabelCount(name: $0.key, count: $0.value) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        yearCounts = counts.years
+        labelCounts = counts.labels
         self.info = info
         file = f
         self.source = source
@@ -481,7 +494,7 @@ final class AppModel {
         sortTask?.cancel()
         let order = sortOrder, rows = messages
         sortTask = Task { [weak self] in
-            let sorted = await Task.detached(priority: .userInitiated) { rows.sorted(using: order) }.value
+            let sorted = await Task.detached(priority: .userInitiated) { rows.inOrder(order) }.value
             guard let self, !Task.isCancelled, self.sortOrder == order else { return }
             self.messages = sorted
             self.refilter()
