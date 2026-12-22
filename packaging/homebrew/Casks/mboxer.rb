@@ -14,6 +14,7 @@ cask "mboxer" do
     strategy :github_latest
   end
 
+  auto_updates true
   depends_on macos: :sonoma
 
   app "Mboxer.app"
@@ -27,6 +28,7 @@ cask "mboxer" do
   zap trash: [
     "~/Library/Application Support/Mboxer",
     "~/Library/Caches/local.mboxer",
+    "~/Library/HTTPStorages/local.mboxer",
     "~/Library/Preferences/local.mboxer.plist",
     "~/Library/Saved Application State/local.mboxer.savedState",
   ]

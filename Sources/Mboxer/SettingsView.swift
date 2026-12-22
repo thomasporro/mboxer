@@ -47,6 +47,7 @@ private struct SettingsPage: Identifiable {
             Setting(id: "language", title: "Language", also: ["Language", "Translation", "Italian", "Italiano", "English", "Lingua"]),
             Setting(id: "appleIntelligence", title: "Use Apple Intelligence", also: ["AI", "Summarise", "Ask", "Quick Find"]),
             Setting(id: "spotlight", title: "Show emails in Spotlight", also: ["Search", "Index"]),
+            Setting(id: "updates", title: "Check for updates automatically", also: ["Update", "Upgrade", "Version", "GitHub"]),
         ]),
         SettingsPage(id: "appearance", title: "Appearance", symbol: "circle.lefthalf.filled", color: .blue, settings: [
             Setting(id: "lightDark", title: "Appearance", also: ["Light", "Dark", "System", "Theme"]),

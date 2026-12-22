@@ -56,6 +56,10 @@ Download `Mboxer.dmg` from [Releases](https://github.com/thomasporro/mboxer/rele
 > ```
 > If macOS still blocks it, open **System Settings › Privacy & Security** and click **Open Anyway**.
 
+### Updates
+
+Mboxer asks once whether to check GitHub for new versions; change it in **Settings › General**, or choose **Mboxer › Check for Updates…**. Version 1.0.0 has no updater: install the next version by hand or with `brew upgrade --cask mboxer`.
+
 ---
 
 ## Tour
