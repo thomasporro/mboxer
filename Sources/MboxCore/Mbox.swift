@@ -49,7 +49,10 @@ public final class MboxFile: @unchecked Sendable {
 }
 
 func unescapeFromLines(_ d: Data) -> Data {
-    guard d.range(of: Data(">From ".utf8)) != nil else { return d }
+    let quoted = d.withUnsafeBytes { raw in
+        raw.bindMemory(to: UInt8.self).baseAddress.flatMap { find(Array(">From ".utf8), rare: 0, $0, 0, raw.count) } != nil
+    }
+    guard quoted else { return d }
     let b = [UInt8](d)
     var out = Data(capacity: b.count)
     var lineStart = true
@@ -74,6 +77,19 @@ func unescapeFromLines(_ d: Data) -> Data {
 
 func offset(_ base: BytePtr, _ p: UnsafeMutableRawPointer) -> Int {
     UnsafeRawPointer(base).distance(to: UnsafeRawPointer(p))
+}
+
+/// First `needle` in [from, end), or nil. `rare` is the index of a needle byte that base64 never holds (">", "-", space):
+/// `memchr` for it passes over attachments, most of a mailbox, about 10x faster than `memmem`.
+func find(_ needle: [UInt8], rare: Int, _ p: BytePtr, _ from: Int, _ end: Int) -> Int? {
+    var i = from + rare
+    while i < end, let hit = memchr(p + i, Int32(needle[rare]), end - i) {
+        let at = offset(p, hit) - rare
+        guard at + needle.count <= end else { return nil }
+        if memcmp(p + at, needle, needle.count) == 0 { return at }
+        i = at + rare + 1
+    }
+    return nil
 }
 
 /// Finds the blank line ending a header block in [start, end). Returns (headerEnd, bodyStart).
@@ -128,8 +144,8 @@ public enum MboxScanner {
                     DispatchQueue.concurrentPerform(iterations: count) { k in
                         let a = (group + k) * slice, e = min(n, a + slice)
                         var hits: [Int] = [], pos = a
-                        while pos < e, let hit = memmem(p + pos, min(n, e + needle.count - 1) - pos, needle, needle.count) {
-                            let at = offset(p, hit) + 1
+                        while pos < e, let hit = find(needle, rare: 5, p, pos, min(n, e + needle.count - 1)) {
+                            let at = hit + 1
                             if isFromLine(p, at, n) { hits.append(at) }
                             pos = at
                         }
@@ -211,14 +227,21 @@ public enum MboxScanner {
     /// File names from every filename= / filename*= parameter in the message, and from Content-Type name= / name*= when a
     /// part has no filename (S-063); inline images (a Content-ID and no "attachment") are left out, as the reader shows them.
     static func attachmentNames(_ p: BytePtr, _ start: Int, _ end: Int) -> [String] {
-        // One pass for "name" (S-144); a hit after "[Ff]ile" is a filename. Filenames still come before name= values.
+        // One pass (S-144) over "=", which base64 holds only at its end, for "name=", "name*=" and "name*0*=" before it.
+        // "name" after "[Ff]ile" is a filename. Filenames still come before name= values.
         var files: [String] = [], names: [String] = []
         func add(_ v: String, _ list: inout [String]) { if !v.isEmpty, !list.contains(v) { list.append(v) } }
-        let needle = Array("name".utf8)
-        var pos = start
-        while pos < end, files.count < 50, let hit = memmem(p + pos, end - pos, needle, needle.count) {
-            let at = offset(p, hit)
-            pos = at + needle.count
+        func isName(_ i: Int) -> Bool { i >= start && p[i] == 110 && p[i + 1] == 97 && p[i + 2] == 109 && p[i + 3] == 101 }
+        var next = start
+        while next < end, files.count < 50, let hit = memchr(p + next, 61, end - next) {
+            let equals = offset(p, hit)
+            next = equals + 1
+            var pos = equals   // just after "name"
+            if !isName(pos - 4) {
+                repeat { pos -= 1 } while pos > start && equals - pos < 8 && p[pos] != 61 && p[pos] != 10 && !(p[pos] == 42 && isName(pos - 4))
+                guard pos > start, p[pos] == 42, isName(pos - 4) else { continue }
+            }
+            let at = pos - 4
             if at - 3 > start, p[at - 3] == 105, p[at - 2] == 108, p[at - 1] == 101, p[at - 4] | 0x20 == UInt8(ascii: "f") {
                 if let v = paramValue(p, pos, start, end, key: "filename") { add(v, &files) }
                 continue

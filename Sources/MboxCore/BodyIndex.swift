@@ -164,7 +164,48 @@ public final class BodyIndex: @unchecked Sendable {
 
 extension MboxSearch {
     /// Folded (case, accents, width) with whitespace runs collapsed to one space.
+    /// ASCII words are folded byte by byte (most mail text); only runs of words with other letters pay for `fold`.
     public static func normalize(_ s: String) -> String {
+        func isSpace(_ c: UInt8) -> Bool { c == 32 || (c >= 9 && c <= 13) }
+        var s = s
+        return s.withUTF8 { b in
+            var out: [UInt8] = []
+            out.reserveCapacity(b.count)
+            func wordEnd(_ from: Int) -> (end: Int, ascii: Bool) {
+                var j = from, high: UInt8 = 0
+                while j < b.count, !isSpace(b[j]) { high |= b[j]; j += 1 }
+                return (j, high < 128)
+            }
+            var i = 0
+            while i < b.count {
+                if isSpace(b[i]) { i += 1; continue }
+                var (end, ascii) = wordEnd(i)
+                if ascii {
+                    if !out.isEmpty { out.append(32) }
+                    for c in b[i ..< end] { out.append(c >= 65 && c <= 90 ? c | 32 : c) }
+                } else {
+                    // Up to the next ASCII word, with the space before: a combining mark after a space belongs to it.
+                    while end < b.count {
+                        var next = end
+                        while next < b.count, isSpace(b[next]) { next += 1 }
+                        let word = wordEnd(next)
+                        if word.ascii { break }
+                        end = word.end
+                    }
+                    let text = normalizeAny(String(decoding: b[max(0, i - 1) ..< end], as: UTF8.self))
+                    if !text.isEmpty {
+                        if !out.isEmpty { out.append(32) }
+                        out.append(contentsOf: text.utf8)
+                    }
+                }
+                i = end
+            }
+            return String(decoding: out, as: UTF8.self)
+        }
+    }
+
+    /// `normalize` for any script, one Character at a time.
+    static func normalizeAny(_ s: String) -> String {
         fold(s).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
 }
@@ -189,14 +230,19 @@ extension MIME {
 
     /// Name and address of each entry ("A <a@x>, d@x" -> [("A", "a@x"), ("", "d@x")]).
     public static func addresses(_ list: String) -> [(name: String, address: String)] {
-        var items: [String] = [], cur = "", quoted = false, angle = false
-        for ch in list {
-            if ch == "\"" { quoted.toggle() }
-            if ch == "<" && !quoted { angle = true }
-            if ch == ">" && !quoted { angle = false }
-            if ch == "," && !quoted && !angle { items.append(cur); cur = "" } else { cur.append(ch) }
+        var items: [Substring] = [], start = list.startIndex, quoted = false, angle = false
+        for i in list.utf8.indices {   // bytes, not Characters: runs for every header when a mailbox opens
+            switch list.utf8[i] {
+            case UInt8(ascii: "\""): quoted.toggle()
+            case UInt8(ascii: "<") where !quoted: angle = true
+            case UInt8(ascii: ">") where !quoted: angle = false
+            case UInt8(ascii: ",") where !quoted && !angle:
+                items.append(list[start ..< i])
+                start = list.utf8.index(after: i)
+            default: break
+            }
         }
-        items.append(cur)
+        items.append(list[start...])
         return items.compactMap { item in
             let t = item.trimmingCharacters(in: .whitespacesAndNewlines)
             if t.isEmpty { return nil }
