@@ -325,7 +325,8 @@ public enum MIME {
 
     public static func qp(_ d: Data, header: Bool = false) -> Data {
         let b = [UInt8](d)
-        var out = Data(capacity: b.count)
+        var out: [UInt8] = []   // appending byte by byte to Data is several times slower
+        out.reserveCapacity(b.count)
         var i = 0
         while i < b.count {
             let c = b[i]
@@ -341,7 +342,7 @@ public enum MIME {
             }
             i += 1
         }
-        return out
+        return Data(out)
     }
 
     public static func base64(_ d: Data) -> Data {
@@ -407,8 +408,7 @@ public enum MIME {
             var result: [Data] = []
             var pos = 0
             var partStart: Int?
-            while pos < n, let hit = memmem(p + pos, n - pos, delim, delim.count) {
-                let at = offset(p, hit)
+            while pos < n, let at = find(delim, rare: 0, p, pos, n) {
                 pos = at + delim.count
                 let next: UInt8 = pos < n ? p[pos] : 10
                 guard at == 0 || p[at - 1] == 10, [45, 13, 10, 32, 9].contains(next) else { continue }
