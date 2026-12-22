@@ -88,8 +88,9 @@ if args.contains("--bench") {
     let rescanned = time("scan (no cache)") { MboxScanner.scan(f.data) }
     print("rescan equals saved index: \(rescanned == ms)")
     let fields = time("search fields") { SearchFields.all(ms) }
-    let sorted = time("sort by date") { ms.sorted(using: KeyPathComparator(\MessageMeta.sortDate, order: .reverse)) }
-    _ = time("sort by sender") { ms.sorted(using: KeyPathComparator(\MessageMeta.sender)) }
+    let sorted = time("sort by date") { ms.inOrder([KeyPathComparator(\MessageMeta.sortDate, order: .reverse)]) }
+    _ = time("sort by sender") { ms.inOrder([KeyPathComparator(\MessageMeta.sender)]) }
+    print("sorts equal the standard sort: \([KeyPathComparator(\MessageMeta.sortDate, order: .reverse), KeyPathComparator(\.sender)].allSatisfy { ms.inOrder([$0]) == ms.sorted(using: $0) })")
     _ = time("filter 'fattura'") { MessageFilter.rows(sorted, query: SearchQuery("fattura"), label: "", hits: [:], fields: fields, oneRowPerThread: false) }
     _ = time("filter conversations") { MessageFilter.rows(sorted, query: SearchQuery(""), label: "", hits: [:], fields: fields, oneRowPerThread: true) }
     _ = time("top senders") { MessageFilter.topSenders(sorted) }

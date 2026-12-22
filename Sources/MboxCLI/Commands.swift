@@ -108,7 +108,7 @@ enum Commands {
         switch key ?? "new" {
         case "new": return ms.sorted { ($0.sortDate, $0.id) > ($1.sortDate, $1.id) }
         case "old": return ms.sorted { ($0.sortDate, $0.id) < ($1.sortDate, $1.id) }
-        case "from": return ms.sorted(using: KeyPathComparator(\MessageMeta.sender))
+        case "from": return ms.inOrder([KeyPathComparator(\MessageMeta.sender)])
         case "subject": return ms.sorted(using: KeyPathComparator(\MessageMeta.subject))
         case "size": return ms.sorted { ($0.length, $0.id) > ($1.length, $1.id) }
         case let k: throw CLIError.usage("--sort is new, old, from, subject or size, not \"\(k)\"")
