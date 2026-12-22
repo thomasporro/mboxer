@@ -68,7 +68,9 @@ new lines to your file; delete the ones it reports as no longer used.
 
 ## Releases
 
-A tag `v<version>` runs `.github/workflows/release.yml`, which builds the unsigned (ad-hoc signed) `Mboxer.dmg` and
+Work lands on `develop`; merging `develop` into `main` releases it. The version is the last one with its patch number
+raised (1.1.0, 1.1.1, …). For a bigger step, raise `VERSION` in `build.sh` in the same merge. Merges that only touch
+documentation release nothing. `.github/workflows/release.yml` builds the unsigned (ad-hoc signed) `Mboxer.dmg` and
 attaches it to a GitHub release with `appcast.xml`, the feed installed copies read to find the update. `packaging/homebrew/README.md` says how to update the Homebrew cask.
 
 Updates are signed with an EdDSA key. `build.sh` holds the public half (`SPARKLE_PUBLIC_KEY`); the private half is the
