@@ -241,3 +241,29 @@ Both at utility priority, as the app runs it (the bench's in-process default run
 The helper's first Vision call compiles the text model for the Neural Engine (`e5rt_e5_compiler_compile`): 0–27 s per
 run depending on the system cache; in the app that was paid once per launch. Seen once: two readers at once (a test and
 this bench) hung Vision on a semaphore; the app restarts a helper silent for 5 minutes, resuming where it stopped.
+
+## Full sweep 2026-12-22 (3.9 GB mailbox, release, M4 Pro)
+Old and new builds run in turn on a Mac in normal use (Teams, browser), so times swing with load; ranges are all runs.
+Every index file (`.index`, `.body`, `.atts`) is byte-identical between the two builds.
+
+| Measure | Before | After | Budget |
+| --- | --- | --- | --- |
+| List shown, truly cold | 6.3–11.4 s | 4.1–6.7 s | 5 s: met when the Mac is quiet |
+| Message and attachment text searchable, from a cold open | 20.2–45.5 s | 9.8–25.9 s | — |
+| Message text index alone (`mboxcheck --body-index`) | 7.8–8.3 s | 2.5–3.9 s | — |
+| List shown, cached (last runs, one after the other) | 0.32–0.48 s | 0.27 s | 0.25 s (S-111): just over |
+| First layout after the list shows | 145–274 ms in some runs | 146 ms in some runs | 100 ms: **over**, AppKit's (S-111) |
+| Header folding / sort by date / sort by sender | 164–288 / 86–105 / 346–410 ms | 62–77 / 3–4 / 17–18 ms | — |
+| `mbox search fattura` | 0.30–0.61 s, 1.5 s CPU | 0.21–0.41 s, 0.65 s CPU | — |
+| Parse the 20 largest emails for display (479 MB) | 1.9–2.1 s | 1.3 s | — |
+| Quick Find, 10 words | median 41 ms, max 244 ms | median 33 ms, max 153 ms | 300 ms: met |
+| Typing "fattura": results / worst stall | 195–206 / 36 ms | 178–191 / 35 ms | 300 / 100 ms: met |
+| Memory peak, cold | 461–521 MB | 555 MB | within the 423–590 MB seen across runs: not improved |
+
+What was slow: `Data.range(of: ">From ")` on every message was half of indexing; then `memmem` was 90 % of the rest. `find`
+runs `memchr` for a byte base64 never holds, so attachments (most of the file) are passed over. `MboxSearch.normalize` folds
+ASCII words itself and sends only other words through ICU.
+Tried and dropped: batches of 512, 1,024 and 2,048 messages (no faster in the app); sorting subjects by rank (2x faster, but
+localized comparison contradicts itself on a few subjects, and 30 rows changed place).
+Checked, nothing to win: unpacking a Takeout .zip (240–320 MB/s, 85 % inside Apple's single-stream decoder); no timers when idle.
+`swift build --product Mboxer` leaves `mboxcheck` and `mbox` old: run `swift build -c release` before comparing them.
