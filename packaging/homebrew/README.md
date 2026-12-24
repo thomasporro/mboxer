@@ -14,9 +14,9 @@ the tap as untrusted, run `brew trust thomasporro/tap` once.
 
 - Public repository [`thomasporro/homebrew-tap`](https://github.com/thomasporro/homebrew-tap) (the `homebrew-` prefix is what
   `brew tap` looks for). Each release commits `Casks/mboxer.rb` there.
-- It has a write deploy key, "mboxer release workflow"; the private half is this repository's `TAP_DEPLOY_KEY` secret.
+- It has a write deploy key, "mboxer release environment"; the private half is the `TAP_DEPLOY_KEY` secret of this repository's `release` environment.
   To replace it: `ssh-keygen -t ed25519 -N "" -f k`, `gh repo deploy-key add k.pub --repo thomasporro/homebrew-tap
-  --allow-write`, `gh secret set TAP_DEPLOY_KEY < k`, delete the old key, then `k` and `k.pub`. Without the secret,
+  --allow-write`, `gh secret set TAP_DEPLOY_KEY --env release < k`, delete the old key, then `k` and `k.pub`. Without the secret,
   releases still work; you copy the cask by hand.
 
 ## Release a version
