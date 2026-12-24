@@ -74,5 +74,5 @@ documentation release nothing. `.github/workflows/release.yml` builds the unsign
 attaches it to a GitHub release with `appcast.xml`, the feed installed copies read to find the update. `packaging/homebrew/README.md` says how to update the Homebrew cask.
 
 Updates are signed with an EdDSA key. `build.sh` holds the public half (`SPARKLE_PUBLIC_KEY`); the private half is the
-`SPARKLE_PRIVATE_KEY` repository secret, with a backup outside GitHub. Never lose or change it: installed copies accept
+`SPARKLE_PRIVATE_KEY` secret of the `release` environment (only `main` and `v*` tags can use it), with a backup outside GitHub. Never lose or change it: installed copies accept
 only updates signed with it, and without a Developer ID there is no way to move them to a new key.
