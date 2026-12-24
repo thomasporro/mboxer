@@ -22,6 +22,8 @@ permissions:
 jobs:
   release:
     runs-on: xcode-27
+    # Holds both keys and only admits main and v* tags. A dry run from another branch goes without it, so without keys.
+    environment: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
     env:
       PUBLISH: ${{ github.event_name == 'push' }}   # false: dry run
       # Private half of a write deploy key on thomasporro/homebrew-tap (packaging/homebrew/README.md).
