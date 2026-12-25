@@ -197,6 +197,7 @@ import Testing
     ]
     let items = SpotlightItems.items(path: "/m/My mail.mbox", mailbox: "My mail", ms)
     #expect(items.count == 1)   // unreadable and deleted left out
+    #expect(items[0].expirationDate == .distantFuture)
     let a = items[0].attributeSet
     #expect(a.title == "Quote" && a.authorNames == ["Anna"] && a.authorEmailAddresses == ["anna@x.it"] && a.recipientNames == ["Bo"])
     #expect(items[0].domainIdentifier == "/m/My mail.mbox")
