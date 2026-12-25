@@ -229,6 +229,11 @@ import Testing
 
 /// Tests/TestEnvironment: running the tests must not touch the user's indexes.
 @Test func testsIndexIntoThisCheckout() {
-    let build = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../.build").standardizedFileURL.path
-    #expect(ProcessInfo.processInfo.environment["MBOXER_INDEX_DIR"] != nil || IndexStore.directory.standardizedFileURL.path.hasPrefix(build + "/"))
+    // /tmp and /private/tmp are one folder; Foundation drops "/private" only from paths that exist.
+    func plain(_ url: URL) -> String {
+        let path = url.standardizedFileURL.path
+        return path.hasPrefix("/private/") ? String(path.dropFirst("/private".count)) : path
+    }
+    let build = plain(URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../.build"))
+    #expect(ProcessInfo.processInfo.environment["MBOXER_INDEX_DIR"] != nil || plain(IndexStore.directory).hasPrefix(build + "/"))
 }
