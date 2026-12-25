@@ -241,7 +241,7 @@ Requires **Xcode 27.1 or later** (Xcode 26.6 does not compile it), and `python3`
 ```sh
 ./build.sh                                          # -> dist/Mboxer.app (universal) and dist/Mboxer.dmg
 swift test                                          # unit tests (MboxCore and MboxCLI)
-scripts/snap.sh                                     # light & dark window snapshots to /tmp/Mboxer-shots
+scripts/snap.sh                                     # light & dark window snapshots to .build/shots
 tools/grid-lint.sh                                  # verify 4 pt spacing grid
 tools/strings.sh                                    # check localization completeness
 swift run -c release mboxcheck <file.mbox> --labels # fast CLI check: counts only, no bodies
