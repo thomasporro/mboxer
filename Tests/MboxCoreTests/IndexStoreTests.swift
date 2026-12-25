@@ -142,11 +142,16 @@ import Testing
     try make("aaa.index", daysAgo: 200); try make("aaa.body", daysAgo: 200)   // unused for months: goes
     try make("bbb.index", daysAgo: 200); try make("bbb.body", daysAgo: 1)     // body used yesterday: stays
     try make("ccc.index", daysAgo: 3)
+    try make("people.json", daysAgo: 200); try make("people-unreadable-1.json", daysAgo: 200)   // the user's merges: never
+    try make("ccc.body.1-2.tmp", daysAgo: 2); try make("ccc.body.1-2.tmp.offsets", daysAgo: 2)   // a killed build: goes
+    try make("ccc.atts.3-4.tmp", daysAgo: 0.5)                                                   // may still be running: stays
+    try make("ccc.ocr.partial", daysAgo: 2)                                                      // resumes later: stays
     IndexStore.record("/m/a.mbox", base: "aaa", in: dir)
     IndexStore.record("/m/c.mbox", base: "ccc", in: dir)
     #expect(IndexStore.prune(now: now, in: dir) == 1)
     let left = try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted()
-    #expect(left == ["bbb.body", "bbb.index", "ccc.index", "paths.json"])
+    #expect(left == ["bbb.body", "bbb.index", "ccc.atts.3-4.tmp", "ccc.index", "ccc.ocr.partial", "paths.json",
+                     "people-unreadable-1.json", "people.json"])
     #expect(IndexStore.readManifest(dir) == ["/m/c.mbox": "ccc"])
 }
 
