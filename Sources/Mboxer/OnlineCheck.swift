@@ -10,15 +10,16 @@ enum OnlineCheck {
     struct Outcome: Sendable { let text: String; let tone: String }   // tone: "ok", "warn" or ""
 
     /// One per email for the session; DNS answers are cached per name in `DNS`.
-    @MainActor private static var done: [Int: Outcome] = [:]
+    @MainActor private static var done: [MessageKey: Outcome] = [:]
 
     /// Snapshot page "trust-online": a canned outcome, no network.
-    @MainActor static func seed(_ id: Int, _ o: Outcome) { done[id] = o }
+    @MainActor static func seed(_ meta: MessageMeta, in file: MboxFile, _ o: Outcome) { done[MessageKey(meta, in: file.url)] = o }
 
     @MainActor static func check(_ meta: MessageMeta, in file: MboxFile) async -> Outcome {
-        if let o = done[meta.id] { return o }
+        let key = MessageKey(meta, in: file.url)
+        if let o = done[key] { return o }
         let o = await Task.detached(priority: .userInitiated) { await outcome(file.rawMessage(meta)) }.value
-        done[meta.id] = o
+        done[key] = o
         return o
     }
 
