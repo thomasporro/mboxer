@@ -32,6 +32,7 @@ import Testing
     #expect(text(.failed, .failed, .failed) == "Searched 10 of 10 emails; message text and attachments could not be searched")
     #expect(text(.ready, .failed, .failed) == "Searched 10 of 10 emails; attachments could not be searched")
     #expect(text(.ready, .ready, .building) == "Searched 10 of 10 emails; text in images not yet included")
+}
 
 @Test func theSameIdInTwoMailboxesIsNotTheSameEmail() {
     func meta(offset: Int) -> MessageMeta {
