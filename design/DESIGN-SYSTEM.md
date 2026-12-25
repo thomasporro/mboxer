@@ -9,7 +9,7 @@ unless a theme picks one.
 - Panes sit `Space.sm` from the window edges and from each other; floating bars and pills sit `Space.md` inside a pane.
 - The reader page is HTML: its CSS uses the same steps by hand (12/16 px paddings, 32 px avatars, 24/16 px concentric radii).
   Cards share the floating header's 12 pt inset on both sides; the page uses overlay scrollers, so no gutter.
-- Check: `tools/grid-lint.sh`, and `swift tools/check-layout.swift /tmp/Mboxer-shots/*-layout.json` after `scripts/snap.sh`.
+- Check: `tools/grid-lint.sh`, and `swift tools/check-layout.swift .build/shots/*-layout.json` after `scripts/snap.sh`.
 
 ## Themes (`Sources/Mboxer/Theme.swift`)
 
