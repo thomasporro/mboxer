@@ -4,7 +4,7 @@ import Testing
 
 /// Words in a photo and in a scanned PDF are found; logos are skipped (S-099).
 struct ImageTextTests {
-    /// GitHub's macOS VMs set CI, and Vision reads no text there.
+    /// GitHub's macOS VMs set CI, and Vision throws there.
     static let canReadText = ProcessInfo.processInfo.environment["CI"] == nil
 
     /// Black words on white, drawn as pixels (no text layer), `w` × `h`.
@@ -131,17 +131,19 @@ struct ImageTextTests {
     defer { IndexStore.delete(of: [url]) }
     #expect(idx.messages.count == 40)
 
+    // Vision throws on GitHub's VMs, which rightly ends a build: a stand-in reads there.
+    let read: @Sendable (CGImage) throws -> String? = ImageTextTests.canReadText ? { try MimePart.recognize($0) } : { "WORD \($0.width)" }
     let stop = Flag()
-    let first = try BodyIndex.build(f, idx.messages, kind: .images, progress: { _ in stop.set() }, isCancelled: { stop.isSet })
+    let first = try BodyIndex.build(f, idx.messages, kind: .images, recognize: read, progress: { _ in stop.set() }, isCancelled: { stop.isSet })
     #expect(first == nil)   // stopped after the first 32 messages
     var progress: [Double] = []
-    let done = try #require(try BodyIndex.build(f, idx.messages, kind: .images, progress: { progress.append($0) }))
+    let done = try #require(try BodyIndex.build(f, idx.messages, kind: .images, recognize: read, progress: { progress.append($0) }))
     #expect(progress == [1.0])   // only the last 8 were read this time
     let resumed = (done.data, done.offsets)
     try FileManager.default.removeItem(at: BodyIndex.url(for: f, .images))
-    let fresh = try #require(try BodyIndex.build(f, idx.messages, kind: .images))
+    let fresh = try #require(try BodyIndex.build(f, idx.messages, kind: .images, recognize: read))
     #expect(fresh.data == resumed.0 && fresh.offsets == resumed.1)   // same as reading all 40 in one go
-    if ImageTextTests.canReadText { #expect(!fresh.matches("word").isEmpty) }
+    #expect(!fresh.matches("word").isEmpty)
 }
 
 /// Vision failing is not "no words": nothing is saved for those photos and the next build reads them. A single photo
