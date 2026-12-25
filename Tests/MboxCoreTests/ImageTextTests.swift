@@ -132,7 +132,9 @@ struct ImageTextTests {
     #expect(idx.messages.count == 40)
 
     // Vision throws on GitHub's VMs, which rightly ends a build: a stand-in reads there.
-    let read: @Sendable (CGImage) throws -> String? = ImageTextTests.canReadText ? { try MimePart.recognize($0) } : { "WORD \($0.width)" }
+    let read: @Sendable (CGImage) throws -> String? = { image in
+        ImageTextTests.canReadText ? try MimePart.recognize(image) : "WORD \(image.width)"
+    }
     let stop = Flag()
     let first = try BodyIndex.build(f, idx.messages, kind: .images, recognize: read, progress: { _ in stop.set() }, isCancelled: { stop.isSet })
     #expect(first == nil)   // stopped after the first 32 messages
