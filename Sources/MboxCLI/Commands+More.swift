@@ -98,12 +98,14 @@ extension Commands {
         guard let s = IndexStore.stored().first(where: { $0.path == path || $0.path == URL(fileURLWithPath: path).standardized.path }) else {
             throw CLIError.notFound("no index for \"\(raw)\". Paths: mbox indexes")
         }
-        let unpacked = Archive.isUnpacked(URL(fileURLWithPath: s.path))   // goes with its index
-        let shown = "the index of \(s.path)\(unpacked ? " and that mailbox, unpacked from an archive" : "") (\(Fmt.size(Int(s.bytes))))"
+        let file = URL(fileURLWithPath: s.path), together = IndexStore.deletedTogether(with: file)
+        let copy = IndexStore.isCopy(file)   // Mboxer's copy of the mail goes with its index
+        let what = !copy ? "" : together.count > 1 ? " and all \(together.count) mailboxes unpacked from its archive" : " and that copy of the mail"
+        let shown = "the index of \(s.path)\(what) (\(Fmt.size(Int(copy ? IndexStore.size(of: together) : s.bytes))))"
         guard a.yes else {
             return Output(text: "would delete \(shown). Add --yes to delete it", json: ["deleted": false, "wouldDelete": s.path])
         }
         IndexStore.delete(path: s.path)
-        return Output(text: "deleted \(shown); the \(unpacked ? "archive" : "mailbox itself") is untouched", json: ["deleted": true, "path": s.path])
+        return Output(text: "deleted \(shown); the \(copy ? "original archive or Maildir" : "mailbox itself") is untouched", json: ["deleted": true, "path": s.path])
     }
 }

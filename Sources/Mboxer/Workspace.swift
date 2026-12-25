@@ -78,8 +78,8 @@ final class Workspace {
         let size = ByteCountFormatter.string(fromByteCount: IndexStore.size(of: urls), countStyle: .file)
         let alert = NSAlert()
         alert.messageText = String(localized: "Delete the index of “\(m.displayName)”?")
-        alert.informativeText = urls.contains { Archive.isUnpacked($0) }
-            ? String(localized: "The mailbox closes. Its index and the mailbox unpacked from its archive (\(size)) are removed from this Mac. The archive isn’t touched: without it, this email is gone.")
+        alert.informativeText = m.file.map { IndexStore.isCopy($0.url) } == true
+            ? String(localized: "The mailbox closes. Its index and Mboxer’s copy of the mail (\(size)) are removed from this Mac, with any other mailbox from the same archive. The original archive or Maildir isn’t touched: without it, this email is gone.")
             : String(localized: "The mailbox closes and its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
         alert.addButton(withTitle: String(localized: "Delete Index")).hasDestructiveAction = true
         alert.addButton(withTitle: String(localized: "Cancel"))
@@ -91,11 +91,14 @@ final class Workspace {
     /// Settings › Stored on This Mac (S-130): one mailbox's index by the path it was made from. An open mailbox goes
     /// through `deleteIndex(of:)` (it closes first); a closed one asks here.
     func deleteIndex(path: String, name: String, size: String) {
-        if let m = models.first(where: { $0.file?.url.path == path }) { return deleteIndex(of: m) }
+        let file = URL(fileURLWithPath: path), copy = IndexStore.isCopy(file)
+        let together = IndexStore.deletedTogether(with: file)
+        if let m = models.first(where: { m in together.contains { $0.path == m.file?.url.path } }) { return deleteIndex(of: m) }
+        let size = copy ? ByteCountFormatter.string(fromByteCount: IndexStore.size(of: together), countStyle: .file) : size
         let alert = NSAlert()
         alert.messageText = String(localized: "Delete the index of “\(name)”?")
-        alert.informativeText = Archive.isUnpacked(URL(fileURLWithPath: path))
-            ? String(localized: "Its index and the mailbox unpacked from its archive (\(size)) are removed from this Mac. The archive isn’t touched: without it, this email is gone.")
+        alert.informativeText = copy
+            ? String(localized: "Its index and Mboxer’s copy of the mail (\(size)) are removed from this Mac, with any other mailbox from the same archive. The original archive or Maildir isn’t touched: without it, this email is gone.")
             : String(localized: "Its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
         alert.addButton(withTitle: String(localized: "Delete Index")).hasDestructiveAction = true
         alert.addButton(withTitle: String(localized: "Cancel"))

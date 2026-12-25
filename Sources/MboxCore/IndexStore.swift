@@ -117,15 +117,22 @@ public enum IndexStore {
 
     private static func fileSize(_ u: URL) -> Int64 { Int64((try? u.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
 
-    /// Bytes of a mailbox file this app made (unpacked from an archive, or copied from a Maildir), which goes with its index.
-    private static func copySize(_ file: URL, in dir: URL) -> Int64 {
-        Archive.isUnpacked(file, in: dir) || Maildir.isCopy(file, in: dir) ? fileSize(file) : 0
+    /// Whether this file is Mboxer's own copy of the mail (unpacked from an archive, or made from a Maildir): it goes with
+    /// its index, and may be the last copy.
+    public static func isCopy(_ file: URL, in dir: URL = directory) -> Bool {
+        !Archive.unpackedTogether(with: file, in: dir).isEmpty || Maildir.isCopy(file, in: dir)
+    }
+
+    /// What deleting the index of `file` deletes: that mailbox, or every one from the same archive.
+    public static func deletedTogether(with file: URL, in dir: URL = directory) -> [URL] {
+        let all = Archive.unpackedTogether(with: file, in: dir)
+        return all.isEmpty ? [file] : all
     }
 
     /// Bytes that deleting the indexes of these mailboxes frees (S-089).
     public static func size(of opened: [URL], in dir: URL = directory) -> Int64 {
         bases(of: opened, in: dir).flatMap { files($0, in: dir) }.reduce(0) { $0 + fileSize($1) }
-            + opened.reduce(0) { $0 + copySize(Maildir.savedCopy(of: $1, in: dir) ?? $1, in: dir) }
+            + opened.map { Maildir.savedCopy(of: $0, in: dir) ?? $0 }.filter { isCopy($0, in: dir) }.reduce(0) { $0 + fileSize($1) }
     }
 
     /// Deletes the indexes of these mailboxes; the next open rebuilds them (S-089).
@@ -151,7 +158,8 @@ public enum IndexStore {
     /// Every mailbox with an index here, biggest first. Paths sharing one index (a moved file) count it once each.
     public static func stored(in dir: URL = directory) -> [Stored] {
         readManifest(dir).compactMap { path, base in
-            let bytes = files(base, in: dir).reduce(copySize(URL(fileURLWithPath: path), in: dir)) { $0 + fileSize($1) }
+            let file = URL(fileURLWithPath: path)
+            let bytes = files(base, in: dir).reduce(isCopy(file, in: dir) ? fileSize(file) : 0) { $0 + fileSize($1) }
             return bytes > 0 ? Stored(path: path, bytes: bytes) : nil
         }
         .sorted { ($0.bytes, $1.path) > ($1.bytes, $0.path) }
@@ -159,6 +167,8 @@ public enum IndexStore {
 
     /// Deletes the index made from `path` (unless another path still uses it) and forgets the path; the mailbox stays.
     public static func delete(path: String, in dir: URL = directory) {
+        let together = Archive.unpackedTogether(with: URL(fileURLWithPath: path), in: dir)
+        if together.count > 1 { return delete(of: together, in: dir) }
         var m = readManifest(dir)
         guard let base = m.removeValue(forKey: path) else { return }
         if !m.values.contains(base) { remove(base, in: dir) }

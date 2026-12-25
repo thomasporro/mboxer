@@ -52,8 +52,23 @@ import MboxCore
     let bytes = Int64(try #require(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize))
     #expect(try #require(IndexStore.stored().first { $0.path == file.path }).bytes > bytes)
     #expect(IndexStore.size(of: [file]) > bytes)
-    #expect(mbox("indexes", "rm", file.path).out.contains("and that mailbox, unpacked from an archive"))
+    #expect(mbox("indexes", "rm", file.path).out.contains(" and that copy of the mail"))
     #expect(FileManager.default.fileExists(atPath: file.path))   // only with --yes
-    #expect(mbox("indexes", "rm", file.path, "--yes").out.hasSuffix("the archive is untouched"))
+    #expect(mbox("indexes", "rm", file.path, "--yes").out.hasSuffix("the original archive or Maildir is untouched"))
     #expect(!FileManager.default.fileExists(atPath: file.path) && FileManager.default.fileExists(atPath: archive.path))
+
+    // Mailboxes of one archive go together: said before, and none left behind half deleted.
+    try FileManager.default.copyItem(at: fixtures.appendingPathComponent("inside.mbox"), to: dir.appendingPathComponent("Sent.mbox"))
+    let more = Process()
+    more.executableURL = zip.executableURL
+    more.currentDirectoryURL = dir
+    more.arguments = ["-q", "takeout.zip", "Sent.mbox"]
+    try more.run(); more.waitUntilExit()
+    let folder = try Archive.unpack(archive)
+    let both = ["All mail.mbox", "Sent.mbox"].map { folder.appendingPathComponent($0).resolvingSymlinksInPath().path }
+    for p in both { #expect(CLI.run(["--box", p, "count"], env: [:], prefs: MemoryPrefs(), openURL: { _ in }).code == 0) }
+    #expect(mbox("indexes", "rm", both[1]).out.contains("all 2 mailboxes unpacked from its archive"))
+    #expect(mbox("indexes", "rm", both[1], "--yes").code == 0)
+    #expect(!FileManager.default.fileExists(atPath: folder.path))
+    #expect(IndexStore.stored().allSatisfy { !both.contains($0.path) })
 }
