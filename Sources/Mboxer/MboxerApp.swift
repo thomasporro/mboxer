@@ -23,7 +23,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    func applicationDidBecomeActive(_ notification: Notification) { model.reloadSavedSearches() }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        model.reloadSavedSearches()
+        SpotlightIndexer.removeDeleted()   // `mbox indexes rm` may have run meanwhile
+    }
 
     func applicationWillFinishLaunching(_ notification: Notification) { AppIcon.apply() }   // before the Dock tile shows
 
