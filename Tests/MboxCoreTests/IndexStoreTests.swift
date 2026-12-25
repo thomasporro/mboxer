@@ -226,3 +226,9 @@ import Testing
     #expect(IndexStore.stored(in: dir).map(\.path) == ["/m/b-moved.mbox"])
     #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("aaa.index").path))
 }
+
+/// Tests/TestEnvironment: running the tests must not touch the user's indexes.
+@Test func testsIndexIntoThisCheckout() {
+    let build = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../.build").standardizedFileURL.path
+    #expect(ProcessInfo.processInfo.environment["MBOXER_INDEX_DIR"] != nil || IndexStore.directory.standardizedFileURL.path.hasPrefix(build + "/"))
+}
