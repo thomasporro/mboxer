@@ -99,7 +99,10 @@ extension Prefs {
     }
     var lastPath: String? { value("lastMailboxPath") as? String }
     var savedSearches: [SavedSearch] { SavedSearchStore.decode(value("savedSearches") as? Data) }
-    func setSavedSearches(_ items: [SavedSearch]) { set("savedSearches", SavedSearchStore.encode(items)) }
+    func setSavedSearches(_ items: [SavedSearch]) {
+        if let lost = SavedSearchStore.unreadable(value("savedSearches") as? Data) { set(SavedSearchStore.unreadableKey, lost) }
+        set("savedSearches", SavedSearchStore.encode(items))
+    }
 }
 
 /// One run of a command: which mailbox (opened on first use), preferences and where notes go.
