@@ -404,7 +404,7 @@ public enum Exporter {
     /// cancelled or failed export (`write` returns false or throws) never costs it. Refuses to replace any of `sources`,
     /// or a folder that holds one (an Apple Mail export).
     public static func replacing(_ url: URL, sources: [URL], write: (URL) throws -> Bool) throws -> Bool {
-        let fm = FileManager.default
+        let fm = FileManager.default, url = url.resolvingSymlinksInPath()   // a link stays, and its file is replaced
         func id(_ u: URL) -> NSObject? { (try? u.resolvingSymlinksInPath().resourceValues(forKeys: [.fileResourceIdentifierKey]))?.fileResourceIdentifier as? NSObject }
         if let target = id(url) {
             for source in sources {

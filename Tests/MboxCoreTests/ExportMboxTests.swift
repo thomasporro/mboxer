@@ -86,6 +86,11 @@ private func source(_ dir: URL) throws -> (MboxFile, [MessageMeta]) {
     #expect(try Exporter.replacing(new, sources: [f.url]) { try Exporter.writeMbox(f, metas, to: $0) })
     #expect(MboxScanner.scan(try MboxFile(url: new).data).count == 3)
 
+    let alias = dir.appendingPathComponent("alias.mbox")   // a link to an earlier export
+    try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: new)
+    #expect(try Exporter.replacing(alias, sources: [f.url]) { try Exporter.writeMbox(f, [metas[0]], to: $0) })
+    #expect(MboxScanner.scan(try MboxFile(url: new).data).map(\.subject) == ["One"])
+
     // the open mailbox itself, by its path, by a link to it, or as the folder that holds it
     let before = try text(f.url)
     let link = dir.appendingPathComponent("link.mbox")
