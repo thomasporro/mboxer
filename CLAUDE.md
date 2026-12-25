@@ -13,7 +13,7 @@ scripts/snap.sh list,reader       # light and dark PNGs of these pages (all with
 
 - Branch from `develop` and open pull requests to `develop`. `main` is what ships: never merge or push to it unless asked.
 - After a change people can see, run `scripts/snap.sh` and look at the PNGs. It opens windows and needs a logged-in screen
-  (with Screen Recording permission for exact pixels). When the user wants to try the app, run `./build.sh` and give the path.
+  (and Screen Recording permission, or HTML emails are missing). When the user wants to try the app, run `./build.sh` and give the path.
 - Indexes live in `~/Library/Application Support/Mboxer`. Set `MBOXER_INDEX_DIR` to a scratch folder when you run the app,
   `mbox` or `scripts/snap.sh` to test something.
 - Test with `Tests/Fixtures`. Never commit a real mailbox, or quote one.
@@ -31,4 +31,4 @@ The other skills are generic. Where they say something else, use this:
 | `./build.sh --open` | `./build.sh`, then `open dist/Mboxer.app` |
 | `tools/snap.sh`, `tools/selftest.sh` | `scripts/snap.sh`, `swift test` |
 | `APP_SNAPSHOT`, `APP_SNAPSHOT_PAGES` | `scripts/snap.sh <pages>` |
-| Swift 6 mode, main actor by default | Swift 5 mode (`Package.swift`): write `@MainActor` yourself |
+| Swift 6 mode, main actor by default | Swift 5 mode, no default isolation (`Package.swift`): write `@MainActor` yourself |

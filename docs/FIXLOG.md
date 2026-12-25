@@ -304,7 +304,7 @@ Rule: never delete the user's file before its replacement is complete.
 
 ## Photos stayed unsearchable after Vision failed once
 Symptom: words in some photos were never found, however often the mailbox was opened.
-Cause: `try?` turned a Vision error into "no text", and the index was saved as complete. Vision fails when two programs of the
+Cause: `try?` turned a Vision error into "no text", and the index was saved as complete. Vision can fail when two programs of the
 same name compile its models into `~/Library/Caches/<program>` at once.
 Fix: errors end the build before the batch is saved, and the next one reads it again. A photo that fails while a test picture
 works counts as unreadable, so it can't block the rest.
