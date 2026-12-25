@@ -92,7 +92,8 @@ public enum Archive {
     /// They go together: a folder missing one would still look like the whole archive.
     static func unpackedTogether(with mailbox: URL, in dir: URL) -> [URL] {
         guard let f = folder(holding: mailbox, in: dir) else { return [] }
-        return (try? FileManager.default.contentsOfDirectory(at: f, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        return (try? FileManager.default.contentsOfDirectory(at: f, includingPropertiesForKeys: [.fileSizeKey]))?
+            .filter { $0.pathExtension == "mbox" } ?? []   // not Finder's .DS_Store
     }
 
     /// Deletes the unpacked copy that holds `mailbox`, if it is one (Delete Cache, S-089).
