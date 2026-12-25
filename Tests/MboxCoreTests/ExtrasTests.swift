@@ -69,8 +69,17 @@ import Testing
     }
     let html = "<img src=\"cid:logo\"><img src=\"cid:big\"><img src=\"cid:big\"><img src=\"cid:last\">"
     let shown = MIME.safeHTML(html, inline: [part("logo", megabytes: 1), part("big", megabytes: 20), part("last", megabytes: 5)])
-    #expect(shown.inlined == ["logo", "last"])   // big is used twice: 40 MB, and 39 are left
+    #expect(shown.inlined == [0, 2])   // big is used twice: 40 MB, and 39 are left
     #expect(shown.html.contains("cid:big") && !shown.html.contains("cid:logo") && !shown.html.contains("cid:last"))
+    #expect(MIME.safeHTML(html, inline: [part("logo", megabytes: 41), part("logo", megabytes: 1)]).inlined == [1])   // same ID twice
+}
+
+@Test func plainTextNamingAPictureKeepsItsWords() {
+    let raw = "Content-Type: multipart/mixed; boundary=B\r\n\r\n--B\r\nContent-Type: text/plain\r\n\r\nsee [cid:a.png]\r\n--B\r\n"
+        + "Content-Type: image/png; name=a.png\r\nContent-ID: <a.png>\r\n\r\nPNG\r\n--B--\r\n"
+    let m = ParsedMessage(data: Data(raw.utf8))
+    #expect(m.displayHTML?.contains("[cid&#58;a.png]") == true && m.displayHTML?.contains("<img") == true)
+    #expect(m.inlined.isEmpty)   // so it is still listed as an attachment
 }
 
 
