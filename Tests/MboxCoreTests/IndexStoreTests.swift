@@ -201,7 +201,8 @@ import Testing
     #expect(days > 61 && days < 91)   // outlives the 30 days between renewals (SpotlightIndexer); a mailbox no longer opened leaves
     let a = items[0].attributeSet
     #expect(a.title == "Quote" && a.authorNames == ["Anna"] && a.authorEmailAddresses == ["anna@x.it"] && a.recipientNames == ["Bo"])
-    #expect(items[0].domainIdentifier == "/m/My mail.mbox")
+    #expect(items[0].domainIdentifier == SpotlightItems.domain("/m/My mail.mbox"))
+    #expect(!SpotlightItems.domain("/m/.Archive.2024").contains("."))   // Spotlight would delete it along with "/m/.Archive"
     let link = URLComponents(string: items[0].uniqueIdentifier)!
     #expect(link.scheme == "mboxer" && link.host == "open")
     #expect(link.queryItems == [URLQueryItem(name: "path", value: "/m/My mail.mbox"), URLQueryItem(name: "id", value: "0")])
@@ -218,6 +219,19 @@ import Testing
     #expect(IndexStore.withoutIndex(opened + ["/m/never.mbox"], in: dir) == ["/m/never.mbox"])
     for path in IndexStore.readManifest(dir).keys { IndexStore.delete(path: path, in: dir) }
     #expect(IndexStore.withoutIndex(opened, in: dir) == opened)
+
+    // Changed on disk since it was opened: the index is found by the path, not by the file as it is now.
+    let grown = dir.appendingPathComponent("grown.mbox")
+    let recorded = grown.resolvingSymlinksInPath().path
+    IndexStore.record(recorded, base: "ddd", in: dir)
+    IndexStore.record("/m/copy.mbox", base: "ddd", in: dir)
+    try Data([1]).write(to: dir.appendingPathComponent("ddd.index"))
+    try Data("From a@x\n\nnew".utf8).write(to: grown)
+    IndexStore.delete(of: [grown], in: dir)
+    #expect(IndexStore.readManifest(dir) == ["/m/copy.mbox": "ddd"])
+    #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("ddd.index").path))   // still used by the copy
+    IndexStore.delete(of: [URL(fileURLWithPath: "/m/copy.mbox")], in: dir)
+    #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("ddd.index").path))
 }
 
 @Test func storedListsEachMailboxAndDeletesOne() throws {
