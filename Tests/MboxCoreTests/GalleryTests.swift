@@ -3,7 +3,7 @@ import Testing
 @testable import MboxCore
 
 /// The attachments gallery (S-100) and saving from it (S-101), on Tests/Fixtures/gallery.mbox.
-struct GalleryTests {
+@Suite(.serialized) struct GalleryTests {   // they delete the same fixture's index
     let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../Fixtures/gallery.mbox").standardizedFileURL
 
     func items() throws -> (MboxFile, [MessageMeta], [GalleryItem]) {
