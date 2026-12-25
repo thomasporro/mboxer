@@ -207,6 +207,19 @@ import Testing
     #expect(link.queryItems == [URLQueryItem(name: "path", value: "/m/My mail.mbox"), URLQueryItem(name: "id", value: "0")])
 }
 
+@Test func mailboxesWithoutAnIndexLeaveSpotlight() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("spot-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let maildir = URL(fileURLWithPath: "/m/Maildir")
+    IndexStore.record("/m/a.mbox", base: "aaa", in: dir)
+    IndexStore.record("/m/Apple.mbox/mbox", base: "bbb", in: dir)
+    IndexStore.record(Maildir.copyURL(maildir, in: dir).path, base: "ccc", in: dir)
+    let opened = ["/m/a.mbox", "/m/Apple.mbox", maildir.path]
+    #expect(IndexStore.withoutIndex(opened + ["/m/never.mbox"], in: dir) == ["/m/never.mbox"])
+    for path in IndexStore.readManifest(dir).keys { IndexStore.delete(path: path, in: dir) }
+    #expect(IndexStore.withoutIndex(opened, in: dir) == opened)
+}
+
 @Test func storedListsEachMailboxAndDeletesOne() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("st-\(UUID())")
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

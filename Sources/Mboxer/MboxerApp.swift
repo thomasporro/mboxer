@@ -30,7 +30,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppAppearance.apply()   // snapshot mode sets its own light and dark later
         if Snapshot.dir == nil {   // once per launch, after the launch open has touched its index
-            Task.detached(priority: .background) { try? await Task.sleep(for: .seconds(10)); IndexStore.prune() }
+            Task.detached(priority: .background) {
+                try? await Task.sleep(for: .seconds(10))
+                IndexStore.prune()
+                await SpotlightIndexer.removeDeleted()
+            }
         }
         guard model.file == nil, !model.indexing else { return }  // already opened via Finder
         // `Mboxer <file.mbox>` (or MBOXER_FIXTURE, which snapshots use: on macOS 27 a path argument leaves a
