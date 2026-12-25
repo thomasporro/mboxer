@@ -197,7 +197,7 @@ public enum IndexStore {
         guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return unpacked }
         var newest: [String: Date] = [:]
         for f in files where !["paths.json", "Unpacked", "Maildir"].contains(f.lastPathComponent)
-            && !f.lastPathComponent.hasPrefix(PeopleFixes.fileName) {   // and its unreadable copies
+            && !f.lastPathComponent.hasPrefix("people") {   // people.json and copies of it that could not be read
             let base = String(f.lastPathComponent.prefix { $0 != "." })
             let d = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
             newest[base] = max(newest[base] ?? .distantPast, d)
