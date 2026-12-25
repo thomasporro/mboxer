@@ -12,7 +12,7 @@ enum Snapshot {
     static let flatGlass = dir != nil && !CGPreflightScreenCaptureAccess() && !canScreencapture
 
     private static var canScreencapture: Bool {
-        let path = NSTemporaryDirectory() + "mboxer-capture-probe.png"
+        let path = NSTemporaryDirectory() + "mboxer-capture-probe-\(ProcessInfo.processInfo.processIdentifier).png"
         try? FileManager.default.removeItem(atPath: path)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
