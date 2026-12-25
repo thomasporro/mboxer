@@ -63,6 +63,16 @@ import Testing
     #expect(html.hasPrefix("<meta http-equiv=\"Content-Security-Policy\""))
 }
 
+@Test func picturesTheHTMLRefersToHaveATotalLimit() {
+    func part(_ cid: String, megabytes: Int) -> MimePart {
+        MIME.parse(Data("Content-Type: image/png\r\nContent-ID: <\(cid)>\r\n\r\n".utf8) + Data(count: megabytes * 1_000_000))
+    }
+    let html = "<img src=\"cid:logo\"><img src=\"cid:big\"><img src=\"cid:big\"><img src=\"cid:last\">"
+    let shown = MIME.safeHTML(html, inline: [part("logo", megabytes: 1), part("big", megabytes: 20), part("last", megabytes: 5)])
+    #expect(shown.inlined == ["logo", "last"])   // big is used twice: 40 MB, and 39 are left
+    #expect(shown.html.contains("cid:big") && !shown.html.contains("cid:logo") && !shown.html.contains("cid:last"))
+}
+
 
 @Test func threadKeys() {
     let mbox = """
