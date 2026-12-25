@@ -311,7 +311,7 @@ struct ConversationView: View {
                     let terms = SearchQuery(model.searchText).highlightTerms, items = items
                     attachmentHits = terms.isEmpty ? [:] : await Task.detached(priority: .utility) { Self.attachmentHits(items, terms) }.value
                 }
-                .task(id: items.map(\.id) + [checkOnline ? 1 : 0]) {   // one email after another, newest first
+                .task(id: [model.file?.url.path ?? "", "\(checkOnline)"] + items.map { String($0.id) }) {   // one email after another, newest first
                     online = [:]
                     guard checkOnline, let file = model.file else { return }
                     for k in items.indices.reversed() {
