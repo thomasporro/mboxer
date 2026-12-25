@@ -166,13 +166,15 @@ extension AppModel {
         panel.nameFieldStringValue = exportName + "." + ext
         Task {
             guard let url = await runSheet(panel) else { return }
-            if FileManager.default.fileExists(atPath: url.path) { try? FileManager.default.removeItem(at: url) }   // the panel asked to replace
             let flag = CancelFlag()
             exportFlag = flag
             exportProgress = (0, metas.count)
+            let sources = [file?.url, openedURL].compactMap { $0 }
             let result = await Task.detached(priority: .userInitiated) { () -> Result<Bool, Error> in
                 Result {
-                    try write(metas, url, { n in Task { @MainActor in self.setExportProgress(n, metas.count) } }, { flag.cancelled })
+                    try Exporter.replacing(url, sources: sources) { new in
+                        try write(metas, new, { n in Task { @MainActor in self.setExportProgress(n, metas.count) } }, { flag.cancelled })
+                    }
                 }
             }.value
             exportProgress = nil
