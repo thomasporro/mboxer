@@ -46,4 +46,35 @@ import MboxCore
     let r = CLI.run(["--box", archive.path, "count"], env: [:], prefs: MemoryPrefs(), openURL: { _ in })
     #expect(r.code == 0)
     #expect(r.out == mbox("count").out)
+
+    // Its index goes with the unpacked mailbox: the size counts both, and the words say so.
+    let file = try #require(Archive.unpacked(archive)).appendingPathComponent("All mail.mbox").resolvingSymlinksInPath()
+    let bytes = Int64(try #require(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize))
+    #expect(try #require(IndexStore.stored().first { $0.path == file.path }).bytes > bytes)
+    #expect(IndexStore.size(of: [file]) > bytes)
+    #expect(mbox("indexes", "rm", file.path).out.contains(" and that copy of the mail"))
+    #expect(FileManager.default.fileExists(atPath: file.path))   // only with --yes
+    #expect(mbox("indexes", "rm", file.path, "--yes").out.hasSuffix("the original archive or Maildir is untouched"))
+    #expect(!FileManager.default.fileExists(atPath: file.path) && FileManager.default.fileExists(atPath: archive.path))
+
+    // Mailboxes of one archive go together: said before, and none left behind half deleted.
+    try FileManager.default.copyItem(at: fixtures.appendingPathComponent("inside.mbox"), to: dir.appendingPathComponent("Sent.mbox"))
+    let more = Process()
+    more.executableURL = zip.executableURL
+    more.currentDirectoryURL = dir
+    more.arguments = ["-q", "takeout.zip", "Sent.mbox"]
+    try more.run(); more.waitUntilExit()
+    let folder = try Archive.unpack(archive)
+    let both = ["All mail.mbox", "Sent.mbox"].map { folder.appendingPathComponent($0).resolvingSymlinksInPath().path }
+    for p in both { #expect(CLI.run(["--box", p, "count"], env: [:], prefs: MemoryPrefs(), openURL: { _ in }).code == 0) }
+    #expect(mbox("indexes", "rm", both[1]).out.contains("all 2 mailboxes unpacked from its archive"))
+    let one = [URL(fileURLWithPath: both[0])]   // the app deletes by what it opened, here one of the two
+    #expect(IndexStore.isCopy(one[0]) && IndexStore.size(of: one) == IndexStore.size(of: both.map { URL(fileURLWithPath: $0) }))
+    IndexStore.delete(of: one)
+    #expect(IndexStore.stored().allSatisfy { !both.contains($0.path) })
+    _ = try Archive.unpack(archive)
+    for p in both { #expect(CLI.run(["--box", p, "count"], env: [:], prefs: MemoryPrefs(), openURL: { _ in }).code == 0) }
+    #expect(mbox("indexes", "rm", both[1], "--yes").code == 0)
+    #expect(!FileManager.default.fileExists(atPath: folder.path))
+    #expect(IndexStore.stored().allSatisfy { !both.contains($0.path) })
 }
