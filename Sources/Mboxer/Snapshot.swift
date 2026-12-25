@@ -95,8 +95,8 @@ enum Snapshot {
                 switch page {
                 case "trust": model.selection = Set(model.filtered.first { $0.subject == "Preventivo cucina" }.map { [$0.id] } ?? [])
                 case "trust-online":
-                    if let m = model.filtered.first(where: { $0.subject == "Preventivo cucina" }) {
-                        OnlineCheck.seed(m.id, .init(text: "Checked again online: signature valid (key from studio-rossi.it). studio-rossi.it’s DMARC policy: reject.", tone: "ok"))
+                    if let file = model.file, let m = model.filtered.first(where: { $0.subject == "Preventivo cucina" }) {
+                        OnlineCheck.seed(m, in: file, .init(text: "Checked again online: signature valid (key from studio-rossi.it). studio-rossi.it’s DMARC policy: reject.", tone: "ok"))
                         model.selection = [m.id]
                     }
                 case "trust-warn": model.selection = Set(ids.prefix(1))
