@@ -45,7 +45,7 @@ public enum Maildir {
     }
 
     /// The copy made earlier, if there is one; never makes it. `current`: only if the emails' file names haven't changed since.
-    static func savedCopy(of url: URL, in dir: URL, current: Bool = false) -> URL? {
+    public static func savedCopy(of url: URL, in dir: URL = IndexStore.directory, current: Bool = false) -> URL? {
         let out = copyURL(url, in: dir)
         guard FileManager.default.fileExists(atPath: out.path) else { return nil }
         return !current || (try? String(contentsOf: out.appendingPathExtension("list"), encoding: .utf8)) == listing(files(url)) ? out : nil

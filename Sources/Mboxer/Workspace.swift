@@ -98,7 +98,7 @@ final class Workspace {
         let file = URL(fileURLWithPath: path), copy = IndexStore.isCopy(file)
         let together = Self.paths(IndexStore.deletedTogether(with: [file]))
         // `openedURL` too: `file` is nil while the mailbox is still being indexed
-        if let m = models.first(where: { !together.isDisjoint(with: Self.paths([$0.file?.url, $0.openedURL].compactMap { $0 })) }) { return deleteIndex(of: m) }
+        if let m = models.first(where: { !together.isDisjoint(with: Self.paths([$0.file?.url, $0.openedURL, $0.openedURL.flatMap { Maildir.savedCopy(of: $0) }].compactMap { $0 })) }) { return deleteIndex(of: m) }
         let size = copy ? ByteCountFormatter.string(fromByteCount: IndexStore.size(of: [file]), countStyle: .file) : size
         let alert = NSAlert()
         alert.messageText = String(localized: "Delete the index of “\(name)”?")
