@@ -209,6 +209,16 @@ public enum IndexStore {
         return old.count + unpacked
     }
 
+    /// Which of these mailboxes (as opened) no longer have an index here, so their Spotlight entries go too: deleted in the
+    /// app or with `mbox indexes rm`, or unused for too long.
+    public static func withoutIndex(_ opened: [String], in dir: URL = directory) -> [String] {
+        func plain(_ path: String) -> String { URL(fileURLWithPath: path).resolvingSymlinksInPath().path }
+        let indexed = Set(readManifest(dir).keys.map(plain))
+        return opened.filter { path in   // the index is recorded under the file read: itself, the mbox of an Apple Mail folder, or a Maildir's copy
+            [path, path + "/mbox", Maildir.copyURL(URL(fileURLWithPath: path), in: dir).path].allSatisfy { !indexed.contains(plain($0)) }
+        }
+    }
+
     /// Indexes before M4 were JSON named by a hash of the path.
     static func removeLegacy(_ path: String) {
         var h: UInt64 = 0xcbf29ce484222325
