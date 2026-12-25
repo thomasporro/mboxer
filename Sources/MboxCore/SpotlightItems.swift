@@ -25,7 +25,7 @@ public enum SpotlightItems {
             a.contentModificationDate = m.date
             a.contentDescription = "\(a.authorNames![0]) · \(mailbox)"
             let item = CSSearchableItem(uniqueIdentifier: link(path: path, id: m.id).absoluteString, domainIdentifier: path, attributeSet: a)
-            item.expirationDate = .distantFuture   // the default is a month, and an unchanged mailbox isn't added again
+            item.expirationDate = Date(timeIntervalSinceNow: 90 * 86_400)   // as unused indexes (S-059); renewed while the mailbox is opened
             return item
         }
     }

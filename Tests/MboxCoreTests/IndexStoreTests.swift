@@ -188,7 +188,7 @@ import Testing
     #expect(Calendar.current.component(.year, from: s.first!) == 2018)
 }
 
-@Test func spotlightItemsLinkToTheirMessage() {
+@Test func spotlightItemsLinkToTheirMessage() throws {
     let ms = [
         MessageMeta(id: 0, offset: 0, length: 1, date: Date(timeIntervalSince1970: 1e9), from: "Anna <anna@x.it>", subject: "Quote",
                     labels: [], failed: false, thread: "t", sender: "Anna", to: "Bo <bo@x>", attachments: []),
@@ -197,7 +197,8 @@ import Testing
     ]
     let items = SpotlightItems.items(path: "/m/My mail.mbox", mailbox: "My mail", ms)
     #expect(items.count == 1)   // unreadable and deleted left out
-    #expect(items[0].expirationDate == .distantFuture)
+    let days = try #require(items[0].expirationDate).timeIntervalSinceNow / 86_400
+    #expect(days > 61 && days < 91)   // outlives the 30 days between renewals (SpotlightIndexer); a mailbox no longer opened leaves
     let a = items[0].attributeSet
     #expect(a.title == "Quote" && a.authorNames == ["Anna"] && a.authorEmailAddresses == ["anna@x.it"] && a.recipientNames == ["Bo"])
     #expect(items[0].domainIdentifier == "/m/My mail.mbox")
