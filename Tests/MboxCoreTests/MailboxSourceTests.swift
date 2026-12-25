@@ -178,6 +178,12 @@ private let maildir = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
     IndexStore.delete(path: try #require(IndexStore.stored(in: cache).first).path, in: cache)   // Settings and `mbox indexes rm` know the copy's path
     #expect(copies().isEmpty)
 
+    try index(try Maildir.mbox(for: top, in: cache))   // the Maildir moved away: its copy and index still go
+    try fm.moveItem(at: top, to: d.appendingPathComponent("Moved"))
+    IndexStore.delete(of: [top], in: cache)
+    #expect(copies().isEmpty && IndexStore.stored(in: cache).isEmpty)
+    try fm.moveItem(at: d.appendingPathComponent("Moved"), to: top)
+
     // unused for 91 days goes; used since then stays, though the copy itself is old
     let day: TimeInterval = 86_400, now = Date()
     let old = try Maildir.mbox(for: boxes[1], in: cache), used = try Maildir.mbox(for: boxes[2], in: cache)

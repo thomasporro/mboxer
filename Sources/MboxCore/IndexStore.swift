@@ -110,7 +110,7 @@ public enum IndexStore {
     /// Names of the indexes of these mailboxes (files or Apple Mail folders), whatever path they were indexed at.
     static func bases(of opened: [URL], in dir: URL) -> Set<String> {
         Set(opened.compactMap { u in
-            guard let file = Maildir.isMaildir(u) ? Maildir.savedCopy(of: u, in: dir) : try? MailboxSource.resolve(u).file, let f = try? MboxFile(url: file), let st = try? stamp(f) else { return nil }
+            guard let file = Maildir.savedCopy(of: u, in: dir) ?? (Maildir.isMaildir(u) ? nil : try? MailboxSource.resolve(u).file), let f = try? MboxFile(url: file), let st = try? stamp(f) else { return nil }
             return baseURL(st, in: dir).lastPathComponent
         })
     }
