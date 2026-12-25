@@ -31,6 +31,14 @@ public enum SavedSearchStore {
         return (try? JSONDecoder().decode([SavedSearch].self, from: data)) ?? []
     }
 
+    /// Where a stored list that `decode` can't read is kept: it reads as empty, and the next save would write over it.
+    public static let unreadableKey = "savedSearchesUnreadable"
+
+    /// The stored list, if `decode` can't read it.
+    public static func unreadable(_ data: Data?) -> Data? {
+        data.flatMap { (try? JSONDecoder().decode([SavedSearch].self, from: $0)) == nil ? $0 : nil }
+    }
+
     public static func adding(_ items: [SavedSearch], name: String, query: String, label: String = "") -> [SavedSearch] {
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let q = SavedSearch.normalizedQuery(query)
