@@ -115,12 +115,14 @@ struct HTMLView: NSViewRepresentable {
             c.applyAttachmentHits(view)
         }
         guard !html.isEmpty else { return }   // page still being built: keep showing the previous one
+        // Compared before the page is rewritten below: with its pictures inside it can be tens of MB, and this runs often.
+        guard c.loaded != html || c.loadedRemote != remoteImages else { return }
+        c.loaded = html
+        c.loadedRemote = remoteImages
         // The CSP from MIME.safeHTML allows only data: images; widen it to https images on request. Many senders
         // still link http images (SendGrid logos): upgrade-insecure-requests fetches those over https instead.
         let html = remoteImages
             ? html.replacingOccurrences(of: "img-src data:", with: "upgrade-insecure-requests; img-src data: https:") : html
-        guard context.coordinator.loaded != html else { return }
-        context.coordinator.loaded = html
         let remote = remoteImages
         Task { @MainActor in
             guard let rules = await HTMLView.ruleList(remoteImages: remote) else { return }  // never render without the block rule
@@ -131,7 +133,8 @@ struct HTMLView: NSViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
-        var loaded: String?
+        var loaded: String?   // the page as built, before remote images are allowed
+        var loadedRemote = false
         var onLink: ((URL) -> Void)?
         var onHoverLink: ((String?) -> Void)?
         var onLoaded: (() -> Void)?
