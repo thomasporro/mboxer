@@ -4,7 +4,7 @@
 import Foundation
 
 let root = URL(fileURLWithPath: "Resources/Localization")
-let dataDir = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "/tmp/mboxer-strings")
+let dataDir = URL(fileURLWithPath: CommandLine.arguments[1])   // from strings.sh
 
 // key -> first source file that uses it
 var keys: [String: String] = [:]
