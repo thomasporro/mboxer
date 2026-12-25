@@ -48,7 +48,7 @@ enum PrintHTML {
         rows.append((String(localized: "Date"), esc(it.meta.date.map { dateFormat.string(from: $0) } ?? String(localized: "Unknown"))))
         let subject = it.msg.header("Subject") ?? ""
         if !subject.isEmpty && subject != docSubject { rows.append((String(localized: "Subject"), esc(subject))) }
-        let atts = it.msg.attachments.filter { p in !(p.contentID.map(it.msg.inlined.contains) ?? false) }
+        let atts = it.msg.attachments.enumerated().filter { !it.msg.inlined.contains($0.offset) }.map(\.element)
         if !atts.isEmpty {
             rows.append((String(localized: "Attachments"), atts.map { p in
                 "\(esc(p.isTNEF ? String(localized: "winmail.dat (Outlook formatting)") : p.displayName)) <span class=\"p-dim\">(\(ByteCountFormatter.string(fromByteCount: Int64(p.approximateSize), countStyle: .file)))</span>"

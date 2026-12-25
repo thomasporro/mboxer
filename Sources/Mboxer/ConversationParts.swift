@@ -32,9 +32,7 @@ extension ConversationHTML {
     /// Chips for `msg.attachments` (pictures the HTML already shows are left out). `offset`: where this email's
     /// attachments start in the card's `allAttachments`, which reader links index.
     static func attachmentChips(_ msg: ParsedMessage, card k: Int, offset: Int) -> String {
-        msg.attachments.enumerated().filter { _, p in
-            !(p.contentID.map(msg.inlined.contains) ?? false)
-        }.map { j, p in
+        msg.attachments.enumerated().filter { !msg.inlined.contains($0.offset) }.map { j, p in
             let size = ByteCountFormatter.string(fromByteCount: Int64(p.approximateSize), countStyle: .file)
             let label = esc(p.isTNEF ? "winmail.dat (Outlook formatting)" : p.displayName)
             let openTitle = p.isTNEF ? String(localized: "Outlook formatting only, no files inside") : String(localized: "Preview \(label)")
