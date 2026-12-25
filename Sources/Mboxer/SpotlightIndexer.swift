@@ -2,7 +2,8 @@ import CoreSpotlight
 import Foundation
 import MboxCore
 
-/// Adds the emails of each opened mailbox to Spotlight (S-062), once per version of the mailbox, off the main thread.
+/// Adds the emails of each opened mailbox to Spotlight (S-062), once per version of the mailbox and again every 30 days
+/// it is opened, because entries expire (SpotlightItems), off the main thread.
 @MainActor
 enum SpotlightIndexer {
     nonisolated static let enabledKey = "showInSpotlight"
@@ -16,7 +17,8 @@ enum SpotlightIndexer {
         let stamp = (try? FileManager.default.attributesOfItem(atPath: file.url.path)).map {
             "\(($0[.size] as? NSNumber)?.intValue ?? 0)-\(($0[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
         } ?? ""
-        guard (UserDefaults.standard.dictionary(forKey: doneKey) as? [String: String])?[path] != stamp else { return }
+        let version = "\(stamp)-\(Int(Date().timeIntervalSince1970 / (30 * 86_400)))"
+        guard (UserDefaults.standard.dictionary(forKey: doneKey) as? [String: String])?[path] != version else { return }
         Task.detached(priority: .background) {
             let index = CSSearchableIndex.default()
             try? await index.deleteSearchableItems(withDomainIdentifiers: [path])
@@ -27,7 +29,7 @@ enum SpotlightIndexer {
             }
             await MainActor.run {
                 var done = UserDefaults.standard.dictionary(forKey: doneKey) as? [String: String] ?? [:]
-                done[path] = stamp
+                done[path] = version
                 UserDefaults.standard.set(done, forKey: doneKey)
             }
         }
