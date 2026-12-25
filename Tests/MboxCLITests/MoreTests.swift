@@ -68,6 +68,12 @@ import MboxCore
     let both = ["All mail.mbox", "Sent.mbox"].map { folder.appendingPathComponent($0).resolvingSymlinksInPath().path }
     for p in both { #expect(CLI.run(["--box", p, "count"], env: [:], prefs: MemoryPrefs(), openURL: { _ in }).code == 0) }
     #expect(mbox("indexes", "rm", both[1]).out.contains("all 2 mailboxes unpacked from its archive"))
+    let one = [URL(fileURLWithPath: both[0])]   // the app deletes by what it opened, here one of the two
+    #expect(IndexStore.isCopy(one[0]) && IndexStore.size(of: one) == IndexStore.size(of: both.map { URL(fileURLWithPath: $0) }))
+    IndexStore.delete(of: one)
+    #expect(IndexStore.stored().allSatisfy { !both.contains($0.path) })
+    _ = try Archive.unpack(archive)
+    for p in both { #expect(CLI.run(["--box", p, "count"], env: [:], prefs: MemoryPrefs(), openURL: { _ in }).code == 0) }
     #expect(mbox("indexes", "rm", both[1], "--yes").code == 0)
     #expect(!FileManager.default.fileExists(atPath: folder.path))
     #expect(IndexStore.stored().allSatisfy { !both.contains($0.path) })
