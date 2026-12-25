@@ -58,9 +58,11 @@ public enum IndexStore {
     }
 
     /// Message count of a mailbox indexed before, read from its saved index header; nil if it was never indexed (S-057).
-    public static func cachedCount(of opened: URL) -> Int? {
-        guard let file = try? MailboxSource.resolve(opened).file, let f = try? MboxFile(url: file), let st = try? stamp(f),
-              let h = try? FileHandle(forReadingFrom: baseURL(st).appendingPathExtension("index")) else { return nil }
+    public static func cachedCount(of opened: URL, in dir: URL = directory) -> Int? {
+        // A Maildir not opened yet stays uncopied: counting must not write its mail to disk.
+        guard let file = Maildir.isMaildir(opened) ? Maildir.savedCopy(of: opened, in: dir, current: true)
+            : try? MailboxSource.resolve(opened).file, let f = try? MboxFile(url: file), let st = try? stamp(f),
+              let h = try? FileHandle(forReadingFrom: baseURL(st, in: dir).appendingPathExtension("index")) else { return nil }
         defer { try? h.close() }
         guard let d = try? h.read(upToCount: 40), d.count == 40 else { return nil }
         let v = (0 ..< 5).map { i in d.withUnsafeBytes { UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: i * 8, as: UInt64.self)) } }
@@ -108,7 +110,7 @@ public enum IndexStore {
     /// Names of the indexes of these mailboxes (files or Apple Mail folders), whatever path they were indexed at.
     static func bases(of opened: [URL], in dir: URL) -> Set<String> {
         Set(opened.compactMap { u in
-            guard let file = try? MailboxSource.resolve(u).file, let f = try? MboxFile(url: file), let st = try? stamp(f) else { return nil }
+            guard let file = Maildir.isMaildir(u) ? Maildir.savedCopy(of: u, in: dir) : try? MailboxSource.resolve(u).file, let f = try? MboxFile(url: file), let st = try? stamp(f) else { return nil }
             return baseURL(st, in: dir).lastPathComponent
         })
     }
@@ -123,7 +125,10 @@ public enum IndexStore {
     public static func delete(of opened: [URL], in dir: URL = directory) {
         let gone = bases(of: opened, in: dir)
         gone.forEach { remove($0, in: dir) }
-        opened.forEach { Archive.deleteUnpacked(holding: $0, in: dir) }   // a Takeout unpacked from a .zip (S-098)
+        opened.forEach {
+            Archive.deleteUnpacked(holding: $0, in: dir)   // a Takeout unpacked from a .zip (S-098)
+            Maildir.deleteCopy(Maildir.copyURL($0, in: dir), in: dir)
+        }
         let m = readManifest(dir)
         let kept = m.filter { !gone.contains($0.value) }
         if kept.count != m.count { try? JSONEncoder().encode(kept).write(to: manifestURL(dir), options: .atomic) }
@@ -151,6 +156,7 @@ public enum IndexStore {
         guard let base = m.removeValue(forKey: path) else { return }
         if !m.values.contains(base) { remove(base, in: dir) }
         Archive.deleteUnpacked(holding: URL(fileURLWithPath: path), in: dir)
+        Maildir.deleteCopy(URL(fileURLWithPath: path), in: dir)
         try? JSONEncoder().encode(m).write(to: manifestURL(dir), options: .atomic)
     }
 
@@ -165,10 +171,10 @@ public enum IndexStore {
     @discardableResult
     public static func prune(maxAge: TimeInterval = 90 * 86_400, now: Date = Date(), in dir: URL = directory) -> Int {
         let fm = FileManager.default
-        let unpacked = Archive.prune(maxAge: maxAge, now: now, in: dir)
+        let unpacked = Archive.prune(maxAge: maxAge, now: now, in: dir) + Maildir.prune(maxAge: maxAge, now: now, in: dir)
         guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return unpacked }
         var newest: [String: Date] = [:]
-        for f in files where !["paths.json", "Unpacked", PeopleFixes.fileName].contains(f.lastPathComponent) {
+        for f in files where !["paths.json", "Unpacked", "Maildir", PeopleFixes.fileName].contains(f.lastPathComponent) {
             let base = String(f.lastPathComponent.prefix { $0 != "." })
             let d = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
             newest[base] = max(newest[base] ?? .distantPast, d)
