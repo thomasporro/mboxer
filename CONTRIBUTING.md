@@ -16,10 +16,10 @@ tools/grid-lint.sh          # spacing on the 4 pt grid
 Requirements:
 
 - Xcode 27.1 or later, the version CI uses: Xcode 26.6 does not compile the code. The package is in Swift 5 language mode
-  (`Package.swift`), so the compiler does not add `@MainActor` for you. The app itself runs on macOS 14 and later.
+  and sets no default actor isolation (`Package.swift`), so write `@MainActor` yourself. The app itself runs on macOS 14 and later.
 - `python3` and a network connection the first time `build.sh` runs: it installs `dmgbuild` into `.build`.
 - For `scripts/snap.sh`, a logged-in screen, and Screen Recording permission for your terminal (System Settings › Privacy &
-  Security). Without the permission the snapshots still work, less exactly.
+  Security). Without the permission the snapshots miss Liquid Glass and web content (HTML emails).
 
 Before opening a pull request:
 
