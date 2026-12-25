@@ -14,7 +14,8 @@ extension MimePart {
     var isPDF: Bool { mimeType.lowercased() == "application/pdf" || (displayName as NSString).pathExtension.lowercased() == "pdf" }
 
     /// Text recognised in a photo or a scanned (image-only) PDF, for search (S-099). nil for anything else.
-    public var recognizedText: String? {
+    /// Throws when Vision itself fails, which is not the same as a photo without words.
+    public func recognizedText(_ recognize: (CGImage) throws -> String? = MimePart.recognize) throws -> String? {
         let type = mimeType.lowercased()
         let ext = (displayName as NSString).pathExtension.lowercased()
         let data = decodedData()
@@ -25,13 +26,13 @@ extension MimePart {
             guard let pdf = PDFDocument(data: data), !pdf.isLocked, !(0 ..< pdf.pageCount).contains(where: { i in
                 autoreleasepool { !(pdf.page(at: i)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             }) else { return nil }
-            let pages = (0 ..< min(pdf.pageCount, Self.maxScannedPages)).compactMap { i -> String? in
-                autoreleasepool {
+            let pages = try (0 ..< min(pdf.pageCount, Self.maxScannedPages)).compactMap { i -> String? in
+                try autoreleasepool {
                     guard let page = pdf.page(at: i) else { return nil }
                     let box = page.bounds(for: .mediaBox).size
                     let scale = CGFloat(Self.maxImageSide) / max(box.width, box.height, 1)
                     let image = page.thumbnail(of: NSSize(width: box.width * scale, height: box.height * scale), for: .mediaBox)
-                    return image.cgImage(forProposedRect: nil, context: nil, hints: nil).flatMap(Self.recognize)
+                    return try image.cgImage(forProposedRect: nil, context: nil, hints: nil).flatMap { try Self.read($0, recognize) }
                 }
             }
             return pages.isEmpty ? nil : pages.joined(separator: "\n")
@@ -46,8 +47,25 @@ extension MimePart {
             kCGImageSourceCreateThumbnailWithTransform: true,   // phone photos are stored sideways
             kCGImageSourceThumbnailMaxPixelSize: min(max(w, h), Self.maxImageSide),
         ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).flatMap(Self.recognize)
+        return try CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).flatMap { try Self.read($0, recognize) }
     }
+
+    /// Reads one image. After an error it tries a blank image too: when that fails as well, Vision is failing (busy, or its
+    /// models didn't load) and the error is thrown, so the caller reads this image another time. When only this image
+    /// keeps failing, it counts as having no words, so it can't hold up the rest.
+    private static func read(_ image: CGImage, _ recognize: (CGImage) throws -> String?) throws -> String? {
+        for _ in 0 ..< 3 {
+            do { return try recognize(image) } catch { _ = try recognize(blank) }
+        }
+        return nil
+    }
+
+    private static let blank: CGImage = {
+        let ctx = CGContext(data: nil, width: 200, height: 200, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.setFillColor(.white); ctx.fill(CGRect(x: 0, y: 0, width: 200, height: 200))
+        return ctx.makeImage()!
+    }()
 
     /// The Mac's preferred languages that Vision reads, then English. Detecting the language instead loaded a model
     /// for each one it met: 2,500 messages peaked 150–300 MB higher, and ran slower (S-148). Empty: detect.
@@ -67,12 +85,12 @@ extension MimePart {
 
     /// On-device text recognition (Vision; macOS 10.15+, so it runs on every macOS the app supports).
     // shortcut: VNRecognizeTextRequest only; RecognizeDocumentsRequest (macOS 26) also reads tables, add it if people ask.
-    static func recognize(_ image: CGImage) -> String? {
+    public static func recognize(_ image: CGImage) throws -> String? {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
         if everyLanguage || languages.isEmpty { request.automaticallyDetectsLanguage = true } else { request.recognitionLanguages = languages }
-        guard (try? VNImageRequestHandler(cgImage: image).perform([request])) != nil else { return nil }
+        try VNImageRequestHandler(cgImage: image).perform([request])
         let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
         return lines.isEmpty ? nil : lines.joined(separator: " ")
     }
@@ -80,11 +98,10 @@ extension MimePart {
 
 extension ParsedMessage {
     /// Text recognised in every photo and scanned PDF, forwarded emails' attachments included.
-    public var recognizedText: String { recognizedText() }
-
     /// Only photos, or only scanned PDFs: Settings turns each on and off (S-148).
-    public func recognizedText(photos: Bool = true, scans: Bool = true) -> String {
-        allAttachments.filter { $0.isPDF ? scans : photos }
-            .compactMap(\.recognizedText).joined(separator: "\n")
+    public func recognizedText(photos: Bool = true, scans: Bool = true,
+                               _ recognize: (CGImage) throws -> String? = MimePart.recognize) throws -> String {
+        try allAttachments.filter { $0.isPDF ? scans : photos }
+            .compactMap { try $0.recognizedText(recognize) }.joined(separator: "\n")
     }
 }

@@ -124,7 +124,11 @@ extension Commands {
         let (part, n) = try attachment(box, m, try a.required("n", example: "mbox att 1832 1"))
         var r = Readable(text: "")
         // Photos and scanned PDFs: their text, recognised on this Mac (as the app's search does, S-099).
-        guard let text = TextRender.attachmentText(part, try textOptions(a), &r) ?? part.recognizedText else {
+        let read: String?
+        do { read = try TextRender.attachmentText(part, try textOptions(a), &r) ?? part.recognizedText() } catch let e as CLIError { throw e } catch {
+            throw CLIError.invalid("this Mac couldn't read the text in \(part.displayName) just now. Try again")
+        }
+        guard let text = read else {
             throw CLIError.invalid("\(part.displayName) (\(part.mimeType)) has no text to read. Save it: mbox save \(m.id) --att \(n) --to ~/Downloads")
         }
         let (body, cut) = TextRender.clip(text, max: try a.int("max", default: 6000), from: try a.int("from", default: 0))

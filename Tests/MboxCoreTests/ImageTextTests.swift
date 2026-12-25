@@ -77,13 +77,13 @@ struct ImageTextTests {
         }
     }
 
-    @Test(.enabled(if: canReadText)) func photoAndScanAreReadLogoIsSkipped() {
+    @Test(.enabled(if: canReadText)) func photoAndScanAreReadLogoIsSkipped() throws {
         let msg = Self.message([
             ("receipt.png", "image/png", Self.png(Self.picture("IKEA RECEIPT 4521"))),
             ("scan.pdf", "application/pdf", Self.scannedPDF("PLUMBER QUOTE")),
             ("logo.png", "image/png", Self.png(Self.picture("LOGO", w: 150, h: 60))),
         ])
-        let text = MboxSearch.normalize(msg.recognizedText)
+        let text = MboxSearch.normalize(try msg.recognizedText())
         #expect(text.contains("ikea"))
         #expect(text.contains("4521"))
         #expect(text.contains("plumber"))
@@ -91,11 +91,11 @@ struct ImageTextTests {
         #expect(msg.attachmentText.isEmpty)   // none of them has a text layer: S-074 finds nothing
 
         // Settings reads photos and scanned documents separately (S-148)
-        let photos = MboxSearch.normalize(msg.recognizedText(photos: true, scans: false))
+        let photos = MboxSearch.normalize(try msg.recognizedText(photos: true, scans: false))
         #expect(photos.contains("ikea") && !photos.contains("plumber"))
-        let scans = MboxSearch.normalize(msg.recognizedText(photos: false, scans: true))
+        let scans = MboxSearch.normalize(try msg.recognizedText(photos: false, scans: true))
         #expect(scans.contains("plumber") && !scans.contains("ikea"))
-        #expect(msg.recognizedText(photos: false, scans: false).isEmpty)
+        #expect(try msg.recognizedText(photos: false, scans: false).isEmpty)
     }
 
     @Test func aPDFWithTextIsLeftToAttachmentSearch() throws {
@@ -108,7 +108,7 @@ struct ImageTextTests {
         CTLineDraw(line, ctx)
         ctx.endPDFPage(); ctx.closePDF()
         let msg = Self.message([("invoice.pdf", "application/pdf", pdf as Data)])
-        #expect(msg.recognizedText.isEmpty)
+        #expect(try msg.recognizedText().isEmpty)
         #expect(msg.attachmentText.contains("Lisbon"))
     }
 }
@@ -142,6 +142,27 @@ struct ImageTextTests {
     let fresh = try #require(try BodyIndex.build(f, idx.messages, kind: .images))
     #expect(fresh.data == resumed.0 && fresh.offsets == resumed.1)   // same as reading all 40 in one go
     if ImageTextTests.canReadText { #expect(!fresh.matches("word").isEmpty) }
+}
+
+/// Vision failing is not "no words": nothing is saved for those photos and the next build reads them. A single photo
+/// Vision can't take doesn't stop the others.
+@Test func aVisionErrorIsNotSavedAsNoText() throws {
+    struct Broken: Error {}
+    let photo = { (w: Int) in ImageTextTests.raw([("p.png", "image/png", ImageTextTests.png(ImageTextTests.picture("X", w: w, h: 300)))]) + "\r\n" }
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("vision-\(UUID().uuidString).mbox")
+    try Data((photo(400) + photo(500)).utf8).write(to: url)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let f = try MboxFile(url: url)
+    let (idx, _) = try IndexStore.loadOrBuild(f)
+    defer { IndexStore.delete(of: [url]) }
+    #expect(throws: Broken.self) { try BodyIndex.build(f, idx.messages, kind: .images, recognize: { _ in throw Broken() }) }
+    #expect(BodyIndex.load(for: f, expectedCount: 2, kind: .images) == nil)
+
+    let done = try #require(try BodyIndex.build(f, idx.messages, kind: .images, recognize: { image in
+        if image.width == 400 { throw Broken() }   // only this one
+        return image.width == 500 ? "harbour" : nil
+    }))
+    #expect(done.matches("harbour") == [1])
 }
 
 final class Flag: @unchecked Sendable {
