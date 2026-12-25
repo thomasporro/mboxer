@@ -6,7 +6,7 @@ import MboxCore
 @MainActor
 enum SpotlightIndexer {
     nonisolated static let enabledKey = "showInSpotlight"
-    nonisolated private static let doneKey = "spotlightIndexed"   // [opened path: mailbox version]
+    nonisolated private static let doneKey = "spotlightIndexed2"   // [opened path: mailbox version]; 2: entries that never expire
 
     nonisolated static var enabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
 
