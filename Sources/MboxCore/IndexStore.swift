@@ -148,7 +148,10 @@ public enum IndexStore {
             Maildir.deleteCopy(Maildir.copyURL($0, in: dir), in: dir)
         }
         let m = readManifest(dir)
-        let kept = m.filter { !gone.contains($0.value) }
+        var kept = m.filter { !gone.contains($0.value) }
+        for path in opened.flatMap({ recordedPaths(of: $0, in: dir) }) {   // changed or removed since: its index has another name
+            if let old = kept.removeValue(forKey: path), !kept.values.contains(old) { remove(old, in: dir) }
+        }
         if kept.count != m.count { try? JSONEncoder().encode(kept).write(to: manifestURL(dir), options: .atomic) }
     }
 
@@ -213,6 +216,19 @@ public enum IndexStore {
         let m = readManifest(dir).filter { !old.contains($0.value) }
         try? JSONEncoder().encode(m).write(to: manifestURL(dir), options: .atomic)
         return old.count + unpacked
+    }
+
+    /// Which of these mailboxes (as opened) no longer have an index here, so their Spotlight entries go too: deleted in the
+    /// app or with `mbox indexes rm`, or unused for too long.
+    public static func withoutIndex(_ opened: [String], in dir: URL = directory) -> [String] {
+        let indexed = readManifest(dir)
+        return opened.filter { recordedPaths(of: URL(fileURLWithPath: $0), in: dir).allSatisfy { indexed[$0] == nil } }
+    }
+
+    /// The paths an index of this mailbox can be recorded under, that is the file read: itself, the mbox of an Apple Mail
+    /// folder, or a Maildir's copy.
+    private static func recordedPaths(of opened: URL, in dir: URL) -> [String] {
+        [opened, opened.appendingPathComponent("mbox"), Maildir.copyURL(opened, in: dir)].map { $0.resolvingSymlinksInPath().path }
     }
 
     /// Indexes before M4 were JSON named by a hash of the path.

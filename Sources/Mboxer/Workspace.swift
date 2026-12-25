@@ -90,6 +90,7 @@ final class Workspace {
             close(other)   // first, so no index task writes the files again
         }
         IndexStore.delete(of: urls)
+        SpotlightIndexer.removeDeleted()
     }
 
     /// Settings › Stored on This Mac (S-130): one mailbox's index by the path it was made from. An open mailbox goes
@@ -109,6 +110,7 @@ final class Workspace {
         alert.addButton(withTitle: String(localized: "Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         IndexStore.delete(path: path)
+        SpotlightIndexer.removeDeleted()
     }
 
     private static func paths(_ urls: [URL]) -> Set<String> { Set(urls.map { $0.resolvingSymlinksInPath().path }) }
