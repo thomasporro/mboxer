@@ -1,4 +1,5 @@
 import Foundation
+import TestEnvironment
 import Testing
 @testable import MboxCore
 
@@ -46,10 +47,10 @@ private func meta(_ i: Int, from: String, to: String = "me@example.com", year: I
 // S-102: grouping 20,000 addresses adds little to the people index build.
 @Test func groupingTwentyThousandAddressesIsFast() {
     let metas = (0 ..< 20_000).map { i in meta(i, from: "Name\(["a", "b", "c", "d"][i % 4]) Surname\(["x", "y"][i % 2]) <p\(i)@x.com>") }
-    let t = Date()
+    let t = threadSeconds()
     let people = People(metas)
     let limit = _isDebugAssertConfiguration() ? 2.0 : 0.5
-    #expect(Date().timeIntervalSince(t) < limit)
+    #expect(threadSeconds() - t < limit)
     #expect(people.persons.count == 5)   // four names, plus me@example.com as the recipient
 }
 
