@@ -80,6 +80,11 @@ public enum Archive {
         }
     }
 
+    /// Whether `mailbox` was unpacked from an archive, so deleting its index deletes the mailbox too.
+    public static func isUnpacked(_ mailbox: URL, in dir: URL = IndexStore.directory) -> Bool {
+        mailbox.standardizedFileURL.path.hasPrefix(root(dir).standardizedFileURL.path + "/")
+    }
+
     /// Deletes the unpacked copy that holds `mailbox`, if it is one (Delete Cache, S-089).
     static func deleteUnpacked(holding mailbox: URL, in dir: URL) {
         let r = root(dir).standardizedFileURL.path + "/"
