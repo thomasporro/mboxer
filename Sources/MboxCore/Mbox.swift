@@ -395,6 +395,34 @@ public enum Exporter {
         return safeName("\(d) \(m.subject.isEmpty ? "no subject" : m.subject)") + ".eml"
     }
 
+    /// The export would replace the mailbox it reads from.
+    public struct ReplacesOpenMailbox: LocalizedError {
+        public var errorDescription: String? { String(localized: "This is the mailbox you are exporting from. Choose another name or folder.") }
+    }
+
+    /// Puts the file `write` makes at `url`. A file already there stays as it was until the new one is complete, so a
+    /// cancelled or failed export (`write` returns false or throws) never costs it. Refuses to replace any of `sources`,
+    /// or a folder that holds one (an Apple Mail export).
+    public static func replacing(_ url: URL, sources: [URL], write: (URL) throws -> Bool) throws -> Bool {
+        let fm = FileManager.default, url = url.resolvingSymlinksInPath()   // a link stays, and its file is replaced
+        func id(_ u: URL) -> NSObject? { (try? u.resolvingSymlinksInPath().resourceValues(forKeys: [.fileResourceIdentifierKey]))?.fileResourceIdentifier as? NSObject }
+        if let target = id(url) {
+            for source in sources {
+                var u = source.resolvingSymlinksInPath()
+                while u.path != "/" {
+                    if id(u) == target { throw ReplacesOpenMailbox() }
+                    u.deleteLastPathComponent()
+                }
+            }
+        }
+        let dir = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
+        defer { try? fm.removeItem(at: dir) }
+        let new = dir.appendingPathComponent(url.lastPathComponent)
+        guard try write(new) else { return false }
+        if fm.fileExists(atPath: url.path) { _ = try fm.replaceItemAt(url, withItemAt: new) } else { try fm.moveItem(at: new, to: url) }
+        return true
+    }
+
     /// Writes the messages as one new mbox file (S-071): each message's stored bytes (">From " escapes kept) after its own
     /// "From " line, so Mail, Thunderbird and Mboxer read it with labels and flags. Never overwrites. `progress` gets
     /// the count written; when `cancelled` returns true the partial file is removed and the result is false.
