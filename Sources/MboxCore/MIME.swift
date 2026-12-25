@@ -493,22 +493,29 @@ public enum MIME {
 
     /// `inlined`: positions in `parts` of those put where the HTML refers to them.
     public static func safeHTML(_ html: String, inline parts: [MimePart]) -> (html: String, inlined: Set<Int>) {
-        let source = DarkMode.lightOnly(html)
-        var h = source
+        // Cut at every "cid:", so pictures go in once at the end: replacing them one by one searches the ones already in.
+        let pieces = DarkMode.lightOnly(html).components(separatedBy: "cid:")
+        let ids = Set(parts.compactMap(\.contentID)).subtracting([""]).sorted { $0.count > $1.count }   // longest first: img10 is not img1
+        let used = pieces.dropFirst().map { piece in ids.first { piece.hasPrefix($0) } }
+        var pictures: [String: String] = [:]
         var shown = "", inlined: Set<Int> = []
         var budget = 40_000_000  // shortcut: images past ~40 MB per message, counting each use, aren't shown inline; Quick Look still opens them
         for (i, p) in parts.enumerated() {
-            if let cid = p.contentID, !cid.isEmpty, h.contains("cid:\(cid)") {
-                let size = p.approximateSize * (source.components(separatedBy: "cid:\(cid)").count - 1)   // not `h`: it grows by every picture put in
-                guard size <= budget else { continue }
-                budget -= size
+            let cid = p.contentID ?? "", uses = used.count { $0 == cid }
+            if uses > 0, pictures[cid] == nil {
+                guard p.approximateSize * uses <= budget else { continue }
+                budget -= p.approximateSize * uses
                 inlined.insert(i)
-                h = h.replacingOccurrences(of: "cid:\(cid)", with: "data:\(p.mimeType);base64,\(p.decodedData().base64EncodedString())")
+                pictures[cid] = "data:\(p.mimeType);base64,\(p.decodedData().base64EncodedString())"
             } else if p.mimeType.hasPrefix("image/"), p.approximateSize <= budget {
                 // Image attachments the HTML doesn't reference: show them below the body.
                 budget -= p.approximateSize
                 shown += "<p><img style=\"max-width:100%\" alt=\"\(escapeHTML(p.displayName))\" src=\"data:\(p.mimeType);base64,\(p.decodedData().base64EncodedString())\"></p>"
             }
+        }
+        var h = pieces[0]
+        for (piece, cid) in zip(pieces.dropFirst(), used) {
+            if let cid, let picture = pictures[cid] { h += picture + piece.dropFirst(cid.count) } else { h += "cid:" + piece }
         }
         if !shown.isEmpty { h += "<hr>" + shown }
         let csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:\">"

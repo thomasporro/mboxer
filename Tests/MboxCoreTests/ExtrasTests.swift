@@ -74,6 +74,13 @@ import Testing
     #expect(MIME.safeHTML(html, inline: [part("logo", megabytes: 41), part("logo", megabytes: 1)]).inlined == [1])   // same ID twice
 }
 
+@Test func picturesGoWhereTheirOwnIDIs() {
+    func part(_ cid: String) -> MimePart { MIME.parse(Data("Content-Type: image/png\r\nContent-ID: <\(cid)>\r\n\r\n\(cid)".utf8)) }
+    func src(_ cid: String) -> String { "<img src=\"data:image/png;base64,\(Data(cid.utf8).base64EncodedString())\">" }
+    let shown = MIME.safeHTML("<img src=\"cid:img10\"><img src=\"cid:img1\"><img src=\"cid:none\">", inline: [part("img1"), part("img10")])
+    #expect(shown.html.hasSuffix(src("img10") + src("img1") + "<img src=\"cid:none\">") && shown.inlined == [0, 1])
+}
+
 @Test func plainTextNamingAPictureKeepsItsWords() {
     let raw = "Content-Type: multipart/mixed; boundary=B\r\n\r\n--B\r\nContent-Type: text/plain\r\n\r\nsee [cid:a.png]\r\n--B\r\n"
         + "Content-Type: image/png; name=a.png\r\nContent-ID: <a.png>\r\n\r\nPNG\r\n--B--\r\n"
