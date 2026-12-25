@@ -12,7 +12,7 @@ extension Commands {
                 params: [id], example: "mbox trust 1832", run: runTrust),
         Command(name: "indexes", summary: "List the mailbox indexes kept on this Mac: size path (gone = mailbox moved or deleted).",
                 params: [], example: "mbox indexes", run: runIndexes),
-        Command(name: "indexes rm", summary: "Delete one mailbox's index on this Mac (the mailbox stays; opening it rebuilds the index).",
+        Command(name: "indexes rm", summary: "Delete one mailbox's index on this Mac (the mailbox stays, but not a copy Mboxer unpacked from an archive or made from a Maildir).",
                 params: [pos("path", "the mailbox path, as `mbox indexes` lists it", rest: true)],
                 example: "mbox indexes rm ~/Mail/old.mbox --yes", readOnly: false, destructive: true, run: runIndexesRm),
     ]
@@ -98,10 +98,10 @@ extension Commands {
         guard let s = IndexStore.stored().first(where: { $0.path == path || $0.path == URL(fileURLWithPath: path).standardized.path }) else {
             throw CLIError.notFound("no index for \"\(raw)\". Paths: mbox indexes")
         }
-        let file = URL(fileURLWithPath: s.path), together = IndexStore.deletedTogether(with: file)
+        let file = URL(fileURLWithPath: s.path), together = IndexStore.deletedTogether(with: [file])
         let copy = IndexStore.isCopy(file)   // Mboxer's copy of the mail goes with its index
         let what = !copy ? "" : together.count > 1 ? " and all \(together.count) mailboxes unpacked from its archive" : " and that copy of the mail"
-        let shown = "the index of \(s.path)\(what) (\(Fmt.size(Int(copy ? IndexStore.size(of: together) : s.bytes))))"
+        let shown = "the index of \(s.path)\(what) (\(Fmt.size(Int(copy ? IndexStore.size(of: [file]) : s.bytes))))"
         guard a.yes else {
             return Output(text: "would delete \(shown). Add --yes to delete it", json: ["deleted": false, "wouldDelete": s.path])
         }
