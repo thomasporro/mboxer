@@ -196,7 +196,8 @@ public enum IndexStore {
         let unpacked = Archive.prune(maxAge: maxAge, now: now, in: dir) + Maildir.prune(maxAge: maxAge, now: now, in: dir)
         guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return unpacked }
         var newest: [String: Date] = [:]
-        for f in files where !["paths.json", "Unpacked", "Maildir", PeopleFixes.fileName].contains(f.lastPathComponent) {
+        for f in files where !["paths.json", "Unpacked", "Maildir"].contains(f.lastPathComponent)
+            && !f.lastPathComponent.hasPrefix("people") {   // people.json and copies of it that could not be read
             let base = String(f.lastPathComponent.prefix { $0 != "." })
             let d = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
             // Left by an index build that was killed (BodyIndex.build); one still running wrote to its file just now.

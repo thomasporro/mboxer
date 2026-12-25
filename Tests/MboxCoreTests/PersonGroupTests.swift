@@ -86,6 +86,24 @@ private func meta(_ i: Int, from: String, to: String = "me@example.com", year: I
     #expect(People([meta(0, from: "Mario Rossi <mario@work.it>")], fixes: fixes).persons.count == 2)   // fixes for absent addresses are ignored
 }
 
+/// A file that can't be read loads as no fixes; saving over it would lose every merge in it.
+@Test func unreadablePeopleFixesAreKept() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("people-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("people.json")
+    var fixes = PeopleFixes()
+    fixes.merge("a@x.it", into: "b@x.it")
+    try fixes.save(to: url)
+    try fixes.save(to: url)   // a good file is simply replaced
+    #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path) == ["people.json"])
+    try Data("{broken".utf8).write(to: url)
+    #expect(PeopleFixes.load(from: url) == PeopleFixes())
+    try fixes.save(to: url)
+    #expect(PeopleFixes.load(from: url) == fixes)
+    let kept = try #require(FileManager.default.contentsOfDirectory(atPath: dir.path).first { $0 != "people.json" })
+    #expect(try Data(contentsOf: dir.appendingPathComponent(kept)) == Data("{broken".utf8))
+}
+
 // S-104: person: searches every address of a person; from: stays literal.
 @Test func personOperatorExpandsToEveryAddress() {
     let metas = [

@@ -158,6 +158,9 @@ final class AppModel {
         : [] {
         didSet {
             if Snapshot.dir == nil, let data = SavedSearchStore.encode(savedSearches) {
+                if let lost = SavedSearchStore.unreadable(UserDefaults.standard.data(forKey: Self.savedSearchesKey)) {
+                    UserDefaults.standard.set(lost, forKey: SavedSearchStore.unreadableKey)
+                }
                 UserDefaults.standard.set(data, forKey: Self.savedSearchesKey)
             }
         }
