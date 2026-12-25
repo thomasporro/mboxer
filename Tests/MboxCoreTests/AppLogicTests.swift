@@ -20,3 +20,15 @@ import Testing
     _ = loads.next()                                              // selection cleared
     #expect(!loads.isCurrent(second))
 }
+
+@Test func searchCoverageNamesWhatWasLeftOut() {
+    func text(_ body: SearchCoverage.Part, _ atts: SearchCoverage.Part, _ images: SearchCoverage.Part, unread: Int = 0) -> String {
+        SearchCoverage.text(emails: 10, unread: unread, body: body, attachments: atts, images: images)
+    }
+    #expect(text(.ready, .ready, .ready) == "Searched 10 of 10 emails")
+    #expect(text(.ready, .ready, .off, unread: 3) == "Searched 7 of 10 emails (3 could not be read)")
+    #expect(text(.building, .off, .off) == "Searched 10 of 10 emails; message text and attachments not yet included")
+    #expect(text(.failed, .failed, .failed) == "Searched 10 of 10 emails; message text and attachments could not be searched")
+    #expect(text(.ready, .failed, .failed) == "Searched 10 of 10 emails; attachments could not be searched")
+    #expect(text(.ready, .ready, .building) == "Searched 10 of 10 emails; text in images not yet included")
+}
