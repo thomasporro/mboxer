@@ -78,7 +78,9 @@ final class Workspace {
         let size = ByteCountFormatter.string(fromByteCount: IndexStore.size(of: urls), countStyle: .file)
         let alert = NSAlert()
         alert.messageText = String(localized: "Delete the index of “\(m.displayName)”?")
-        alert.informativeText = String(localized: "The mailbox closes and its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
+        alert.informativeText = urls.contains { Archive.isUnpacked($0) }
+            ? String(localized: "The mailbox closes. Its index and the mailbox unpacked from its archive (\(size)) are removed from this Mac. The archive isn’t touched: without it, this email is gone.")
+            : String(localized: "The mailbox closes and its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
         alert.addButton(withTitle: String(localized: "Delete Index")).hasDestructiveAction = true
         alert.addButton(withTitle: String(localized: "Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -92,7 +94,9 @@ final class Workspace {
         if let m = models.first(where: { $0.file?.url.path == path }) { return deleteIndex(of: m) }
         let alert = NSAlert()
         alert.messageText = String(localized: "Delete the index of “\(name)”?")
-        alert.informativeText = String(localized: "Its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
+        alert.informativeText = Archive.isUnpacked(URL(fileURLWithPath: path))
+            ? String(localized: "Its index and the mailbox unpacked from its archive (\(size)) are removed from this Mac. The archive isn’t touched: without it, this email is gone.")
+            : String(localized: "Its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
         alert.addButton(withTitle: String(localized: "Delete Index")).hasDestructiveAction = true
         alert.addButton(withTitle: String(localized: "Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }

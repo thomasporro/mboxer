@@ -600,4 +600,6 @@
 "Delete Index" = "Delete Index";
 "Delete the index of “%@”?" = "Delete the index of “%@”?";
 "Its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "Its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.";
+"Its index and the mailbox unpacked from its archive (%@) are removed from this Mac. The archive isn’t touched: without it, this email is gone." = "Its index and the mailbox unpacked from its archive (%@) are removed from this Mac. The archive isn’t touched: without it, this email is gone.";
 "The mailbox closes and its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "The mailbox closes and its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.";
+"The mailbox closes. Its index and the mailbox unpacked from its archive (%@) are removed from this Mac. The archive isn’t touched: without it, this email is gone." = "The mailbox closes. Its index and the mailbox unpacked from its archive (%@) are removed from this Mac. The archive isn’t touched: without it, this email is gone.";

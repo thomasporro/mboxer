@@ -115,10 +115,17 @@ public enum IndexStore {
         })
     }
 
-    /// Bytes the indexes of these mailboxes take on disk (S-089).
+    private static func fileSize(_ u: URL) -> Int64 { Int64((try? u.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+
+    /// Bytes of a mailbox file this app made (unpacked from an archive, or copied from a Maildir), which goes with its index.
+    private static func copySize(_ file: URL, in dir: URL) -> Int64 {
+        Archive.isUnpacked(file, in: dir) || Maildir.isCopy(file, in: dir) ? fileSize(file) : 0
+    }
+
+    /// Bytes that deleting the indexes of these mailboxes frees (S-089).
     public static func size(of opened: [URL], in dir: URL = directory) -> Int64 {
-        bases(of: opened, in: dir).flatMap { files($0, in: dir) }
-            .reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+        bases(of: opened, in: dir).flatMap { files($0, in: dir) }.reduce(0) { $0 + fileSize($1) }
+            + opened.reduce(0) { $0 + copySize(Maildir.savedCopy(of: $1, in: dir) ?? $1, in: dir) }
     }
 
     /// Deletes the indexes of these mailboxes; the next open rebuilds them (S-089).
@@ -144,7 +151,7 @@ public enum IndexStore {
     /// Every mailbox with an index here, biggest first. Paths sharing one index (a moved file) count it once each.
     public static func stored(in dir: URL = directory) -> [Stored] {
         readManifest(dir).compactMap { path, base in
-            let bytes = files(base, in: dir).reduce(Int64(0)) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+            let bytes = files(base, in: dir).reduce(copySize(URL(fileURLWithPath: path), in: dir)) { $0 + fileSize($1) }
             return bytes > 0 ? Stored(path: path, bytes: bytes) : nil
         }
         .sorted { ($0.bytes, $1.path) > ($1.bytes, $0.path) }

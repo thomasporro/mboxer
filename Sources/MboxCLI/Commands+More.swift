@@ -98,11 +98,12 @@ extension Commands {
         guard let s = IndexStore.stored().first(where: { $0.path == path || $0.path == URL(fileURLWithPath: path).standardized.path }) else {
             throw CLIError.notFound("no index for \"\(raw)\". Paths: mbox indexes")
         }
-        let shown = "the index of \(s.path) (\(Fmt.size(Int(s.bytes))))"
+        let unpacked = Archive.isUnpacked(URL(fileURLWithPath: s.path))   // goes with its index
+        let shown = "the index of \(s.path)\(unpacked ? " and that mailbox, unpacked from an archive" : "") (\(Fmt.size(Int(s.bytes))))"
         guard a.yes else {
             return Output(text: "would delete \(shown). Add --yes to delete it", json: ["deleted": false, "wouldDelete": s.path])
         }
         IndexStore.delete(path: s.path)
-        return Output(text: "deleted \(shown); the mailbox itself is untouched", json: ["deleted": true, "path": s.path])
+        return Output(text: "deleted \(shown); the \(unpacked ? "archive" : "mailbox itself") is untouched", json: ["deleted": true, "path": s.path])
     }
 }
