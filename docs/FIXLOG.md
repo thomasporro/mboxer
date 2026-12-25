@@ -294,3 +294,28 @@ Fix: the People and Attachments rows never dim; other rows still dim when the se
 Then: the count itself only appeared after a visit. With the gallery on, its list now loads (from cache after the first
 build) when the mailbox opens and when the setting is turned on, so the row shows its number from the start.
 Rule: only rows whose count is a search count dim during a search.
+
+## Replacing a file on export could lose it
+Symptom: exporting over an existing file and then cancelling, or running out of disk, left neither the old file nor a new one.
+Exporting over the open mailbox replaced the archive with the exported part.
+Cause: the old file was deleted before the new one was written.
+Fix: `Exporter.replacing` writes beside the target and swaps at the end; it refuses the mailbox being read.
+Rule: never delete the user's file before its replacement is complete.
+
+## Photos stayed unsearchable after Vision failed once
+Symptom: words in some photos were never found, however often the mailbox was opened.
+Cause: `try?` turned a Vision error into "no text", and the index was saved as complete. Vision fails when two programs of the
+same name compile its models into `~/Library/Caches/<program>` at once.
+Fix: errors end the build before the batch is saved, and the next one reads it again. A photo that fails while a test picture
+works counts as unreadable, so it can't block the rest.
+Rule: a failed read is never cached as an empty result.
+
+## Maildir copies filled the disk and stayed after Delete Index
+Cause: counting messages resolved every Maildir in the folder, which copies it; cleanup didn't know the `Maildir` folder.
+Fix: counts, sizes and deletes use `Maildir.savedCopy`; the copy goes with its index and after 90 days unused.
+Rule: whatever the app writes to the index folder needs its line in `prune` and in both `delete` functions.
+
+## Check senders online showed another mailbox's result
+Cause: results were cached by message id, and ids start at 0 in every mailbox.
+Fix: `MessageKey` (file, offset, length).
+Rule: a cache shared by mailboxes never uses a bare message id.
