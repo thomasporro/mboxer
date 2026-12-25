@@ -4,7 +4,9 @@
 # FIXTURE=<path> uses another fixture, e.g. FIXTURE=Tests/Fixtures/Thunderbird/Inbox scripts/snap.sh list
 set -eu
 cd "$(dirname "$0")/.."
-OUT="${SNAP_DIR:-/tmp/Mboxer-shots}"
+# Pictures and index stay in this checkout: copies do not overwrite each other, and Settings never shows your own mailboxes.
+OUT="${SNAP_DIR:-$PWD/.build/shots}"
+export MBOXER_INDEX_DIR="${MBOXER_INDEX_DIR:-$PWD/.build/shots-index}"
 BIN="$(scripts/app-bundle.sh)"
 echo "SNAPSHOT macOS $(sw_vers -productVersion), SDK $(xcrun --sdk macosx --show-sdk-version), window capture by screencapture"
 caffeinate -u -t 2
