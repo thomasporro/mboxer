@@ -126,7 +126,7 @@ extension Commands {
         // Photos and scanned PDFs: their text, recognised on this Mac (as the app's search does, S-099).
         let read: String?
         do { read = try TextRender.attachmentText(part, try textOptions(a), &r) ?? part.recognizedText() } catch let e as CLIError { throw e } catch {
-            throw CLIError.invalid("this Mac couldn't read the text in \(part.displayName) just now. Try again")
+            throw CLIError.invalid("this Mac couldn't read the text in \(part.displayName) just now. Try again, or save it: mbox save \(m.id) --att \(n) --to ~/Downloads")
         }
         guard let text = read else {
             throw CLIError.invalid("\(part.displayName) (\(part.mimeType)) has no text to read. Save it: mbox save \(m.id) --att \(n) --to ~/Downloads")
