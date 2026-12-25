@@ -236,7 +236,7 @@ By default, `mbox` reads the mailbox last opened in the app; pass `--box <path o
 
 ## Building
 
-Requires **Xcode 26 or later** (macOS 26 SDK, Swift 6). The built app runs on **macOS 14 and later** (Apple Silicon and Intel). There is no `.xcodeproj` — everything builds from the command line via Swift Package Manager.
+Requires **Xcode 27.1 or later** (Xcode 26.6 does not compile it), and `python3` and a network connection for the DMG that `build.sh` makes. The built app runs on **macOS 14 and later** (Apple Silicon and Intel). There is no `.xcodeproj` — everything builds from the command line via Swift Package Manager.
 
 ```sh
 ./build.sh                                          # -> dist/Mboxer.app (universal) and dist/Mboxer.dmg
