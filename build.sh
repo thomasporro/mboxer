@@ -3,6 +3,7 @@
 # Not signed with a Developer ID and not notarized: the ad-hoc signature only lets Apple Silicon run it
 # (README › Install says how to open it the first time). VERSION=1.0.0 ./build.sh sets the version.
 set -eu
+[ $# -eq 0 ] || { echo "build.sh takes no options (got: $*). Debug build: swift build. Version: VERSION=1.2.3 ./build.sh" >&2; exit 2; }
 cd "$(dirname "$0")"
 VERSION="${VERSION:-1.0.0}"
 # Build number YYMMDDBB: the day of HEAD's commit (UTC) and its place among that day's commits, so a commit always
