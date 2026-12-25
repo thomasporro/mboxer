@@ -80,12 +80,25 @@ public enum Archive {
         }
     }
 
-    /// Deletes the unpacked copy that holds `mailbox`, if it is one (Delete Cache, S-089).
-    static func deleteUnpacked(holding mailbox: URL, in dir: URL) {
+    /// The unpacked folder that holds `mailbox`, if it came from an archive.
+    private static func folder(holding mailbox: URL, in dir: URL) -> URL? {
         let r = root(dir).standardizedFileURL.path + "/"
         let p = mailbox.standardizedFileURL.path
-        guard p.hasPrefix(r), let first = p.dropFirst(r.count).split(separator: "/").first else { return }
-        try? FileManager.default.removeItem(at: root(dir).appendingPathComponent(String(first)))
+        guard p.hasPrefix(r), let first = p.dropFirst(r.count).split(separator: "/").first else { return nil }
+        return root(dir).appendingPathComponent(String(first))
+    }
+
+    /// Every mailbox unpacked from the archive `mailbox` came from, itself included; empty if it didn't come from one.
+    /// They go together: a folder missing one would still look like the whole archive.
+    static func unpackedTogether(with mailbox: URL, in dir: URL) -> [URL] {
+        guard let f = folder(holding: mailbox, in: dir) else { return [] }
+        return (try? FileManager.default.contentsOfDirectory(at: f, includingPropertiesForKeys: [.fileSizeKey]))?
+            .filter { $0.pathExtension == "mbox" } ?? []   // not Finder's .DS_Store
+    }
+
+    /// Deletes the unpacked copy that holds `mailbox`, if it is one (Delete Cache, S-089).
+    static func deleteUnpacked(holding mailbox: URL, in dir: URL) {
+        if let f = folder(holding: mailbox, in: dir) { try? FileManager.default.removeItem(at: f) }
     }
 
     /// Deletes unpacked archives not opened for `maxAge` (S-059). Returns how many.

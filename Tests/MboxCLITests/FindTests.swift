@@ -61,7 +61,7 @@ import MboxCore
         let p = Process(), i = Pipe(), o = Pipe(), e = Pipe()
         p.executableURL = tool
         p.arguments = args
-        p.environment = ["MBOXER_INDEX_DIR": "/dev/null/no-such-folder", "MBOX": fixtures.appendingPathComponent("sample.mbox").path]
+        p.environment = ProcessInfo.processInfo.environment.merging(["MBOXER_INDEX_DIR": "/dev/null/no-such-folder", "MBOX": fixtures.appendingPathComponent("sample.mbox").path]) { $1 }
         (p.standardInput, p.standardOutput, p.standardError) = (i, o, e)
         try p.run()
         try i.fileHandleForWriting.write(contentsOf: Data(input.utf8))

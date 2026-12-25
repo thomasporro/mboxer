@@ -1,4 +1,5 @@
 import Foundation
+import TestEnvironment
 import Testing
 @testable import MboxCore
 
@@ -51,10 +52,11 @@ import Testing
     // both directions: 50 ms each in release; debug runs ~5× slower in parallel; GitHub's shared VMs need 3× headroom
     let limit = (_isDebugAssertConfiguration() ? 0.4 : 0.1) * (ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 3)
     for column in People.Sort.allCases {
-        let t = Date()
+        let t = threadSeconds()
         let up = people.sorted(by: column, ascending: true)
         let down = people.sorted(by: column, ascending: false)
-        #expect(Date().timeIntervalSince(t) < limit, "\(column) took \(Date().timeIntervalSince(t))")
+        let took = threadSeconds() - t
+        #expect(took < limit, "\(column) took \(took)")
         #expect(up.map(\.id) == down.reversed().map(\.id))
     }
     let byName = people.sorted(by: .name, ascending: true)
