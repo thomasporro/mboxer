@@ -192,7 +192,7 @@ final class AppModel {
     @ObservationIgnored private var bodyIndex: BodyIndex?
     @ObservationIgnored private var attachmentIndex: BodyIndex?
     @ObservationIgnored private(set) var imageIndex: BodyIndex?
-    @ObservationIgnored private(set) var textIndexesDone = false   // body and attachment text indexes finished (PerfProbe)
+    private(set) var textIndexesDone = false   // every text index finished or failed
     @ObservationIgnored private var bodyIndexFlag: CancelFlag?
     @ObservationIgnored private var bodySearchTask: Task<Void, Never>?
     @ObservationIgnored var exportFlag: CancelFlag?   // the running .eml export (AppModel+Actions)
@@ -687,17 +687,15 @@ final class AppModel {
     /// Snapshot page "summary": a canned summary, no model.
     func showCannedSummary(_ text: String, key: Int) { summary = Summary(key: key, text: text) }
 
-    /// "Searched 21,178 of 21,181 emails (3 could not be read); attachments not yet included" (S-107), from counts the
-    /// model already holds, so "no results" can be trusted. Nil when not searching.
+    /// What the search looked through (S-107), from what the model already holds. Nil when not searching.
     var searchCoverage: String? {
         guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty, !messages.isEmpty else { return nil }
-        let all = messages.count
-        var s = String(localized: "Searched \(all - failedCount) of \(all) emails")
-        if failedCount > 0 { s += String(localized: " (\(failedCount) could not be read)") }
-        let pending = bodyIndexProgress != nil ? String(localized: "message text and attachments")   // attachments are indexed after
-            : attachmentIndexProgress != nil ? String(localized: "attachments") : imageTextProgress != nil ? String(localized: "text in images") : nil
-        if let pending { s += String(localized: "; \(pending) not yet included") }
-        return s
+        func part(_ index: BodyIndex?, _ progress: Double?) -> SearchCoverage.Part {
+            index != nil ? .ready : progress != nil ? .building : textIndexesDone ? .failed : .off
+        }
+        return SearchCoverage.text(emails: messages.count, unread: failedCount, body: part(bodyIndex, bodyIndexProgress),
+                                   attachments: part(attachmentIndex, attachmentIndexProgress),
+                                   images: Self.imageTextOn ? part(imageIndex, imageTextProgress) : .off)
     }
 
     /// After a hand fix in People (S-103): regroup the addresses already counted.

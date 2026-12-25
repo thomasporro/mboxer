@@ -53,9 +53,10 @@ enum MCP {
         guard let c = Commands.all.first(where: { $0.name == name }) else {
             return ["content": [["type": "text", "text": "unknown tool \(name)"]], "isError": true]
         }
-        let r = CLI.run(argv(c, params["arguments"] as? [String: Any] ?? [:]), prefs: prefs)
+        var notes: [String] = []   // stderr on the command line; here nobody would see them
+        let r = CLI.run(argv(c, params["arguments"] as? [String: Any] ?? [:]), prefs: prefs, note: { notes.append($0) })
         let text = r.code == 0 ? r.out : (r.err ?? r.out)
-        return ["content": [["type": "text", "text": text]], "isError": r.code != 0]
+        return ["content": ([text] + notes).map { ["type": "text", "text": $0] }, "isError": r.code != 0]
     }
 
     /// Tool arguments as command-line words: positionals in order, then --name value.

@@ -221,6 +221,7 @@ final class Box {
         if b == nil {
             note("mbox: building the text-search index for \(name) once; this can take minutes on a big mailbox")
             b = try? BodyIndex.build(file, messages)
+            if b == nil { note("mbox: the text-search index of \(name) couldn't be built: only headers were searched, not message text") }
         }
         cachedBody = .some(b)
         return b
