@@ -80,17 +80,24 @@ public enum Archive {
         }
     }
 
-    /// Whether `mailbox` was unpacked from an archive, so deleting its index deletes the mailbox too.
-    public static func isUnpacked(_ mailbox: URL, in dir: URL = IndexStore.directory) -> Bool {
-        mailbox.standardizedFileURL.path.hasPrefix(root(dir).standardizedFileURL.path + "/")
+    /// The unpacked folder that holds `mailbox`, if it came from an archive.
+    private static func folder(holding mailbox: URL, in dir: URL) -> URL? {
+        let r = root(dir).standardizedFileURL.path + "/"
+        let p = mailbox.standardizedFileURL.path
+        guard p.hasPrefix(r), let first = p.dropFirst(r.count).split(separator: "/").first else { return nil }
+        return root(dir).appendingPathComponent(String(first))
+    }
+
+    /// Every mailbox unpacked from the archive `mailbox` came from, itself included; empty if it didn't come from one.
+    /// They go together: a folder missing one would still look like the whole archive.
+    static func unpackedTogether(with mailbox: URL, in dir: URL) -> [URL] {
+        guard let f = folder(holding: mailbox, in: dir) else { return [] }
+        return (try? FileManager.default.contentsOfDirectory(at: f, includingPropertiesForKeys: [.fileSizeKey])) ?? []
     }
 
     /// Deletes the unpacked copy that holds `mailbox`, if it is one (Delete Cache, S-089).
     static func deleteUnpacked(holding mailbox: URL, in dir: URL) {
-        let r = root(dir).standardizedFileURL.path + "/"
-        let p = mailbox.standardizedFileURL.path
-        guard p.hasPrefix(r), let first = p.dropFirst(r.count).split(separator: "/").first else { return }
-        try? FileManager.default.removeItem(at: root(dir).appendingPathComponent(String(first)))
+        if let f = folder(holding: mailbox, in: dir) { try? FileManager.default.removeItem(at: f) }
     }
 
     /// Deletes unpacked archives not opened for `maxAge` (S-059). Returns how many.
