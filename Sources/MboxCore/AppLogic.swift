@@ -52,4 +52,9 @@ public enum SearchCoverage {
         guard let (part, name) = parts.first(where: { $0.0 == .building || $0.0 == .failed }) else { return s }
         return s + (part == .building ? String(localized: "; \(name) not yet included") : String(localized: "; \(name) could not be searched"))
     }
+
+/// One email across every open mailbox, for caches they share: ids start at 0 in each mailbox.
+public struct MessageKey: Hashable, Sendable {
+    let file: URL, offset: Int, length: Int
+    public init(_ meta: MessageMeta, in file: URL) { self.file = file; offset = meta.offset; length = meta.length }
 }
