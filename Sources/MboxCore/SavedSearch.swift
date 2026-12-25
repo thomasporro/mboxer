@@ -32,6 +32,7 @@ public enum SavedSearchStore {
     }
 
     /// Where a stored list that `decode` can't read is kept: it reads as empty, and the next save would write over it.
+    /// shortcut: keeps the latest one only, number them if it ever happens twice to someone
     public static let unreadableKey = "savedSearchesUnreadable"
 
     /// The stored list, if `decode` can't read it.

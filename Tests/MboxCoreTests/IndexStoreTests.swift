@@ -142,12 +142,12 @@ import Testing
     try make("aaa.index", daysAgo: 200); try make("aaa.body", daysAgo: 200)   // unused for months: goes
     try make("bbb.index", daysAgo: 200); try make("bbb.body", daysAgo: 1)     // body used yesterday: stays
     try make("ccc.index", daysAgo: 3)
-    try make("people.json", daysAgo: 200); try make("people.json.unreadable-1", daysAgo: 200)   // the user's merges: never
+    try make("people.json", daysAgo: 200); try make("people-unreadable-1.json", daysAgo: 200)   // the user's merges: never
     IndexStore.record("/m/a.mbox", base: "aaa", in: dir)
     IndexStore.record("/m/c.mbox", base: "ccc", in: dir)
     #expect(IndexStore.prune(now: now, in: dir) == 1)
     let left = try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted()
-    #expect(left == ["bbb.body", "bbb.index", "ccc.index", "paths.json", "people.json", "people.json.unreadable-1"])
+    #expect(left == ["bbb.body", "bbb.index", "ccc.index", "paths.json", "people-unreadable-1.json", "people.json"])
     #expect(IndexStore.readManifest(dir) == ["/m/c.mbox": "ccc"])
 }
 

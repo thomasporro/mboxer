@@ -296,7 +296,7 @@ public struct PeopleFixes: Codable, Equatable, Sendable {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         // `load` reads a file it can't make sense of as no fixes: keep that file instead of writing over it.
         if FileManager.default.fileExists(atPath: url.path), (try? JSONDecoder().decode(Self.self, from: Data(contentsOf: url))) == nil {
-            try FileManager.default.moveItem(at: url, to: url.appendingPathExtension("unreadable-\(UUID().uuidString)"))
+            try FileManager.default.moveItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent("people-unreadable-\(UUID().uuidString).json"))
         }
         try JSONEncoder().encode(self).write(to: url, options: .atomic)
     }
