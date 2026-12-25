@@ -158,6 +158,9 @@ final class AppModel {
         : [] {
         didSet {
             if Snapshot.dir == nil, let data = SavedSearchStore.encode(savedSearches) {
+                if let lost = SavedSearchStore.unreadable(UserDefaults.standard.data(forKey: Self.savedSearchesKey)) {
+                    UserDefaults.standard.set(lost, forKey: SavedSearchStore.unreadableKey)
+                }
                 UserDefaults.standard.set(data, forKey: Self.savedSearchesKey)
             }
         }
@@ -299,6 +302,7 @@ final class AppModel {
         filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
+        closeSummary(); summaries = [:]   // keyed by message number, which the next mailbox uses too
         file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); page = .mail; galleryTask?.cancel(); galleryItems = nil; galleryProgress = nil; galleryShown = []; galleryDocTypes = []; gallerySelection = []; statsTask?.cancel(); stats = nil; thumbnails = Thumbnails(); selectedPerson = nil; labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; selectedYear = nil; yearCounts = []; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; attachmentIndex = nil; attachmentIndexProgress = nil; imageIndex = nil; imageTextProgress = nil; bodySearching = false
         indexing = false; unpacking = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
@@ -665,13 +669,13 @@ final class AppModel {
         summaryTask = Task { [weak self] in
             do {
                 for try await text in Summariser.stream(emails) {
-                    guard let self, self.summary?.key == key else { return }
+                    guard !Task.isCancelled, let self, self.summary?.key == key else { return }
                     self.summary?.text = text
                 }
-                if let self, let s = self.summary, s.key == key { self.summaries[key] = s.text }
+                if !Task.isCancelled, let self, let s = self.summary, s.key == key { self.summaries[key] = s.text }
             } catch is CancellationError {
             } catch {
-                if let self, self.summary?.key == key { self.summary?.error = Summariser.message(for: error) }
+                if !Task.isCancelled, let self, self.summary?.key == key { self.summary?.error = Summariser.message(for: error) }
             }
         }
     }

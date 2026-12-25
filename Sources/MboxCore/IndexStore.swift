@@ -192,16 +192,22 @@ public enum IndexStore {
     }
 
     /// Deletes indexes unused for `maxAge` (a deleted mailbox, or one moved and not opened since: it rescans once).
-    /// Returns how many indexes it deleted. A mailbox's own path is never checked: a moved mailbox keeps its index.
+    /// Unfinished index files go after a day. Returns how many indexes it deleted. A mailbox's own path is never checked: a moved mailbox keeps its index.
     @discardableResult
     public static func prune(maxAge: TimeInterval = 90 * 86_400, now: Date = Date(), in dir: URL = directory) -> Int {
         let fm = FileManager.default
         let unpacked = Archive.prune(maxAge: maxAge, now: now, in: dir) + Maildir.prune(maxAge: maxAge, now: now, in: dir)
         guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return unpacked }
         var newest: [String: Date] = [:]
-        for f in files where !["paths.json", "Unpacked", "Maildir", PeopleFixes.fileName].contains(f.lastPathComponent) {
+        for f in files where !["paths.json", "Unpacked", "Maildir"].contains(f.lastPathComponent)
+            && !f.lastPathComponent.hasPrefix("people") {   // people.json and copies of it that could not be read
             let base = String(f.lastPathComponent.prefix { $0 != "." })
             let d = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
+            // Left by an index build that was killed (BodyIndex.build); one still running wrote to its file just now.
+            if f.lastPathComponent.hasSuffix(".tmp") || f.lastPathComponent.hasSuffix(".tmp.offsets") {
+                if now.timeIntervalSince(d) > 86_400 { try? fm.removeItem(at: f) }
+                continue
+            }
             newest[base] = max(newest[base] ?? .distantPast, d)
         }
         let old = Set(newest.filter { now.timeIntervalSince($0.value) > maxAge }.keys)
