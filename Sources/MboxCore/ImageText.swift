@@ -50,20 +50,24 @@ extension MimePart {
         return try CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).flatMap { try Self.read($0, recognize) }
     }
 
-    /// Reads one image. After an error it tries a blank image too: when that fails as well, Vision is failing (busy, or its
-    /// models didn't load) and the error is thrown, so the caller reads this image another time. When only this image
+    /// Reads one image. After an error it tries a picture of a word: when that fails as well, Vision is failing (busy, or
+    /// its models didn't load) and the error is thrown, so the caller reads this image another time. When only this image
     /// keeps failing, it counts as having no words, so it can't hold up the rest.
     private static func read(_ image: CGImage, _ recognize: (CGImage) throws -> String?) throws -> String? {
         for _ in 0 ..< 3 {
-            do { return try recognize(image) } catch { _ = try recognize(blank) }
+            do { return try recognize(image) } catch { _ = try recognize(probe) }
         }
         return nil
     }
 
-    private static let blank: CGImage = {
-        let ctx = CGContext(data: nil, width: 200, height: 200, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+    /// A word, not a blank page: Vision loads its language files only when it finds text.
+    private static let probe: CGImage = {
+        let ctx = CGContext(data: nil, width: 200, height: 100, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        ctx.setFillColor(.white); ctx.fill(CGRect(x: 0, y: 0, width: 200, height: 200))
+        ctx.setFillColor(.white); ctx.fill(CGRect(x: 0, y: 0, width: 200, height: 100))
+        let word = NSAttributedString(string: "Hello", attributes: [.font: NSFont.systemFont(ofSize: 48), .foregroundColor: NSColor.black])
+        ctx.textPosition = CGPoint(x: 30, y: 35)
+        CTLineDraw(CTLineCreateWithAttributedString(word), ctx)
         return ctx.makeImage()!
     }()
 
