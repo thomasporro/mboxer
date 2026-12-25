@@ -319,3 +319,24 @@ Rule: whatever the app writes to the index folder needs its line in `prune` and 
 Cause: results were cached by message id, and ids start at 0 in every mailbox.
 Fix: `MessageKey` (file, offset, length).
 Rule: a cache shared by mailboxes never uses a bare message id.
+
+## A picture used many times made the email's page huge
+Cause: only pictures the HTML does not refer to counted towards the 40 MB limit, and each use puts the whole picture in again.
+Fix: every use counts; a picture left out is listed as an attachment (`ParsedMessage.inlined`).
+Rule: whatever the page leaves out must still be reachable from a chip.
+
+## An AI summary could show under another mailbox's email
+Cause: summaries were cached by message id and `reset()` did not clear them.
+Fix: `reset()` stops the running summary and empties the cache; a cancelled one never writes its result.
+Rule: new per-mailbox state in `AppModel` is cleared in `reset()`.
+
+## Unreadable saved searches or people merges were lost at the next save
+Cause: a list that can't be decoded reads as empty, and saving wrote that over it.
+Fix: the unreadable data is set aside first (`people-unreadable-*.json`, `savedSearchesUnreadable`).
+Rule: before writing over data the user made, check that it could be read.
+
+## Emails stayed in Spotlight after Delete Index
+Cause: only the index files were deleted. Deleting a Spotlight group also deletes groups whose name continues it after a
+period, so `/m/Archive` would have taken `/m/Archive.2024` along.
+Fix: `SpotlightIndexer.removeDeleted` compares what was added with `paths.json`; group names have no periods.
+Rule: a Spotlight domain identifier never contains a raw path.
