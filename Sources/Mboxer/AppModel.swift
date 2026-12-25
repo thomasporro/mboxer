@@ -767,6 +767,7 @@ final class AppModel {
         guard let f = file, attachmentIndex != nil, Self.imageTextOn else { if let chain { finishImageText(nil, chain) }; return }
         let flag = chain ?? CancelFlag()
         bodyIndexFlag = flag   // close() and stopImageText() cancel it
+        textIndexesDone = false   // turned on in Settings later: not failed, not read yet
         let metas = byID, photos = Self.photosOn, scans = Self.scansOn
         Task.detached(priority: .utility) { [weak self] in
             var images = BodyIndex.load(for: f, expectedCount: metas.count, kind: .images)
