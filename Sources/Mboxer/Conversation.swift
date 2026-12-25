@@ -13,6 +13,7 @@ struct ConversationItem: Identifiable {
 enum ConversationHTML {
     struct Options {
         var preferPlain = false   // show the plain-text version when an email has both
+        func plain(_ msg: ParsedMessage) -> Bool { preferPlain && msg.plainText != nil }
         var opaque = false        // Reduce Transparency
         var remoteLoaded = false  // remote images allowed: no "Remote images blocked" note (S-084)
         var theme = Theme.system  // the cards' fill and the accent (Settings › Theme)
@@ -45,7 +46,7 @@ enum ConversationHTML {
         let initials = initialsOf(m.sender)
         let rcpts = [("To", String(localized: "To")), ("Cc", String(localized: "Cc")), ("Bcc", String(localized: "Bcc"))]
             .map { recipients($1, it.msg.root.header($0)) }.joined()
-        let atts = attachmentChips(it.msg, card: k, offset: 0)
+        let atts = attachmentChips(it.msg, card: k, offset: 0, options: options)
         let forwards = forwardedHTML(it.msg, card: k, options: options)
         let trust = trust(it.msg, card: k)
         let c = AvatarColor.rgb(hue: stableHue(addr))
@@ -73,7 +74,7 @@ enum ConversationHTML {
     /// "Remote images blocked · Load Once" on an email whose pictures come from the internet (S-084). The first link opens
     /// Settings › Privacy with Load remote images highlighted.
     static func remoteNote(_ msg: ParsedMessage, _ options: Options) -> String {
-        guard msg.hasRemoteImages, !options.remoteLoaded, !(options.preferPlain && msg.plainText != nil) else { return "" }
+        guard msg.hasRemoteImages, !options.remoteLoaded, !options.plain(msg) else { return "" }
         return """
         <div class="mbv-remote" role="note"><a href="mboxer-privacy:" title="\(String(localized: "Choose whether emails load remote images"))">\(shieldIcon)\(String(localized: "Remote images blocked"))</a>\
         <a class="mbv-remote-load" href="mboxer-loadremote:" title="\(String(localized: "Fetches the images from the internet for this email; the sender can see that you opened it"))">\(String(localized: "Load Once"))</a></div>
