@@ -11,6 +11,7 @@
 "All Messages" = "Tutti i messaggi";
 "Couldn't Export PDF" = "Impossibile esportare il PDF";
 "Couldn't Export “%@”" = "Impossibile esportare “%@”";
+"This is the mailbox you are exporting from. Choose another name or folder." = "Questa è la casella da cui stai esportando. Scegli un altro nome o un'altra cartella.";
 "Couldn't Preview Attachment" = "Impossibile mostrare l’allegato";
 "Couldn't Preview Message" = "Impossibile mostrare il messaggio";
 "Couldn't Save Attachment" = "Impossibile salvare l’allegato";

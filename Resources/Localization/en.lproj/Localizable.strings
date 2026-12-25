@@ -217,6 +217,9 @@
 "From Thunderbird" = "From Thunderbird";
 "From another mail app" = "From another mail app";
 
+/* Mbox.swift */
+"This is the mailbox you are exporting from. Choose another name or folder." = "This is the mailbox you are exporting from. Choose another name or folder.";
+
 /* MboxerApp.swift */
 "Actual Size" = "Actual Size";
 "Ask About Your Mail…" = "Ask About Your Mail…";
