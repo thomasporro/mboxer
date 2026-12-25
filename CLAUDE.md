@@ -7,7 +7,7 @@ strings and releases: `CONTRIBUTING.md`.
 swift build && swift test         # debug build, unit tests
 tools/grid-lint.sh                # must print PASS
 tools/strings.sh                  # after changing text people see; then translate it.lproj
-scripts/snap.sh list,reader       # light and dark PNGs of these pages (all without a list) in /tmp/Mboxer-shots
+scripts/snap.sh list,reader       # light and dark PNGs of these pages (all without a list) in .build/shots
 ./build.sh                        # dist/Mboxer.app and the DMG; takes no options, installs nothing
 ```
 
