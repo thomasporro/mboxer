@@ -33,6 +33,7 @@
 /* AppModel.swift */
 " (%lld could not be read)" = " (%lld non leggibili)";
 "; %@ not yet included" = "; %@ non ancora inclusi";
+"; %@ could not be searched" = "; ricerca non riuscita in: %@";
 "Couldn't Open Mailbox" = "Impossibile aprire la casella";
 "Index loaded from cache" = "Indice caricato dalla cache";
 "Indexed in %@ s" = "Indicizzata in %@ s";
