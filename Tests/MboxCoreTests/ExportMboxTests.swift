@@ -66,6 +66,36 @@ private func source(_ dir: URL) throws -> (MboxFile, [MessageMeta]) {
     #expect(!FileManager.default.fileExists(atPath: other.path))
 }
 
+/// Replace in the save panel: the old file goes only when the new one is complete, and never the mailbox being read.
+@Test func replacingExportKeepsTheOldFileUntilTheNewOneIsDone() throws {
+    let dir = try tempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+    let (f, metas) = try source(dir)
+    let out = dir.appendingPathComponent("out.mbox")
+    func text(_ u: URL) throws -> String { try String(contentsOf: u, encoding: .utf8) }
+    try Data("keep".utf8).write(to: out)
+
+    #expect(try Exporter.replacing(out, sources: [f.url]) { try Exporter.writeMbox(f, metas, to: $0, cancelled: { true }) } == false)
+    #expect(try text(out) == "keep")
+    #expect(throws: CocoaError.self) {   // the disk fills up halfway
+        try Exporter.replacing(out, sources: [f.url]) { try Data("half".utf8).write(to: $0); throw CocoaError(.fileWriteOutOfSpace) }
+    }
+    #expect(try text(out) == "keep")
+    #expect(try Exporter.replacing(out, sources: [f.url]) { try Exporter.writeMbox(f, [metas[1]], to: $0) })
+    #expect(MboxScanner.scan(try MboxFile(url: out).data).map(\.subject) == ["Two"])
+    let new = dir.appendingPathComponent("new.mbox")   // nothing there yet
+    #expect(try Exporter.replacing(new, sources: [f.url]) { try Exporter.writeMbox(f, metas, to: $0) })
+    #expect(MboxScanner.scan(try MboxFile(url: new).data).count == 3)
+
+    // the open mailbox itself, by its path, by a link to it, or as the folder that holds it
+    let before = try text(f.url)
+    let link = dir.appendingPathComponent("link.mbox")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: f.url)
+    for target in [f.url, link, dir] {
+        #expect(throws: Exporter.ReplacesOpenMailbox.self) { try Exporter.replacing(target, sources: [f.url]) { _ in Issue.record("wrote"); return true } }
+    }
+    #expect(try text(f.url) == before)
+}
+
 // S-072: export the message list as a spreadsheet.
 
 @Test func spreadsheetQuotesFieldsAndStartsWithBOM() throws {
