@@ -72,6 +72,8 @@ public struct ParsedMessage: @unchecked Sendable {
     public let html: String?
     public let attachments: [MimePart]
     public let displayHTML: String?
+    /// Content-IDs of the pictures `displayHTML` shows in place; the others are listed as attachments.
+    public let inlined: Set<String>
     /// The shown HTML asks for pictures from the internet (blocked until the user loads them).
     public let hasRemoteImages: Bool
     /// Emails carried inside this one (message/rfc822 parts), parsed, up to `maxForwardDepth` levels deep.
@@ -108,6 +110,7 @@ public struct ParsedMessage: @unchecked Sendable {
             html = nil
             attachments = []
             displayHTML = nil
+            inlined = []
             hasRemoteImages = false
             event = nil
             forwarded = []
@@ -125,7 +128,9 @@ public struct ParsedMessage: @unchecked Sendable {
         // Plain-text mail with pictures goes through the HTML view too, so images (and GIF animation) show.
         let hasImages = att.contains { $0.mimeType.hasPrefix("image/") }
         let source = html ?? (hasImages ? "<pre style=\"white-space:pre-wrap;font:13px -apple-system,sans-serif\">\(MIME.escapeHTML(plainText ?? ""))</pre>" : nil)
-        displayHTML = forDisplay ? source.map { MIME.safeHTML($0, inline: att) } : nil
+        let shown = forDisplay ? source.map { MIME.safeHTML($0, inline: att) } : nil
+        displayHTML = shown?.html
+        inlined = shown?.inlined ?? []
         // The source, not displayHTML: inlined images can make that hundreds of MB of base64 for the regex to crawl.
         hasRemoteImages = forDisplay && (html.map(MIME.hasRemoteImages) ?? false)
         let ics = calendar ?? att.first { $0.mimeType == "text/calendar" || $0.mimeType == "application/ics"
@@ -486,12 +491,17 @@ public enum MIME {
             .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
     }
 
-    public static func safeHTML(_ html: String, inline parts: [MimePart]) -> String {
+    /// `inlined`: Content-IDs of the parts put where the HTML refers to them.
+    public static func safeHTML(_ html: String, inline parts: [MimePart]) -> (html: String, inlined: Set<String>) {
         var h = DarkMode.lightOnly(html)
-        var shown = ""
-        var budget = 40_000_000  // shortcut: images past ~40 MB per message aren't shown inline; Quick Look still opens them
+        var shown = "", inlined: Set<String> = []
+        var budget = 40_000_000  // shortcut: images past ~40 MB per message, counting each use, aren't shown inline; Quick Look still opens them
         for p in parts {
             if let cid = p.contentID, !cid.isEmpty, h.contains("cid:\(cid)") {
+                let size = p.approximateSize * (h.components(separatedBy: "cid:\(cid)").count - 1)
+                guard size <= budget else { continue }
+                budget -= size
+                inlined.insert(cid)
                 h = h.replacingOccurrences(of: "cid:\(cid)", with: "data:\(p.mimeType);base64,\(p.decodedData().base64EncodedString())")
             } else if p.mimeType.hasPrefix("image/"), p.approximateSize <= budget {
                 // Image attachments the HTML doesn't reference: show them below the body.
@@ -501,6 +511,6 @@ public enum MIME {
         }
         if !shown.isEmpty { h += "<hr>" + shown }
         let csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:\">"
-        return csp + h
+        return (csp + h, inlined)
     }
 }

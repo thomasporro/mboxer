@@ -33,7 +33,7 @@ extension ConversationHTML {
     /// attachments start in the card's `allAttachments`, which reader links index.
     static func attachmentChips(_ msg: ParsedMessage, card k: Int, offset: Int) -> String {
         msg.attachments.enumerated().filter { _, p in
-            !(p.contentID.map { !$0.isEmpty && (msg.html ?? "").contains("cid:\($0)") } ?? false)
+            !(p.contentID.map(msg.inlined.contains) ?? false)
         }.map { j, p in
             let size = ByteCountFormatter.string(fromByteCount: Int64(p.approximateSize), countStyle: .file)
             let label = esc(p.isTNEF ? "winmail.dat (Outlook formatting)" : p.displayName)
