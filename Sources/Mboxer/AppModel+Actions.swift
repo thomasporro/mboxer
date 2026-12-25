@@ -160,6 +160,7 @@ extension AppModel {
                             write: @escaping @Sendable ([MessageMeta], URL, @escaping (Int) -> Void, @escaping () -> Bool) throws -> Bool) {
         let metas = exportMetas(rows, wholeList: wholeList)
         guard !metas.isEmpty, exportProgress == nil else { return }
+        let sources = [file?.url, openedURL].compactMap { $0 }   // now: the mailbox can change while the panel is open
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: ext) ?? .data]
         panel.canCreateDirectories = true
@@ -169,7 +170,6 @@ extension AppModel {
             let flag = CancelFlag()
             exportFlag = flag
             exportProgress = (0, metas.count)
-            let sources = [file?.url, openedURL].compactMap { $0 }
             let result = await Task.detached(priority: .userInitiated) { () -> Result<Bool, Error> in
                 Result {
                     try Exporter.replacing(url, sources: sources) { new in
