@@ -9,7 +9,7 @@ project, and everything builds from the command line.
 swift build                 # debug build
 swift test                  # unit tests (MboxCore and the mbox CLI)
 ./build.sh                  # dist/Mboxer.app and dist/Mboxer.dmg (release, universal, ad-hoc signed)
-scripts/snap.sh             # light and dark snapshots of every page in /tmp/Mboxer-shots
+scripts/snap.sh             # light and dark snapshots of every page in .build/shots
 tools/grid-lint.sh          # spacing on the 4 pt grid
 ```
 
@@ -51,7 +51,7 @@ English is the source: `en.lproj` is generated from the code and must not be edi
 3. Check it: `tools/strings.sh` lists missing, stale and mismatched strings, and prints `PASS <code>.lproj` when the
    file is complete.
 4. Build and look at it: `MBOXER_LANGUAGE=<code> scripts/snap.sh` writes snapshots in your language to
-   `/tmp/Mboxer-shots`. Long words can overflow buttons; prefer a shorter word over a cut-off one.
+   `.build/shots`. Long words can overflow buttons; prefer a shorter word over a cut-off one.
 5. Open a pull request with the new folder.
 
 Mboxer follows the Mac's language order (System Settings › General › Language & Region). People can also pick a
