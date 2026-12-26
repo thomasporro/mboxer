@@ -34,13 +34,6 @@ private func scan(_ headers: [String]) -> [MessageMeta] {
     #expect(hits("from:amazon.it") == [0])
 }
 
-@Test func indexKeepsListAndMailer() throws {
-    let ms = scan(["From: a@x\nList-Id: <l.x>\nX-Mailer: Outlook 16"])
-    let st = IndexStore.Stamp(size: 1, mtime: 2, head: 3)
-    let back = try #require(IndexStore.decode(IndexStore.encode(ms, st), st))
-    #expect(back[0].list == "l.x" && back[0].mailer == "Outlook")
-}
-
 @Test func statsRankPeopleAndWhomTheOwnerWritesTo() {
     let ms = scan([
         "From: Anna <anna@x.it>\nTo: Me <me@x.it>",

@@ -1,3 +1,4 @@
+import Compression
 import Foundation
 import Testing
 @testable import MboxCore
@@ -54,8 +55,18 @@ import Testing
     }
 
     @Test func aZipBombIsCutOff() throws {
-        let e = Archive.ZipEntry(name: "big.bin", method: 8, compressed: 10, size: Archive.zipEntryLimit + 1, offset: 0)
-        #expect(throws: (any Error).self) { try Archive.zipData(Data(count: 64), e) }
+        var zip = Data([0x50, 0x4B, 3, 4]) + Data(count: 26)   // a local header with no name, then the deflated bytes
+        let deflate = try OutputFilter(.compress, using: .zlib) { if let d = $0 { zip.append(d) } }
+        let zeros = Data(count: 1 << 20)
+        for _ in 0 ... Archive.zipEntryLimit >> 20 { try deflate.write(zeros) }   // 1 MB over the limit
+        try deflate.finalize()
+        #expect(zip.count < 2 << 20)
+        // The first says it is too big, so nothing is read; the second lies, so only counting the bytes that come out stops it.
+        for (size, compressed) in [(Archive.zipEntryLimit + 1, 0), (10, zip.count - 30)] {
+            let e = Archive.ZipEntry(name: "big.bin", method: 8, compressed: compressed, size: size, offset: 0)
+            let error = #expect(throws: Archive.Failure.self) { try Archive.zipData(zip, e) }
+            #expect(error?.message.contains("too big") == true)
+        }
     }
 
     @Test func documentTypesComeFromTheFileName() {   // S-149
