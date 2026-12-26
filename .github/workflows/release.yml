@@ -1,58 +1,100 @@
 name: Release
 
 # Every merge to main is a release: build the unsigned Mboxer.dmg, attach it to a GitHub release with the update feed, and
-# update the Homebrew cask. scripts/next-version.sh picks the version. Merges that only touch documentation release
-# nothing. Pushing a tag like v1.2.0 by hand still releases that version.
+# update the Homebrew cask. scripts/next-version.sh picks the version. Merges that only touch documentation, tests, tools,
+# skills or workflows release nothing. Pushing a tag like v1.2.0 by hand still releases that version.
+# Two jobs: `build` runs the tests and every outside tool, and never sees a key. `publish` waits for approval, then signs and
+# publishes; try the DMG from the run's artifact before approving.
 # Run it by hand (Actions › Release › Run workflow) for a dry run: same build, the DMG as a run artifact, no release, tap untouched.
+# From main it waits for approval too, and then also tries both keys.
 # No Developer ID signing and no notarization (by design): build.sh signs ad-hoc so Apple Silicon can run it.
 on:
   push:
     branches: [main]
     tags: ["v*"]
-    paths-ignore: ["**.md", "docs/**", ".github/ISSUE_TEMPLATE/**"]   # tags ignore this filter
+    paths-ignore: ["**.md", "docs/**", "Tests/**", "tools/**", ".agents/**", ".github/**"]   # tags ignore this filter
   workflow_dispatch:
 
-# One release at a time, so two merges never pick the same version.
+# One release at a time, in order, so two merges never pick the same version. One waiting for approval holds the next ones up;
+# dry runs never wait for it.
 concurrency:
-  group: release
+  group: ${{ github.event_name == 'push' && 'release' || github.run_id }}
+  queue: max
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  PUBLISH: ${{ github.event_name == 'push' }}   # false: dry run
 
 jobs:
-  release:
+  build:
     runs-on: xcode-27
-    # Holds both keys and only admits main and v* tags. A dry run from another branch goes without it, so without keys.
-    environment: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
-    env:
-      PUBLISH: ${{ github.event_name == 'push' }}   # false: dry run
-      # Private half of a write deploy key on thomasporro/homebrew-tap (packaging/homebrew/README.md).
-      TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
-      # Private half of build.sh's SPARKLE_PUBLIC_KEY (CONTRIBUTING.md › Releases).
-      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+    timeout-minutes: 30   # a run takes about 6
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
         with:
           fetch-depth: 0   # build.sh numbers the build YYMMDDBB from the commit history
-      - uses: maxim-lobanov/setup-xcode@v1
+          persist-credentials: false
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90   # v1.7.0
         with:
           xcode-version: '27.1'
       - name: Version
+        id: version
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="${GITHUB_REF_NAME#v}"
           elif [ "$PUBLISH" = true ] && git describe --exact-match --tags --match 'v*' HEAD; then
             echo "This commit is already released"; exit 1
           else VERSION="$(scripts/next-version.sh)"; fi
           echo "VERSION=$VERSION" | tee -a "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Test
         run: swift test
       - name: Build Mboxer.dmg
         run: |
           ./build.sh   # VERSION comes from the step above
           shasum -a 256 dist/Mboxer.dmg | cut -d' ' -f1 > dist/Mboxer.dmg.sha256
-          echo "SHA256=$(cat dist/Mboxer.dmg.sha256)" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
+        with:
+          name: Mboxer
+          path: |
+            dist/Mboxer.dmg
+            dist/Mboxer.dmg.sha256
+            dist/Mboxer-symbols.zip
+
+  publish:
+    needs: build
+    runs-on: macos-15   # builds nothing, so it needs no Xcode 27, whose machines are often all taken
+    timeout-minutes: 15
+    permissions:
+      contents: write   # creates the release
+    # Holds both keys, waits for a reviewer, and only admits main and v* tags. A dry run from another branch goes without it,
+    # so without keys.
+    environment: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      HAS_SPARKLE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY != '' }}   # only the steps that use a key get the key itself
+      HAS_TAP_KEY: ${{ secrets.TAP_DEPLOY_KEY != '' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4.3.0
+        with:
+          name: Mboxer
+          path: dist
+      - name: Sparkle's signing tool
+        run: |
+          # From Sparkle itself, at the version and checksum the package pins: never from the build job.
+          swift package resolve
+          test -x .build/artifacts/sparkle/Sparkle/bin/generate_appcast
       - name: Update feed (appcast.xml)
-        if: env.PUBLISH == 'true' || env.SPARKLE_PRIVATE_KEY != ''
+        if: env.PUBLISH == 'true' || env.HAS_SPARKLE_KEY == 'true'
+        env:
+          # Private half of build.sh's SPARKLE_PUBLIC_KEY (CONTRIBUTING.md › Releases).
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
           # A release without a signed feed would cut every installed copy off from updates, so stop here instead.
           [ -n "$SPARKLE_PRIVATE_KEY" ] || { echo "SPARKLE_PRIVATE_KEY is not set"; exit 1; }
@@ -62,19 +104,22 @@ jobs:
           grep -q 'sparkle:edSignature=' dist/appcast.xml || { echo "The feed is not signed: does the key match build.sh?"; exit 1; }
       - name: Cask for this version
         run: |
+          SHA256="$(shasum -a 256 dist/Mboxer.dmg | cut -d' ' -f1)"
           sed -e "s/^  version \".*\"/  version \"$VERSION\"/" -e "s/^  sha256 .*/  sha256 \"$SHA256\"/" \
             packaging/homebrew/Casks/mboxer.rb > dist/mboxer.rb
-      - name: Dry run - keep the DMG and cask on the run
+      - name: Dry run - keep the feed and cask on the run
         if: env.PUBLISH != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
         with:
-          name: Mboxer-dry-run
+          name: Mboxer-feed-and-cask
           path: |
-            dist/Mboxer.dmg*
             dist/mboxer.rb
             dist/appcast.xml
       - name: Dry run - the deploy key can push to the tap
-        if: env.PUBLISH != 'true' && env.TAP_DEPLOY_KEY != ''
+        if: env.PUBLISH != 'true' && env.HAS_TAP_KEY == 'true'
+        env:
+          # Private half of a write deploy key on thomasporro/homebrew-tap (packaging/homebrew/README.md).
+          TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
         run: |
           mkdir -p ~/.ssh
           printf '%s\n' "$TAP_DEPLOY_KEY" > ~/.ssh/tap_key && chmod 600 ~/.ssh/tap_key
@@ -87,10 +132,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" dist/Mboxer.dmg dist/Mboxer.dmg.sha256 dist/mboxer.rb dist/appcast.xml \
+          # Run again after a failed tap push: the release is already there, and only the tap is missing.
+          if gh release view "v$VERSION" >/dev/null 2>&1 &&
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)" = "$GITHUB_SHA" ]; then exit 0; fi
+          gh release create "v$VERSION" dist/Mboxer.dmg dist/Mboxer.dmg.sha256 dist/Mboxer-symbols.zip dist/mboxer.rb dist/appcast.xml \
             --target "$GITHUB_SHA" --title "Mboxer $VERSION" --generate-notes
       - name: Update the tap (thomasporro/homebrew-tap)
-        if: env.PUBLISH == 'true' && env.TAP_DEPLOY_KEY != ''
+        if: env.PUBLISH == 'true' && env.HAS_TAP_KEY == 'true'
+        env:
+          # Private half of a write deploy key on thomasporro/homebrew-tap (packaging/homebrew/README.md).
+          TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
         run: |
           mkdir -p ~/.ssh
           printf '%s\n' "$TAP_DEPLOY_KEY" > ~/.ssh/tap_key && chmod 600 ~/.ssh/tap_key
