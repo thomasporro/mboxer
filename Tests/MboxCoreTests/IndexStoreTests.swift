@@ -269,3 +269,10 @@ import Testing
     let build = plain(URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../.build"))
     #expect(ProcessInfo.processInfo.environment["MBOXER_INDEX_DIR"] != nil || plain(IndexStore.directory).hasPrefix(build + "/"))
 }
+
+@Test func mailboxesRecordedAtOnceAreAllKept() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("record-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    DispatchQueue.concurrentPerform(iterations: 40) { IndexStore.record("/mail/\($0).mbox", base: "b\($0)", in: dir) }
+    #expect(IndexStore.readManifest(dir).count == 40)
+}

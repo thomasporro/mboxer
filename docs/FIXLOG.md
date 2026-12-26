@@ -340,3 +340,8 @@ Cause: only the index files were deleted. Deleting a Spotlight group also delete
 period, so `/m/Archive` would have taken `/m/Archive.2024` along.
 Fix: `SpotlightIndexer.removeDeleted` compares what was added with `paths.json`; group names have no periods.
 Rule: a Spotlight domain identifier never contains a raw path.
+
+## Mailboxes opened at the same moment could drop each other's index entry
+Cause: `paths.json` was read, changed and written back with no lock.
+Fix: `IndexStore.manifestLock` is held for the whole change.
+Rule: code that writes `paths.json` takes `manifestLock` before it reads it.

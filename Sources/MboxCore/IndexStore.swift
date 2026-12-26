@@ -75,12 +75,18 @@ public enum IndexStore {
     /// Which index each mailbox path last used, so a changed mailbox's old index can be deleted.
     static func manifestURL(_ dir: URL) -> URL { dir.appendingPathComponent("paths.json") }
 
+    /// Held from reading paths.json to writing it back: mailboxes opened at once would drop each other's entries.
+    /// Recursive because one delete calls the other.
+    // shortcut: this process only; an `mbox` command at the same moment can still drop an entry, until that mailbox is opened again.
+    private static let manifestLock = NSRecursiveLock()
+
     static func readManifest(_ dir: URL) -> [String: String] {
         (try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: manifestURL(dir)))) ?? [:]
     }
 
     /// Notes that `path` now uses index `base`; the index it used before goes, unless another path still uses it.
     static func record(_ path: String, base: String, in dir: URL = directory) {
+        manifestLock.lock(); defer { manifestLock.unlock() }
         var m = readManifest(dir)
         let old = m[path]
         guard old != base else { return }
@@ -141,6 +147,7 @@ public enum IndexStore {
 
     /// Deletes the indexes of these mailboxes, and Mboxer's own copies of the mail (`deletedTogether`, `isCopy`) (S-089).
     public static func delete(of opened: [URL], in dir: URL = directory) {
+        manifestLock.lock(); defer { manifestLock.unlock() }
         let opened = deletedTogether(with: opened, in: dir), gone = bases(of: opened, in: dir)
         gone.forEach { remove($0, in: dir) }
         opened.forEach {
@@ -175,6 +182,7 @@ public enum IndexStore {
     /// Deletes the index made from `path` (unless another path still uses it) and forgets the path; the mailbox stays, unless it is
     /// Mboxer's own copy (`isCopy`).
     public static func delete(path: String, in dir: URL = directory) {
+        manifestLock.lock(); defer { manifestLock.unlock() }
         let together = deletedTogether(with: [URL(fileURLWithPath: path)], in: dir)
         if together.count > 1 { return delete(of: together, in: dir) }
         var m = readManifest(dir)
@@ -213,6 +221,7 @@ public enum IndexStore {
         let old = Set(newest.filter { now.timeIntervalSince($0.value) > maxAge }.keys)
         guard !old.isEmpty else { return unpacked }
         old.forEach { remove($0, in: dir) }
+        manifestLock.lock(); defer { manifestLock.unlock() }
         let m = readManifest(dir).filter { !old.contains($0.value) }
         try? JSONEncoder().encode(m).write(to: manifestURL(dir), options: .atomic)
         return old.count + unpacked
