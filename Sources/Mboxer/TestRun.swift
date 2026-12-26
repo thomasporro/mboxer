@@ -35,6 +35,27 @@ enum TestRun {
         window.makeKeyAndOrderFront(nil)
     }
 
+    /// Files the app would have selected in Finder: a test run only notes them, because Finder would come to the front.
+    private(set) static var shownInFinder: [URL] = []
+
+    static func noteShown(_ urls: [URL]) -> Bool {
+        if Snapshot.dir != nil { shownInFinder += urls }
+        return Snapshot.dir != nil
+    }
+
+    /// Call before a panel or alert opens: AppKit puts it above other apps' windows, so a test run makes it invisible.
+    static func hide(_ window: NSWindow) {
+        guard Snapshot.dir != nil else { return }
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        guard let panel = window as? NSSavePanel, let answer = panelAnswer else { return }
+        panel.directoryURL = answer.folder   // before it opens: later, an open panel ignores it
+        if let name = answer.name { panel.nameFieldStringValue = name }
+    }
+
+    /// The folder, and the file name if not the suggested one, the next panels open with (ActionChecks).
+    static var panelAnswer: (folder: URL, name: String?)?
+
     private static func returnFocus(from app: NSRunningApplication?) {
         guard app == .current else {
             userApp = app

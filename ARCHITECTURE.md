@@ -65,7 +65,8 @@ Three targets plus two command lines and a Quick Look extension, dependencies po
   the app does.
 - **Snapshot mode** (`Snapshot.swift`, `scripts/snap.sh`): renders every page from `Tests/Fixtures/sample.mbox`, run from a
   `.build/snap/Mboxer.app` bundle stamped with the real SDK so Liquid Glass draws. `scripts/perf.sh`
-  measures opening and scrolling through `PerfProbe.swift`.
+  measures opening and scrolling through `PerfProbe.swift`. The pages `export` and `delete-index` (`ActionChecks.swift`) run
+  these actions, answer their panels and alerts, and check the files written.
 - **Grid** (`Grid.swift`, `tools/grid-lint.sh`, `tools/check-layout.swift`): spacing comes from `Space` (4 pt steps);
   snapshots write `<page>-<mode>-layout.json` from `.gridProbe`s; `MBOXER_GRID=1` draws the grid. The reader page is HTML,
   so its card CSS follows the same steps by hand (comment in `ConversationHTML.css`).

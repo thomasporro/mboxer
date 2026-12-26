@@ -94,10 +94,12 @@ final class PDFExport: NSObject, WKNavigationDelegate {
         NSGraphicsContext.restoreGraphicsState()
     }
 
-    /// Places each slice at the top of an A4 page, with the footer.
+    /// Places each slice at the top of an A4 page, with the footer. Made in memory: a PDF context that writes to a file
+    /// empties the old one first, and never tells when the disk is full.
     static func compose(_ slices: [Data], footer: String, to url: URL) throws {
         var media = CGRect(origin: .zero, size: paper)
-        guard let ctx = CGContext(url as CFURL, mediaBox: &media, nil) else { throw CocoaError(.fileWriteUnknown) }
+        let pdf = NSMutableData()
+        guard let consumer = CGDataConsumer(data: pdf), let ctx = CGContext(consumer: consumer, mediaBox: &media, nil) else { throw CocoaError(.fileWriteUnknown) }
         for (k, data) in slices.enumerated() {
             guard let page = PDFDocument(data: data)?.page(at: 0) else { throw CocoaError(.fileWriteUnknown) }
             let box = page.bounds(for: .mediaBox)
@@ -110,6 +112,7 @@ final class PDFExport: NSObject, WKNavigationDelegate {
             ctx.endPDFPage()
         }
         ctx.closePDF()
+        try pdf.write(to: url, options: .atomic)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
