@@ -6,6 +6,7 @@ name: Release
 # Two jobs: `build` runs the tests and every outside tool, and never sees a key. `publish` waits for approval, then signs and
 # publishes; try the DMG from the run's artifact before approving.
 # Run it by hand (Actions › Release › Run workflow) for a dry run: same build, the DMG as a run artifact, no release, tap untouched.
+# From main it waits for approval too, and then also tries both keys.
 # No Developer ID signing and no notarization (by design): build.sh signs ad-hoc so Apple Silicon can run it.
 on:
   push:
@@ -14,9 +15,11 @@ on:
     paths-ignore: ["**.md", "docs/**", "Tests/**", "tools/**", ".agents/**", ".github/**"]   # tags ignore this filter
   workflow_dispatch:
 
-# One release at a time, so two merges never pick the same version.
+# One release at a time, in order, so two merges never pick the same version. One waiting for approval holds the next ones up;
+# dry runs never wait for it.
 concurrency:
-  group: release
+  group: ${{ github.event_name == 'push' && 'release' || github.run_id }}
+  queue: max
 
 permissions:
   contents: read
@@ -53,11 +56,6 @@ jobs:
         run: |
           ./build.sh   # VERSION comes from the step above
           shasum -a 256 dist/Mboxer.dmg | cut -d' ' -f1 > dist/Mboxer.dmg.sha256
-          echo "SHA256=$(cat dist/Mboxer.dmg.sha256)" >> "$GITHUB_ENV"
-      - name: Cask for this version
-        run: |
-          sed -e "s/^  version \".*\"/  version \"$VERSION\"/" -e "s/^  sha256 .*/  sha256 \"$SHA256\"/" \
-            packaging/homebrew/Casks/mboxer.rb > dist/mboxer.rb
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
         with:
           name: Mboxer
@@ -65,7 +63,6 @@ jobs:
             dist/Mboxer.dmg
             dist/Mboxer.dmg.sha256
             dist/Mboxer-symbols.zip
-            dist/mboxer.rb
 
   publish:
     needs: build
@@ -105,6 +102,19 @@ jobs:
           printf '%s' "$SPARKLE_PRIVATE_KEY" | .build/artifacts/sparkle/Sparkle/bin/generate_appcast --ed-key-file - \
             --download-url-prefix "https://github.com/thomasporro/mboxer/releases/download/v$VERSION/" -o dist/appcast.xml feed
           grep -q 'sparkle:edSignature=' dist/appcast.xml || { echo "The feed is not signed: does the key match build.sh?"; exit 1; }
+      - name: Cask for this version
+        run: |
+          SHA256="$(shasum -a 256 dist/Mboxer.dmg | cut -d' ' -f1)"
+          sed -e "s/^  version \".*\"/  version \"$VERSION\"/" -e "s/^  sha256 .*/  sha256 \"$SHA256\"/" \
+            packaging/homebrew/Casks/mboxer.rb > dist/mboxer.rb
+      - name: Dry run - keep the feed and cask on the run
+        if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
+        with:
+          name: Mboxer-feed-and-cask
+          path: |
+            dist/mboxer.rb
+            dist/appcast.xml
       - name: Dry run - the deploy key can push to the tap
         if: env.PUBLISH != 'true' && env.HAS_TAP_KEY == 'true'
         env:
@@ -122,6 +132,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Run again after a failed tap push: the release is already there, and only the tap is missing.
+          if gh release view "v$VERSION" >/dev/null 2>&1 &&
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)" = "$GITHUB_SHA" ]; then exit 0; fi
           gh release create "v$VERSION" dist/Mboxer.dmg dist/Mboxer.dmg.sha256 dist/Mboxer-symbols.zip dist/mboxer.rb dist/appcast.xml \
             --target "$GITHUB_SHA" --title "Mboxer $VERSION" --generate-notes
       - name: Update the tap (thomasporro/homebrew-tap)
