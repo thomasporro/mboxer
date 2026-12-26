@@ -42,6 +42,8 @@ enum Snapshot {
         // MBOXER_WINDOW=900x520 snapshots a smaller window (cramped panes).
         let size = ProcessInfo.processInfo.environment["MBOXER_WINDOW"]?.split(separator: "x").compactMap { Double($0) }
         mainWindow?.setContentSize(size?.count == 2 ? NSSize(width: size![0], height: size![1]) : NSSize(width: 1300, height: 860))
+        if wanted.contains("export") { await ActionChecks.export(model, dir: dir) }
+        if wanted.contains("delete-index") { await ActionChecks.deleteIndex(model, dir: dir) }
         for (mode, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             NSApp.appearance = NSAppearance(named: look)
             for page in allPages where wanted.contains(page) {
@@ -380,5 +382,5 @@ enum Snapshot {
         log("SNAPSHOT \(path) (fallback: no Screen Recording permission)")
     }
 
-    static func log(_ s: String) { FileHandle.standardError.write(Data((s + "\n").utf8)) }
+    nonisolated static func log(_ s: String) { FileHandle.standardError.write(Data((s + "\n").utf8)) }
 }

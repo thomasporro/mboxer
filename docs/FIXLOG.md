@@ -345,3 +345,15 @@ Rule: a Spotlight domain identifier never contains a raw path.
 Cause: `paths.json` was read, changed and written back with no lock.
 Fix: `IndexStore.manifestLock` is held for the whole change.
 Rule: code that writes `paths.json` takes `manifestLock` before it reads it.
+
+## A PDF exported to a full disk cost the old file and said "Exported"
+Symptom: replacing a PDF when the disk was full left 4 KB of a broken PDF in its place, with no error.
+Cause: `CGContext(url:)` empties the file first and reports no write errors; the fix for the other exports missed the PDF.
+Fix: `PDFExport.compose` makes the PDF in memory and writes it atomically. `scripts/snap.sh export` checks every kind of file.
+Rule: never let Core Graphics write to the user's file; write its data with a call that throws.
+
+## Delete Index named one mailbox and deleted a whole folder's indexes
+Symptom: with a folder of mailboxes open, the alert asked about the one shown, then every index of the folder went.
+Cause: the folder is one row in the sidebar, titled with the mailbox it shows, and the alert used that title.
+Fix: for a folder the alert says how many mailboxes and names the folder (`Workspace.deleteIndex`; `scripts/snap.sh delete-index`).
+Rule: an alert names everything its button deletes.
