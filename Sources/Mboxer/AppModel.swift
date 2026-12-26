@@ -365,7 +365,7 @@ final class AppModel {
         Task { [weak self] in   // ~0.3 s on 21k messages: after the list shows, so opening doesn't wait for it
             let people = await Task.detached(priority: .utility) { () -> People in
                 let t = Date(), people = People(all, fixes: PeopleFixes.load())
-                if PerfProbe.mode != nil || ProcessInfo.processInfo.environment["MBOXER_PEOPLE_TEST"] != nil {
+                if PerfProbe.mode != nil {
                     let g = Date()
                     _ = People.grouped(people.all)
                     PerfProbe.log(String(format: "people index %.0f ms, of which grouping %.0f ms (%d addresses, %d people)",
@@ -426,8 +426,6 @@ final class AppModel {
         if let l = ProcessInfo.processInfo.environment["MBOXER_LABEL"] { selectedLabel = l }
         // Test hook: MBOXER_SEARCH=<query> searches at launch.
         if let q = ProcessInfo.processInfo.environment["MBOXER_SEARCH"] { searchText = q }
-        if let q = ProcessInfo.processInfo.environment["MBOXER_TYPE_TEST"] { Task { await PerfProbe.typeTest(self, query: q) } }
-        if ProcessInfo.processInfo.environment["MBOXER_PEOPLE_TEST"] != nil { Task { await PerfProbe.peopleTest(self) } }
         if let mode = PerfProbe.mode { Task { await PerfProbe.run(self, mode: mode, opened: info) } }
         if ProcessInfo.processInfo.environment["MBOXER_SEARCH_OPTIONS"] != nil {
             Task { try? await Task.sleep(for: .seconds(1)); showSearchOptions = true }
@@ -680,7 +678,6 @@ final class AppModel {
         }
     }
 
-    func summaryFinished(_ key: Int) -> Bool { summaries[key] != nil }
 
     /// Closing it, or showing another conversation, stops a summary still being written.
     func closeSummary() {

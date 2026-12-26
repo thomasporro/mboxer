@@ -102,7 +102,7 @@ Cause: rows looked for a label "Unread"/"Non letti", which the fixture has but r
 Fix: one rule in MboxCore (`MailFlags.isUnread`) for rows and `is:unread`: an Unread label, else no Opened on received Gmail mail
 (Inbox, archive, Spam, Trash); sent mail, chats and mailboxes with no read state are never unread. Checked on the real file's
 label counts: 8,486 received messages without Opened.
-Rule: Read a flag from one shared function in MboxCore; check a fixture's labels against the real file's label counts (mboxcheck --labels).
+Rule: Read a flag from one shared function in MboxCore; check a fixture's labels against the real file's label counts (`mbox labels`).
 
 ## One broken email swallowed the next card
 Symptom: in a conversation, an email with unbalanced HTML (an open `<table>`, a stray `</div>`) pulled the following emails
