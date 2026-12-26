@@ -7,6 +7,31 @@ extension MessageMeta {
     public var year: Int? { date.map { yearCalendar.component(.year, from: $0) } }
 }
 
+extension [MessageMeta] {
+    /// Same result as `sorted(using:)`, about 20x faster by date and by sender: sorts positions by a plain key instead of
+    /// moving whole messages, and ranks each distinct sender once (localized comparison is the slow part).
+    /// Not subjects: localized comparison contradicts itself on some, so another algorithm would order those differently.
+    public func inOrder(_ order: [KeyPathComparator<MessageMeta>]) -> [MessageMeta] {
+        guard order.count == 1, let by = order.first else { return sorted(using: order) }
+        if by.keyPath == \MessageMeta.sortDate {
+            let dates = map(\.sortDate)
+            let positions = by.order == .forward ? indices.sorted { dates[$0] < dates[$1] } : indices.sorted { dates[$0] > dates[$1] }
+            return positions.map { self[$0] }
+        }
+        guard by.keyPath == \MessageMeta.sender else { return sorted(using: order) }
+        let texts = map(\.sender)
+        let first = Dictionary(zip(texts, indices), uniquingKeysWith: { a, _ in a })
+        var rank: [String: Int] = [:], last: Int?, r = 0
+        for i in first.values.sorted().sorted(by: { by.compare(self[$0], self[$1]) == .orderedAscending }) {
+            if let l = last, by.compare(self[l], self[i]) != .orderedSame { r += 1 }   // equal to the comparator: same rank
+            rank[texts[i]] = r
+            last = i
+        }
+        let ranks = texts.map { rank[$0]! }
+        return indices.sorted { ranks[$0] < ranks[$1] }.map { self[$0] }
+    }
+}
+
 private let yearCalendar = Calendar.current   // fetched once: Calendar.current per message slowed filtering
 
 /// The address inside "Name <addr>", or the whole value.

@@ -322,3 +322,42 @@ import Testing
     let ms = MboxScanner.scan(Data(mbox.utf8))
     #expect(ms[0].attachments.sorted() == ["Offerta 2024.pdf", "notés.txt", "résumé.docx"])
 }
+
+/// The ASCII fast path gives the same text as folding everything, whatever scripts, marks and spaces are mixed.
+@Test func normalizeFastPathMatchesFullFold() {
+    let parts = ["Hello", "PERCHÉ", "e\u{301}", "\u{301}", "\u{200D}", "\u{A0}", "\u{2003}x", "ß", "ＦＵＬＬ", "Привет", "日本語", "👍🏽", "İ",
+                 " ", "  ", "\t", "\r\n", "\n", "\u{B}", "\u{0}", "\u{1C}", "a_B-9", "\u{FEFF}", "ﬁ"]
+    for a in parts { for b in parts { for c in parts {
+        for s in [a + b + c, a + " " + b + " " + c, " " + a + b + " " + c + " "] where MboxSearch.normalize(s) != MboxSearch.normalizeAny(s) {
+            Issue.record("\(s.unicodeScalars.map { String($0.value, radix: 16) })")
+        }
+    } } }
+}
+
+/// `inOrder` keeps ties in file order and treats texts the comparator calls equal alike, as `sorted(using:)` does.
+@Test func inOrderMatchesStandardSort() {
+    let names = ["anna", "Anna", "Ànna", "zoe", "", "file 10", "file 9", "anna"]
+    let ms = (0 ..< 200).map { i in
+        MessageMeta(id: i, offset: 0, length: 0, date: i % 7 == 0 ? nil : Date(timeIntervalSince1970: Double(i * 37 % 11)), from: "",
+                    subject: names[i * 5 % 8], labels: [], failed: false, sender: names[i * 3 % 8])
+    }
+    for order in [SortOrder.forward, .reverse] {
+        for by in [KeyPathComparator(\MessageMeta.sortDate, order: order), KeyPathComparator(\.sender, order: order),
+                   KeyPathComparator(\.subject, order: order), KeyPathComparator(\.length, order: order)] {
+            #expect(ms.inOrder([by]) == ms.sorted(using: by))
+        }
+    }
+}
+
+/// The byte search finds what `memmem` finds, at both ends and when the rare byte repeats.
+@Test func findMatchesMemmem() {
+    for (needle, rare) in [("\nFrom ", 5), (">From ", 0), ("--b", 0)] {
+        for text in ["", needle, "x" + needle, "---b", ">>From ", " \nFrom", "\n From \nFrom  ", needle.dropLast() + needle, "--" + needle + needle] {
+            let t = Array(text.utf8), n = Array(needle.utf8)
+            t.withUnsafeBufferPointer { b in
+                guard let p = b.baseAddress else { return }
+                #expect(find(n, rare: rare, p, 0, t.count) == memmem(p, t.count, n, n.count).map { offset(p, $0) }, "\(needle.debugDescription) in \(text.debugDescription)")
+            }
+        }
+    }
+}

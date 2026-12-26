@@ -9,7 +9,7 @@ symlinks = {"Applications": "/Applications"}
 icon = "Resources/AppIcon.icns"
 background = "packaging/dmg/background.png"  # background@2x.png is picked up for Retina
 
-format = "UDZO"
+format = "ULMO"  # LZMA, a quarter smaller than zlib
 window_rect = ((200, 140), (640, 400))
 icon_size = 128
 text_size = 13

@@ -5,7 +5,10 @@
 set -eu
 [ $# -eq 0 ] || { echo "build.sh takes no options (got: $*). Debug build: swift build. Version: VERSION=1.2.3 ./build.sh" >&2; exit 2; }
 cd "$(dirname "$0")"
-VERSION="${VERSION:-1.0.0}"
+# The next release, unless it is out already (scripts/next-version.sh). Raise it here to start 1.2 or 2.0.
+VERSION="${VERSION:-1.1.0}"
+# Public half of the key that signs updates (CONTRIBUTING.md › Releases). Empty builds an app without updates.
+SPARKLE_PUBLIC_KEY="${SPARKLE_PUBLIC_KEY-72lOLZ/LUdaR3GBttAOznhhW9fNPAM0znLNOavrvb/k=}"
 # Build number YYMMDDBB: the day of HEAD's commit (UTC) and its place among that day's commits, so a commit always
 # gets the same number and every later commit a bigger one.
 DAY="$(TZ=UTC git log -1 --date=format-local:%y%m%d --format=%cd)"
@@ -26,11 +29,18 @@ vtool -set-build-version macos 14.0 "$(xcrun --sdk macosx --show-sdk-version)" -
 
 DIST=dist
 APP=$DIST/Mboxer.app
-rm -rf "$APP" "$DIST/Mboxer.dmg"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
+rm -rf "$APP" "$DIST/Mboxer.dmg" "$DIST/symbols" "$DIST/Mboxer-symbols.zip"
+# The app ships without its local symbols, about 12 MB. These copies keep them, to read a crash log (CONTRIBUTING.md › Releases).
+mkdir -p "$DIST/symbols"
+cp "$BIN" "$CLI" "$QL" "$DIST/symbols/"
+ditto -c -k "$DIST/symbols" "$DIST/Mboxer-symbols.zip"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BIN" "$APP/Contents/MacOS/Mboxer"
 # The `mbox` command line for agents (README, Command line); scripts/install-cli.sh puts it on PATH.
 cp "$CLI" "$APP/Contents/Helpers/mbox"
+# Sparkle, already ad-hoc signed; its license must travel with it.
+ditto "$(dirname "$BIN")/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+cp THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/"
 # The icon: Icon/AppIcon.icon -> Resources/Assets.car (Liquid Glass) + AppIcon.icns + colour variants, rebuilt when it changed.
 if [ ! -f Resources/Assets.car ] || [ -n "$(find Icon/AppIcon.icon -newer Resources/Assets.car | head -1)" ]; then
   tools/make_icon.sh
@@ -104,6 +114,13 @@ for plist in "$APP/Contents/Info.plist" "$APPEX/Contents/Info.plist"; do
 done
 # Which build this is (S-129): Settings › About shows the date and commit.
 /usr/libexec/PlistBuddy -c "Add :MBVBuildDate string $(date +%Y-%m-%d)" -c "Add :MBVCommit string $(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo '+')" "$APP/Contents/Info.plist"
+# Updates (S-156): each GitHub release carries its own appcast.xml, so "latest" is the feed. Sparkle never installs unasked.
+if [ -n "$SPARKLE_PUBLIC_KEY" ]; then
+  /usr/libexec/PlistBuddy -c "Add :SUPublicEDKey string $SPARKLE_PUBLIC_KEY" \
+    -c "Add :SUFeedURL string https://github.com/thomasporro/mboxer/releases/latest/download/appcast.xml" \
+    -c "Add :SUVerifyUpdateBeforeExtraction bool true" -c "Add :SUAllowsAutomaticUpdates bool false" "$APP/Contents/Info.plist"
+fi
+strip -x "$APP/Contents/MacOS/Mboxer" "$APP/Contents/Helpers/mbox" "$APPEX/Contents/MacOS/MboxQuickLook"   # before signing
 codesign --force --sign - "$APP/Contents/Helpers/mbox"
 codesign --force --sign - --entitlements Resources/QuickLook/MboxQuickLook.entitlements "$APPEX"
 codesign --force --sign - "$APP"

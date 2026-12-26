@@ -411,6 +411,8 @@
 "A theme colours the window and the accent, in light and dark. The app icon colour shows in the Dock and in Finder. Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too." = "A theme colours the window and the accent, in light and dark. The app icon colour shows in the Dock and in Finder. Text size applies to the whole window. View › Bigger (⌘+) and Smaller (⌘-) change it too.";
 "Adds Summarise and Ask to conversations, and answers questions in Quick Find (⌘K). It runs on this Mac; your mail never leaves it." = "Adds Summarise and Ask to conversations, and answers questions in Quick Find (⌘K). It runs on this Mac; your mail never leaves it.";
 "App icon" = "App icon";
+"Asks GitHub once a day for a new version, and asks you before installing it. Your mail is never sent." = "Asks GitHub once a day for a new version, and asks you before installing it. Your mail is never sent.";
+"Check for updates automatically" = "Check for updates automatically";
 "Dark" = "Dark";
 "Language" = "Language";
 "Light" = "Light";
@@ -588,6 +590,9 @@
 "Rose" = "Rose";
 "Solarized" = "Solarized";
 
+/* Updates.swift */
+"Check for Updates…" = "Check for Updates…";
+
 /* WelcomeView.swift */
 "An .mbox file, an Apple Mail export or a folder of mailboxes" = "An .mbox file, an Apple Mail export or a folder of mailboxes";
 "Export your mail from Google Takeout, then open it here" = "Export your mail from Google Takeout, then open it here";
@@ -599,7 +604,10 @@
 "Choose an mbox file, a Google Takeout .zip or .tgz, a mailbox exported from Apple Mail, or a folder of mailboxes" = "Choose an mbox file, a Google Takeout .zip or .tgz, a mailbox exported from Apple Mail, or a folder of mailboxes";
 "Delete Index" = "Delete Index";
 "Delete the index of “%@”?" = "Delete the index of “%@”?";
+"Delete the indexes of the ^[%lld mailbox](inflect: true) in “%@”?" = "Delete the indexes of the ^[%lld mailbox](inflect: true) in “%@”?";
 "Its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "Its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.";
 "Its index and Mboxer’s copy of the mail (%@) are removed from this Mac, with any other mailbox from the same archive. The original archive or Maildir isn’t touched: without it, this email is gone." = "Its index and Mboxer’s copy of the mail (%@) are removed from this Mac, with any other mailbox from the same archive. The original archive or Maildir isn’t touched: without it, this email is gone.";
 "The mailbox closes and its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "The mailbox closes and its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.";
 "The mailbox closes. Its index and Mboxer’s copy of the mail (%@) are removed from this Mac, with any other mailbox from the same archive. The original archive or Maildir isn’t touched: without it, this email is gone." = "The mailbox closes. Its index and Mboxer’s copy of the mail (%@) are removed from this Mac, with any other mailbox from the same archive. The original archive or Maildir isn’t touched: without it, this email is gone.";
+"The mailboxes close and their indexes (%@) are removed from this Mac. The mailboxes themselves aren’t touched; opening them again rebuilds the indexes." = "The mailboxes close and their indexes (%@) are removed from this Mac. The mailboxes themselves aren’t touched; opening them again rebuilds the indexes.";
+"The mailboxes close. Their indexes and Mboxer’s copy of the mail (%@) are removed from this Mac. The original archive or Maildir isn’t touched: without it, this email is gone." = "The mailboxes close. Their indexes and Mboxer’s copy of the mail (%@) are removed from this Mac. The original archive or Maildir isn’t touched: without it, this email is gone.";

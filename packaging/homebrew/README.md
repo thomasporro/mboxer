@@ -14,19 +14,15 @@ the tap as untrusted, run `brew trust thomasporro/tap` once.
 
 - Public repository [`thomasporro/homebrew-tap`](https://github.com/thomasporro/homebrew-tap) (the `homebrew-` prefix is what
   `brew tap` looks for). Each release commits `Casks/mboxer.rb` there.
-- It has a write deploy key, "mboxer release workflow"; the private half is this repository's `TAP_DEPLOY_KEY` secret.
+- It has a write deploy key, "mboxer release environment"; the private half is the `TAP_DEPLOY_KEY` secret of this repository's `release` environment.
   To replace it: `ssh-keygen -t ed25519 -N "" -f k`, `gh repo deploy-key add k.pub --repo thomasporro/homebrew-tap
-  --allow-write`, `gh secret set TAP_DEPLOY_KEY < k`, delete the old key, then `k` and `k.pub`. Without the secret,
+  --allow-write`, `gh secret set TAP_DEPLOY_KEY --env release < k`, delete the old key, then `k` and `k.pub`. Without the secret,
   releases still work; you copy the cask by hand.
 
 ## Release a version
 
-```sh
-git tag v1.0.0 && git push origin v1.0.0
-```
-
-`.github/workflows/release.yml` then tests, builds `Mboxer.dmg` with `VERSION=1.0.0 ./build.sh`, attaches the dmg, its
-SHA-256 and a filled-in `mboxer.rb` to the GitHub release, and, with `TAP_DEPLOY_KEY`, commits that cask to the tap.
+Merge to `main` (CONTRIBUTING.md › Releases). `.github/workflows/release.yml` then tests, builds `Mboxer.dmg`, attaches the
+dmg, its SHA-256, the update feed and a filled-in `mboxer.rb` to the GitHub release, and, with `TAP_DEPLOY_KEY`, commits that cask to the tap.
 
 By hand instead: `VERSION=1.0.0 ./build.sh`, upload `dist/Mboxer.dmg` to a release named `v1.0.0`, then set `version` and
 `sha256` (`shasum -a 256 dist/Mboxer.dmg`) in the tap's `Casks/mboxer.rb`.

@@ -181,7 +181,7 @@ extension AppModel {
             exportFlag = nil
             switch result {
             case .success(true):
-                NSWorkspace.shared.activateFileViewerSelecting([url])
+                showInFinder([url], in: url.deletingLastPathComponent())
                 info = String(inflecting: "Exported ^[\(metas.count) message](inflect: true)")
             case .success(false): info = String(localized: "Export cancelled")
             case .failure(let error):
@@ -227,7 +227,7 @@ extension AppModel {
             exportProgress = (0, 1)
             do {
                 try await PDFExport.write(items, mailbox: mailboxName, to: url)
-                NSWorkspace.shared.activateFileViewerSelecting([url])
+                showInFinder([url], in: url.deletingLastPathComponent())
                 info = String(localized: "Exported \(url.lastPathComponent)")
             } catch {
                 errorTitle = String(localized: "Couldn't Export PDF")
@@ -276,7 +276,7 @@ extension AppModel {
             exportFlag = nil
             switch result {
             case .success(let urls):
-                if urls.count <= 200 { NSWorkspace.shared.activateFileViewerSelecting(urls) } else { NSWorkspace.shared.open(dir) }
+                showInFinder(urls, in: dir)
                 info = String(inflecting: "Saved ^[\(urls.count) file](inflect: true)")
             case .failure(let error):
                 errorTitle = String(localized: "Couldn't Save the Files")
@@ -298,11 +298,7 @@ extension AppModel {
             errorTitle = String(localized: "Export Stopped")
             errorMessage = String(localized: "\(urls.count) messages were exported before an error: \(failure.localizedDescription)")
         }
-        if urls.count > 0 && urls.count <= 200 {
-            NSWorkspace.shared.activateFileViewerSelecting(urls)
-        } else if !urls.isEmpty {
-            NSWorkspace.shared.open(dir)
-        }
+        showInFinder(urls, in: dir)
         info = String(inflecting: "Exported ^[\(urls.count) email file](inflect: true)")
     }
 
@@ -357,7 +353,7 @@ extension AppModel {
             guard let dir = await chooseFolder(prompt: "Save") else { return }
             do {
                 let urls = try await Task.detached(priority: .userInitiated) { try Exporter.saveAttachments(parts, to: dir) }.value
-                NSWorkspace.shared.activateFileViewerSelecting(urls)
+                showInFinder(urls, in: dir)
             } catch {
                 errorTitle = String(localized: "Couldn't Save Attachments")
                 errorMessage = error.localizedDescription
@@ -392,8 +388,16 @@ extension AppModel {
 /// Runs a save/open panel as a sheet on the main window (a free panel when there is none).
 @MainActor
 func runSheet(_ panel: NSSavePanel) async -> URL? {
+    TestRun.hide(panel)
     if let w = NSApp.mainWindow { return await panel.beginSheetModal(for: w) == .OK ? panel.url : nil }
     return panel.runModal() == .OK ? panel.url : nil
+}
+
+/// Selects the files just written in Finder; more than 200 only open their folder.
+@MainActor
+func showInFinder(_ urls: [URL], in dir: URL) {
+    if urls.isEmpty || TestRun.noteShown(urls) { return }
+    if urls.count <= 200 { NSWorkspace.shared.activateFileViewerSelecting(urls) } else { NSWorkspace.shared.open(dir) }
 }
 
 @MainActor

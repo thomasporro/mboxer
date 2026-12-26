@@ -7,7 +7,7 @@
 **A fast, read-only mbox viewer for Mac, with an agent CLI for large email archives.**  
 Gmail Takeout · Apple Mail · Thunderbird · Maildir · Standard `.mbox`
 
-[![CI](https://github.com/thomasporro/mboxer/actions/workflows/ci.yml/badge.svg)](https://github.com/thomasporro/mboxer/actions/workflows/ci.yml)
+[![CI](https://github.com/thomasporro/mboxer/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/thomasporro/mboxer/actions/workflows/ci.yml)
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B%20(Apple%20Silicon%20%26%20Intel)-5856D6?logo=apple&logoColor=white)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34C759.svg)](LICENSE)
@@ -55,6 +55,10 @@ Download `Mboxer.dmg` from [Releases](https://github.com/thomasporro/mboxer/rele
 > xattr -dr com.apple.quarantine /Applications/Mboxer.app
 > ```
 > If macOS still blocks it, open **System Settings › Privacy & Security** and click **Open Anyway**.
+
+### Updates
+
+Mboxer asks once whether to check GitHub for new versions; change it in **Settings › General**, or choose **Mboxer › Check for Updates…**. Version 1.0.0 has no updater: install the next version by hand or with `brew upgrade --cask mboxer`.
 
 ---
 

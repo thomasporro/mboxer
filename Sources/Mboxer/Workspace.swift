@@ -78,12 +78,21 @@ final class Workspace {
         let urls = m.folder?.mailboxes ?? m.openedURL.map { [$0] } ?? []
         let size = ByteCountFormatter.string(fromByteCount: IndexStore.size(of: urls), countStyle: .file)
         let alert = NSAlert()
-        alert.messageText = String(localized: "Delete the index of “\(m.displayName)”?")
-        alert.informativeText = urls.contains { IndexStore.isCopy($0) }
-            ? String(localized: "The mailbox closes. Its index and Mboxer’s copy of the mail (\(size)) are removed from this Mac, with any other mailbox from the same archive. The original archive or Maildir isn’t touched: without it, this email is gone.")
-            : String(localized: "The mailbox closes and its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
+        let copy = urls.contains { IndexStore.isCopy($0) }
+        if let folder = m.folder {   // one row in the sidebar, but every mailbox of the folder goes
+            alert.messageText = String(inflecting: "Delete the indexes of the ^[\(urls.count) mailbox](inflect: true) in “\(folder.name)”?")
+            alert.informativeText = copy
+                ? String(localized: "The mailboxes close. Their indexes and Mboxer’s copy of the mail (\(size)) are removed from this Mac. The original archive or Maildir isn’t touched: without it, this email is gone.")
+                : String(localized: "The mailboxes close and their indexes (\(size)) are removed from this Mac. The mailboxes themselves aren’t touched; opening them again rebuilds the indexes.")
+        } else {
+            alert.messageText = String(localized: "Delete the index of “\(m.displayName)”?")
+            alert.informativeText = copy
+                ? String(localized: "The mailbox closes. Its index and Mboxer’s copy of the mail (\(size)) are removed from this Mac, with any other mailbox from the same archive. The original archive or Maildir isn’t touched: without it, this email is gone.")
+                : String(localized: "The mailbox closes and its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
+        }
         alert.addButton(withTitle: String(localized: "Delete Index")).hasDestructiveAction = true
         alert.addButton(withTitle: String(localized: "Cancel"))
+        TestRun.hide(alert.window)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         let together = Self.paths(IndexStore.deletedTogether(with: urls))
         for other in models where other === m || !together.isDisjoint(with: Self.paths([other.openedURL].compactMap { $0 })) {
@@ -108,6 +117,7 @@ final class Workspace {
             : String(localized: "Its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
         alert.addButton(withTitle: String(localized: "Delete Index")).hasDestructiveAction = true
         alert.addButton(withTitle: String(localized: "Cancel"))
+        TestRun.hide(alert.window)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         IndexStore.delete(path: path)
         SpotlightIndexer.removeDeleted()
