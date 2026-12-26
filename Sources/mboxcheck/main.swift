@@ -4,7 +4,7 @@ import MboxCore
 // Verification CLI. Prints counts and metadata only, never message bodies.
 var args = Array(CommandLine.arguments.dropFirst())
 guard let path = args.first else {
-    print("usage: mboxcheck <file.mbox> [--labels] [--header q] [--body q] [--export <out-dir>] [--label L] [--bench] [--bench-parse]")
+    print("usage: mboxcheck <file.mbox> [--label L] [--body-index q] [--parse-all] [--bench] [--bench-parse] [--bench-ocr [n]]")
     exit(2)
 }
 func opt(_ name: String) -> String? {
@@ -21,25 +21,11 @@ print("undated: \(idx.messages.filter { $0.date == nil }.count)")
 var counts: [String: Int] = [:]
 for m in idx.messages { for l in m.labels { counts[l, default: 0] += 1 } }
 print("labels: \(counts.count)")
-if args.contains("--labels") {
-    for (l, c) in counts.sorted(by: { $0.value > $1.value }) { print("  \(c)\t\(l)") }
-}
 
 var selected = idx.messages
 if let l = opt("--label") {
     selected = selected.filter { $0.labels.contains(l) }
     print("label '\(l)': \(selected.count)")
-}
-if let q = opt("--header") {
-    let fq = MboxSearch.fold(q)
-    selected = selected.filter { MboxSearch.headerKey($0).contains(fq) }
-    print("header '\(q)': \(selected.count)")
-}
-if let q = opt("--body") {
-    let t = Date()
-    let hits = MboxSearch.bodyMatches(f, selected, foldedQuery: MboxSearch.fold(q))
-    selected = selected.filter { hits.contains($0.id) }
-    print("body '\(q)': \(hits.count) in \(String(format: "%.2f", Date().timeIntervalSince(t)))s")
 }
 if let q = opt("--body-index") {
     var t = Date()
@@ -70,12 +56,6 @@ if args.contains("--parse-all") {
     }
     print("both: \(both) plainOnly: \(plainOnly) htmlOnly: \(htmlOnly) noBody: \(noBody) emptyText: \(emptyText) withAttachments: \(withAtt)")
     samples.forEach { print("  " + $0) }
-}
-if let out = opt("--export"), let m = selected.first {
-    let dir = URL(fileURLWithPath: out)
-    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    let urls = try Exporter.export(f, [m], to: dir)
-    print("exported: \(urls[0].path)")
 }
 if args.contains("--bench") {
     // Timings of the app's hot paths on this mailbox (no content printed).
