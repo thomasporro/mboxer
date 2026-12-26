@@ -28,7 +28,11 @@ vtool -set-build-version macos 14.0 "$(xcrun --sdk macosx --show-sdk-version)" -
 
 DIST=dist
 APP=$DIST/Mboxer.app
-rm -rf "$APP" "$DIST/Mboxer.dmg"
+rm -rf "$APP" "$DIST/Mboxer.dmg" "$DIST/symbols" "$DIST/Mboxer-symbols.zip"
+# The app ships without its local symbols, about 12 MB. These copies keep them, to read a crash log (CONTRIBUTING.md › Releases).
+mkdir -p "$DIST/symbols"
+cp "$BIN" "$CLI" "$QL" "$DIST/symbols/"
+ditto -c -k "$DIST/symbols" "$DIST/Mboxer-symbols.zip"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BIN" "$APP/Contents/MacOS/Mboxer"
 # The `mbox` command line for agents (README, Command line); scripts/install-cli.sh puts it on PATH.
@@ -115,6 +119,7 @@ if [ -n "$SPARKLE_PUBLIC_KEY" ]; then
     -c "Add :SUFeedURL string https://github.com/thomasporro/mboxer/releases/latest/download/appcast.xml" \
     -c "Add :SUVerifyUpdateBeforeExtraction bool true" -c "Add :SUAllowsAutomaticUpdates bool false" "$APP/Contents/Info.plist"
 fi
+strip -x "$APP/Contents/MacOS/Mboxer" "$APP/Contents/Helpers/mbox" "$APPEX/Contents/MacOS/MboxQuickLook"   # before signing
 codesign --force --sign - "$APP/Contents/Helpers/mbox"
 codesign --force --sign - --entitlements Resources/QuickLook/MboxQuickLook.entitlements "$APPEX"
 codesign --force --sign - "$APP"
