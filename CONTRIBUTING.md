@@ -70,8 +70,14 @@ new lines to your file; delete the ones it reports as no longer used.
 
 Work lands on `develop`; merging `develop` into `main` releases it. The version is the last one with its patch number
 raised (1.1.0, 1.1.1, …). For a bigger step, raise `VERSION` in `build.sh` in the same merge. Merges that only touch
-documentation release nothing. `.github/workflows/release.yml` builds the unsigned (ad-hoc signed) `Mboxer.dmg` and
+documentation, tests, tools, skills or workflows release nothing. `.github/workflows/release.yml` builds the unsigned (ad-hoc signed) `Mboxer.dmg` and
 attaches it to a GitHub release with `appcast.xml`, the feed installed copies read to find the update. `packaging/homebrew/README.md` says how to update the Homebrew cask.
+
+The build has no access to the keys. Publishing waits for your approval on the run's page: download the `Mboxer` artifact there and
+try the DMG first. If no machine was free, use "Re-run failed jobs".
+
+The app ships without its local symbols. To read a crash log, take `Mboxer-symbols.zip` from the same release and run
+`atos -arch arm64 -o Mboxer -l <load address> <address>`.
 
 Updates are signed with an EdDSA key. `build.sh` holds the public half (`SPARKLE_PUBLIC_KEY`); the private half is the
 `SPARKLE_PRIVATE_KEY` secret of the `release` environment (only `main` and `v*` tags can use it), with a backup outside GitHub. Never lose or change it: installed copies accept
