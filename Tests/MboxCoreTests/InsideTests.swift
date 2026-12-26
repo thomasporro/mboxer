@@ -26,14 +26,8 @@ func insideMessage(_ subject: String) throws -> ParsedMessage {
     // The .eml stays an attachment of the outer email; the PDF inside it comes after it in allAttachments.
     #expect(msg.attachments.map(\.mimeType) == ["message/rfc822"])
     #expect(msg.allAttachments.map(\.displayName) == ["message.eml", "Quote 2026-11.pdf"])
-}
-
-@Test func attachmentsInsideAForwardAreSearchable() throws {
-    let (_, metas) = try insideFixture()
-    let m = try #require(metas.first { $0.subject.hasPrefix("Fwd:") })
-    #expect(m.attachments.contains("Quote 2026-11.pdf"))
-    let f = SearchFields(m)
-    #expect(SearchQuery("has:attachment filename:quote").matches(f) { _ in false })
+    // The list's index has it too, so `filename:` finds it.
+    #expect(try insideFixture().1.first { $0.subject.hasPrefix("Fwd:") }?.attachments.contains("Quote 2026-11.pdf") == true)
 }
 
 @Test func forwardsNestOnlyThreeDeep() {

@@ -5,6 +5,10 @@ import UniformTypeIdentifiers
 /// Spotlight entries for a mailbox's emails (S-062): subject, sender, recipients and date, never the message text.
 /// Each item's identifier is the `mboxer://open` link that shows it, so opening a result needs no lookup.
 public enum SpotlightItems {
+    /// The group a mailbox's entries are in. Deleting a group also deletes those whose name continues it after a period,
+    /// so it has none: `/m/Archive` must not take `/m/Archive.2024` along.
+    public static func domain(_ path: String) -> String { path.replacingOccurrences(of: ".", with: "%2E") }
+
     public static func link(path: String, id: Int) -> URL {
         var c = URLComponents()
         c.scheme = "mboxer"; c.host = "open"
@@ -24,7 +28,9 @@ public enum SpotlightItems {
             a.contentCreationDate = m.date
             a.contentModificationDate = m.date
             a.contentDescription = "\(a.authorNames![0]) · \(mailbox)"
-            return CSSearchableItem(uniqueIdentifier: link(path: path, id: m.id).absoluteString, domainIdentifier: path, attributeSet: a)
+            let item = CSSearchableItem(uniqueIdentifier: link(path: path, id: m.id).absoluteString, domainIdentifier: domain(path), attributeSet: a)
+            item.expirationDate = Date(timeIntervalSinceNow: 90 * 86_400)   // as unused indexes (S-059); renewed while the mailbox is opened
+            return item
         }
     }
 }

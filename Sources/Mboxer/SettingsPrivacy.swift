@@ -170,7 +170,7 @@ struct StorageSettings: View {
                             Workspace.shared.deleteIndex(path: s.path, name: name, size: bytes)
                             refresh()
                         }
-                        .help("Delete this mailbox’s index; opening the mailbox again rebuilds it")
+                        .help("Delete this mailbox’s index from this Mac")
                     } label: {
                         VStack(alignment: .leading, spacing: 0) {
                             Text(name).lineLimit(1)

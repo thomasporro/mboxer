@@ -12,7 +12,7 @@ enum Snapshot {
     static let flatGlass = dir != nil && !CGPreflightScreenCaptureAccess() && !canScreencapture
 
     private static var canScreencapture: Bool {
-        let path = NSTemporaryDirectory() + "mboxer-capture-probe.png"
+        let path = NSTemporaryDirectory() + "mboxer-capture-probe-\(ProcessInfo.processInfo.processIdentifier).png"
         try? FileManager.default.removeItem(atPath: path)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -95,8 +95,8 @@ enum Snapshot {
                 switch page {
                 case "trust": model.selection = Set(model.filtered.first { $0.subject == "Preventivo cucina" }.map { [$0.id] } ?? [])
                 case "trust-online":
-                    if let m = model.filtered.first(where: { $0.subject == "Preventivo cucina" }) {
-                        OnlineCheck.seed(m.id, .init(text: "Checked again online: signature valid (key from studio-rossi.it). studio-rossi.it’s DMARC policy: reject.", tone: "ok"))
+                    if let file = model.file, let m = model.filtered.first(where: { $0.subject == "Preventivo cucina" }) {
+                        OnlineCheck.seed(m, in: file, .init(text: "Checked again online: signature valid (key from studio-rossi.it). studio-rossi.it’s DMARC policy: reject.", tone: "ok"))
                         model.selection = [m.id]
                     }
                 case "trust-warn": model.selection = Set(ids.prefix(1))

@@ -36,3 +36,26 @@ public struct Latest: Sendable {
     public mutating func next() -> Int { ticket += 1; return ticket }
     public func isCurrent(_ t: Int) -> Bool { t == ticket }
 }
+
+/// What a search looked through (S-107), so "no results" can be trusted.
+public enum SearchCoverage {
+    /// `off`: Settings leaves this text out, or it can't be told yet.
+    public enum Part: Sendable { case ready, building, failed, off }
+
+    /// "Searched 21,178 of 21,181 emails (3 could not be read); attachments not yet included". The parts are read in
+    /// this order, each after the one before it, so the first that isn't ready is the one to name.
+    public static func text(emails all: Int, unread failed: Int, body: Part, attachments: Part, images: Part) -> String {
+        var s = String(localized: "Searched \(all - failed) of \(all) emails")
+        if failed > 0 { s += String(localized: " (\(failed) could not be read)") }
+        let parts = [(body, String(localized: "message text and attachments")), (attachments, String(localized: "attachments")),
+                     (images, String(localized: "text in images"))]
+        guard let (part, name) = parts.first(where: { $0.0 == .building || $0.0 == .failed }) else { return s }
+        return s + (part == .building ? String(localized: "; \(name) not yet included") : String(localized: "; \(name) could not be searched"))
+    }
+}
+
+/// One email across every open mailbox, for caches they share: ids start at 0 in each mailbox.
+public struct MessageKey: Hashable, Sendable {
+    let file: URL, offset: Int, length: Int
+    public init(_ meta: MessageMeta, in file: URL) { self.file = file; offset = meta.offset; length = meta.length }
+}

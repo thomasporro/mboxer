@@ -34,7 +34,7 @@ quoted history and signatures cut, long links as `[n host]`. A note in `[ ]` say
 | `mbox save <id> --to DIR` / `mbox export <ids>\|--query Q --to DIR\|file.mbox` | Write files (never overwrites) |
 | `mbox saved list\|add\|rename\|rm\|run` | The app's saved searches |
 | `mbox open <id> [--query Q]` | Show it to the user in the Mboxer window |
-| `mbox indexes` / `mbox indexes rm <path> --yes` | Indexes kept on this Mac / delete one (the mailbox stays) |
+| `mbox indexes` / `mbox indexes rm <path> --yes` | Indexes kept on this Mac / delete one (the mailbox stays, but not a copy Mboxer unpacked from an archive or made from a Maildir: run it without `--yes` first) |
 
 Query (Gmail syntax): words, `"phrase"`, `-word`, `OR`, `from:` `to:` `subject:` `label:` `in:sent` `is:unread`
 `has:attachment` `filename:pdf` `list:offers.amazon.it` (mailing list; `mbox stats --by list`, `--by domain`, `--by app` rank them) `type:pdf` (also `document`, `spreadsheet`, `presentation`, `text`) `larger:5M` `after:2024/01/31` `before:` `newer_than:7d` `older_than:1y`

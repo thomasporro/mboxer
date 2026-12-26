@@ -13,7 +13,7 @@ extension ConversationHTML {
         }
         var body: String
         var simple = true
-        if let h = msg.displayHTML, !(options.preferPlain && msg.plainText != nil) {
+        if let h = msg.displayHTML, !options.plain(msg) {
             // Balanced first, so its tags close inside its own card and never nest the next one (S-064).
             body = forward ? HTMLBalance.balance(h) : Quote.collapse(HTMLBalance.balance(h), id: id)
             simple = DarkMode.isSimple(h)
@@ -29,12 +29,10 @@ extension ConversationHTML {
         return (body, simple)
     }
 
-    /// Chips for `msg.attachments` (pictures the HTML already shows are left out). `offset`: where this email's
+    /// Chips for `msg.attachments` (pictures the page already shows are left out; plain text shows none). `offset`: where this email's
     /// attachments start in the card's `allAttachments`, which reader links index.
-    static func attachmentChips(_ msg: ParsedMessage, card k: Int, offset: Int) -> String {
-        msg.attachments.enumerated().filter { _, p in
-            !(p.contentID.map { !$0.isEmpty && (msg.html ?? "").contains("cid:\($0)") } ?? false)
-        }.map { j, p in
+    static func attachmentChips(_ msg: ParsedMessage, card k: Int, offset: Int, options: Options) -> String {
+        msg.attachments.enumerated().filter { options.plain(msg) || !msg.inlined.contains($0.offset) }.map { j, p in
             let size = ByteCountFormatter.string(fromByteCount: Int64(p.approximateSize), countStyle: .file)
             let label = esc(p.isTNEF ? "winmail.dat (Outlook formatting)" : p.displayName)
             let openTitle = p.isTNEF ? String(localized: "Outlook formatting only, no files inside") : String(localized: "Preview \(label)")
@@ -58,7 +56,7 @@ extension ConversationHTML {
                 .compactMap { label, value in value.flatMap { $0.isEmpty ? nil : "<dt>\(label)</dt><dd>\(esc($0))</dd>" } }
                 .joined()
             let (body, simple) = bodyHTML(fw, id: "\(k)-fw\(offset)", forward: false, options: options)
-            let chips = attachmentChips(fw, card: k, offset: offset)
+            let chips = attachmentChips(fw, card: k, offset: offset, options: options)
             let nested = forwardedHTML(fw, card: k, options: options, offset: offset + fw.attachments.count)
             out += """
             <details class="mbv-fw" open aria-label="\(String(localized: "Forwarded email from \(esc(sender))"))">

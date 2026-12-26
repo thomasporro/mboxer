@@ -58,9 +58,11 @@ public enum IndexStore {
     }
 
     /// Message count of a mailbox indexed before, read from its saved index header; nil if it was never indexed (S-057).
-    public static func cachedCount(of opened: URL) -> Int? {
-        guard let file = try? MailboxSource.resolve(opened).file, let f = try? MboxFile(url: file), let st = try? stamp(f),
-              let h = try? FileHandle(forReadingFrom: baseURL(st).appendingPathExtension("index")) else { return nil }
+    public static func cachedCount(of opened: URL, in dir: URL = directory) -> Int? {
+        // A Maildir not opened yet stays uncopied: counting must not write its mail to disk.
+        guard let file = Maildir.isMaildir(opened) ? Maildir.savedCopy(of: opened, in: dir, current: true)
+            : try? MailboxSource.resolve(opened).file, let f = try? MboxFile(url: file), let st = try? stamp(f),
+              let h = try? FileHandle(forReadingFrom: baseURL(st, in: dir).appendingPathExtension("index")) else { return nil }
         defer { try? h.close() }
         guard let d = try? h.read(upToCount: 40), d.count == 40 else { return nil }
         let v = (0 ..< 5).map { i in d.withUnsafeBytes { UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: i * 8, as: UInt64.self)) } }
@@ -73,12 +75,18 @@ public enum IndexStore {
     /// Which index each mailbox path last used, so a changed mailbox's old index can be deleted.
     static func manifestURL(_ dir: URL) -> URL { dir.appendingPathComponent("paths.json") }
 
+    /// Held from reading paths.json to writing it back: mailboxes opened at once would drop each other's entries.
+    /// Recursive because one delete calls the other.
+    // shortcut: this process only; an `mbox` command at the same moment can still drop an entry, until that mailbox is opened again.
+    private static let manifestLock = NSRecursiveLock()
+
     static func readManifest(_ dir: URL) -> [String: String] {
         (try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: manifestURL(dir)))) ?? [:]
     }
 
     /// Notes that `path` now uses index `base`; the index it used before goes, unless another path still uses it.
     static func record(_ path: String, base: String, in dir: URL = directory) {
+        manifestLock.lock(); defer { manifestLock.unlock() }
         var m = readManifest(dir)
         let old = m[path]
         guard old != base else { return }
@@ -108,24 +116,49 @@ public enum IndexStore {
     /// Names of the indexes of these mailboxes (files or Apple Mail folders), whatever path they were indexed at.
     static func bases(of opened: [URL], in dir: URL) -> Set<String> {
         Set(opened.compactMap { u in
-            guard let file = try? MailboxSource.resolve(u).file, let f = try? MboxFile(url: file), let st = try? stamp(f) else { return nil }
+            guard let file = Maildir.savedCopy(of: u, in: dir) ?? (Maildir.isMaildir(u) ? nil : try? MailboxSource.resolve(u).file), let f = try? MboxFile(url: file), let st = try? stamp(f) else { return nil }
             return baseURL(st, in: dir).lastPathComponent
         })
     }
 
-    /// Bytes the indexes of these mailboxes take on disk (S-089).
-    public static func size(of opened: [URL], in dir: URL = directory) -> Int64 {
-        bases(of: opened, in: dir).flatMap { files($0, in: dir) }
-            .reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+    private static func fileSize(_ u: URL) -> Int64 { Int64((try? u.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+
+    /// Whether what the user opened is read from Mboxer's own copy of the mail (unpacked from an archive, or made from a
+    /// Maildir): the copy goes with its index, and may be the last one.
+    public static func isCopy(_ opened: URL, in dir: URL = directory) -> Bool {
+        !Archive.unpackedTogether(with: opened, in: dir).isEmpty || Maildir.isCopy(Maildir.savedCopy(of: opened, in: dir) ?? opened, in: dir)
     }
 
-    /// Deletes the indexes of these mailboxes; the next open rebuilds them (S-089).
+    /// The mailboxes whose index goes when these are deleted: themselves, and every other one unpacked from the same archive.
+    public static func deletedTogether(with opened: [URL], in dir: URL = directory) -> [URL] {
+        var seen = Set<String>()
+        return opened.flatMap { u in
+            let all = Archive.unpackedTogether(with: u, in: dir)
+            return all.isEmpty ? [u] : all
+        }.filter { seen.insert($0.standardizedFileURL.path).inserted }
+    }
+
+    /// Bytes that deleting the indexes of these mailboxes frees (S-089).
+    public static func size(of opened: [URL], in dir: URL = directory) -> Int64 {
+        let all = deletedTogether(with: opened, in: dir)
+        let copies = all.filter { isCopy($0, in: dir) }.map { Maildir.savedCopy(of: $0, in: dir) ?? $0 }
+        return (bases(of: all, in: dir).flatMap { files($0, in: dir) } + copies).reduce(0) { $0 + fileSize($1) }
+    }
+
+    /// Deletes the indexes of these mailboxes, and Mboxer's own copies of the mail (`deletedTogether`, `isCopy`) (S-089).
     public static func delete(of opened: [URL], in dir: URL = directory) {
-        let gone = bases(of: opened, in: dir)
+        manifestLock.lock(); defer { manifestLock.unlock() }
+        let opened = deletedTogether(with: opened, in: dir), gone = bases(of: opened, in: dir)
         gone.forEach { remove($0, in: dir) }
-        opened.forEach { Archive.deleteUnpacked(holding: $0, in: dir) }   // a Takeout unpacked from a .zip (S-098)
+        opened.forEach {
+            Archive.deleteUnpacked(holding: $0, in: dir)   // a Takeout unpacked from a .zip (S-098)
+            Maildir.deleteCopy(Maildir.copyURL($0, in: dir), in: dir)
+        }
         let m = readManifest(dir)
-        let kept = m.filter { !gone.contains($0.value) }
+        var kept = m.filter { !gone.contains($0.value) }
+        for path in opened.flatMap({ recordedPaths(of: $0, in: dir) }) {   // changed or removed since: its index has another name
+            if let old = kept.removeValue(forKey: path), !kept.values.contains(old) { remove(old, in: dir) }
+        }
         if kept.count != m.count { try? JSONEncoder().encode(kept).write(to: manifestURL(dir), options: .atomic) }
     }
 
@@ -139,18 +172,24 @@ public enum IndexStore {
     /// Every mailbox with an index here, biggest first. Paths sharing one index (a moved file) count it once each.
     public static func stored(in dir: URL = directory) -> [Stored] {
         readManifest(dir).compactMap { path, base in
-            let bytes = files(base, in: dir).reduce(Int64(0)) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+            let file = URL(fileURLWithPath: path)
+            let bytes = files(base, in: dir).reduce(isCopy(file, in: dir) ? fileSize(file) : 0) { $0 + fileSize($1) }
             return bytes > 0 ? Stored(path: path, bytes: bytes) : nil
         }
         .sorted { ($0.bytes, $1.path) > ($1.bytes, $0.path) }
     }
 
-    /// Deletes the index made from `path` (unless another path still uses it) and forgets the path; the mailbox stays.
+    /// Deletes the index made from `path` (unless another path still uses it) and forgets the path; the mailbox stays, unless it is
+    /// Mboxer's own copy (`isCopy`).
     public static func delete(path: String, in dir: URL = directory) {
+        manifestLock.lock(); defer { manifestLock.unlock() }
+        let together = deletedTogether(with: [URL(fileURLWithPath: path)], in: dir)
+        if together.count > 1 { return delete(of: together, in: dir) }
         var m = readManifest(dir)
         guard let base = m.removeValue(forKey: path) else { return }
         if !m.values.contains(base) { remove(base, in: dir) }
         Archive.deleteUnpacked(holding: URL(fileURLWithPath: path), in: dir)
+        Maildir.deleteCopy(URL(fileURLWithPath: path), in: dir)
         try? JSONEncoder().encode(m).write(to: manifestURL(dir), options: .atomic)
     }
 
@@ -161,24 +200,44 @@ public enum IndexStore {
     }
 
     /// Deletes indexes unused for `maxAge` (a deleted mailbox, or one moved and not opened since: it rescans once).
-    /// Returns how many indexes it deleted. A mailbox's own path is never checked: a moved mailbox keeps its index.
+    /// Unfinished index files go after a day. Returns how many indexes it deleted. A mailbox's own path is never checked: a moved mailbox keeps its index.
     @discardableResult
     public static func prune(maxAge: TimeInterval = 90 * 86_400, now: Date = Date(), in dir: URL = directory) -> Int {
         let fm = FileManager.default
-        let unpacked = Archive.prune(maxAge: maxAge, now: now, in: dir)
+        let unpacked = Archive.prune(maxAge: maxAge, now: now, in: dir) + Maildir.prune(maxAge: maxAge, now: now, in: dir)
         guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return unpacked }
         var newest: [String: Date] = [:]
-        for f in files where !["paths.json", "Unpacked", PeopleFixes.fileName].contains(f.lastPathComponent) {
+        for f in files where !["paths.json", "Unpacked", "Maildir"].contains(f.lastPathComponent)
+            && !f.lastPathComponent.hasPrefix("people") {   // people.json and copies of it that could not be read
             let base = String(f.lastPathComponent.prefix { $0 != "." })
             let d = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
+            // Left by an index build that was killed (BodyIndex.build); one still running wrote to its file just now.
+            if f.lastPathComponent.hasSuffix(".tmp") || f.lastPathComponent.hasSuffix(".tmp.offsets") {
+                if now.timeIntervalSince(d) > 86_400 { try? fm.removeItem(at: f) }
+                continue
+            }
             newest[base] = max(newest[base] ?? .distantPast, d)
         }
         let old = Set(newest.filter { now.timeIntervalSince($0.value) > maxAge }.keys)
         guard !old.isEmpty else { return unpacked }
         old.forEach { remove($0, in: dir) }
+        manifestLock.lock(); defer { manifestLock.unlock() }
         let m = readManifest(dir).filter { !old.contains($0.value) }
         try? JSONEncoder().encode(m).write(to: manifestURL(dir), options: .atomic)
         return old.count + unpacked
+    }
+
+    /// Which of these mailboxes (as opened) no longer have an index here, so their Spotlight entries go too: deleted in the
+    /// app or with `mbox indexes rm`, or unused for too long.
+    public static func withoutIndex(_ opened: [String], in dir: URL = directory) -> [String] {
+        let indexed = readManifest(dir)
+        return opened.filter { recordedPaths(of: URL(fileURLWithPath: $0), in: dir).allSatisfy { indexed[$0] == nil } }
+    }
+
+    /// The paths an index of this mailbox can be recorded under, that is the file read: itself, the mbox of an Apple Mail
+    /// folder, or a Maildir's copy.
+    private static func recordedPaths(of opened: URL, in dir: URL) -> [String] {
+        [opened, opened.appendingPathComponent("mbox"), Maildir.copyURL(opened, in: dir)].map { $0.resolvingSymlinksInPath().path }
     }
 
     /// Indexes before M4 were JSON named by a hash of the path.

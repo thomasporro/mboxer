@@ -11,6 +11,7 @@
 "All Messages" = "Tutti i messaggi";
 "Couldn't Export PDF" = "Impossibile esportare il PDF";
 "Couldn't Export “%@”" = "Impossibile esportare “%@”";
+"This is the mailbox you are exporting from. Choose another name or folder." = "Questa è la casella da cui stai esportando. Scegli un altro nome o un'altra cartella.";
 "Couldn't Preview Attachment" = "Impossibile mostrare l’allegato";
 "Couldn't Preview Message" = "Impossibile mostrare il messaggio";
 "Couldn't Save Attachment" = "Impossibile salvare l’allegato";
@@ -32,6 +33,7 @@
 /* AppModel.swift */
 " (%lld could not be read)" = " (%lld non leggibili)";
 "; %@ not yet included" = "; %@ non ancora inclusi";
+"; %@ could not be searched" = "; ricerca non riuscita in: %@";
 "Couldn't Open Mailbox" = "Impossibile aprire la casella";
 "Index loaded from cache" = "Indice caricato dalla cache";
 "Indexed in %@ s" = "Indicizzata in %@ s";
@@ -397,7 +399,7 @@
 "Conversations" = "Conversazioni";
 "Dark" = "Scuro";
 "Dark background for simple emails" = "Sfondo scuro per le email semplici";
-"Delete this mailbox’s index; opening the mailbox again rebuilds it" = "Elimina l’indice di questa casella; riaprendola verrà ricreato";
+"Delete this mailbox’s index from this Mac" = "Elimina l’indice di questa casella da questo Mac";
 "Delete…" = "Elimina…";
 "Development build" = "Build di sviluppo";
 "Empty" = "Vuoto";
@@ -565,6 +567,8 @@
 "Delete Index" = "Elimina indice";
 "Delete the index of “%@”?" = "Eliminare l’indice di “%@”?";
 "Its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "Il suo indice (%@) viene rimosso da questo Mac. La casella non viene toccata; riaprendola l’indice verrà ricreato.";
+"Its index and Mboxer’s copy of the mail (%@) are removed from this Mac, with any other mailbox from the same archive. The original archive or Maildir isn’t touched: without it, this email is gone." = "Il suo indice e la copia delle email fatta da Mboxer (%@) vengono rimossi da questo Mac, insieme alle altre caselle dello stesso archivio. L’archivio o il Maildir originale non viene toccato: senza di esso, queste email sono perse.";
+"The mailbox closes. Its index and Mboxer’s copy of the mail (%@) are removed from this Mac, with any other mailbox from the same archive. The original archive or Maildir isn’t touched: without it, this email is gone." = "La casella si chiude. Il suo indice e la copia delle email fatta da Mboxer (%@) vengono rimossi da questo Mac, insieme alle altre caselle dello stesso archivio. L’archivio o il Maildir originale non viene toccato: senza di esso, queste email sono perse.";
 "The mailbox closes and its index (%@) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index." = "La casella si chiude e il suo indice (%@) viene rimosso da questo Mac. La casella non viene toccata; riaprendola l’indice verrà ricreato.";
 "Storage" = "Spazio di archiviazione";
 "Emails" = "Email";

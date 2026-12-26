@@ -143,6 +143,58 @@ private let maildir = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
     #expect(MboxScanner.scan(try MboxFile(url: try Maildir.mbox(for: maildir, in: cache)).data).count == 5)
 }
 
+/// Copies are full copies of the mail: made only for the Maildir that opens, and gone with its index.
+@Test func maildirCopiesOnlyWhatOpensAndIsDeleted() throws {
+    let d = try tempDir(); defer { try? FileManager.default.removeItem(at: d) }
+    let fm = FileManager.default, cache = d.appendingPathComponent("cache"), top = d.appendingPathComponent("Mail")
+    let boxes = ["", ".Sent", ".Old"].map { $0.isEmpty ? top : top.appendingPathComponent($0) }
+    for b in boxes {
+        try fm.createDirectory(at: b.appendingPathComponent("cur"), withIntermediateDirectories: true)
+        try Data("Subject: \(b.lastPathComponent)\n\nhi\n".utf8).write(to: b.appendingPathComponent("cur/1.M1.host:2,S"))
+    }
+    func copies() -> [String] { ((try? fm.contentsOfDirectory(atPath: Maildir.root(cache).path)) ?? []).filter { $0.hasSuffix(".mbox") }.sorted() }
+
+    #expect(boxes.allSatisfy { IndexStore.cachedCount(of: $0, in: cache) == nil })
+    #expect(IndexStore.size(of: boxes, in: cache) == 0)
+    #expect(copies().isEmpty)   // counting and sizing copied nothing
+
+    let copy = try Maildir.mbox(for: top, in: cache)
+    func index(_ copy: URL) throws {   // as `loadOrBuild` saves it, in this cache
+        let f = try MboxFile(url: copy), st = try IndexStore.stamp(f), base = IndexStore.baseURL(st, in: cache)
+        IndexStore.record(copy.resolvingSymlinksInPath().path, base: base.lastPathComponent, in: cache)
+        try IndexStore.encode(MboxScanner.scan(f.data), st).write(to: base.appendingPathExtension("index"))
+    }
+    try index(copy)
+    #expect(copies() == [copy.lastPathComponent])
+    #expect(boxes.map { IndexStore.cachedCount(of: $0, in: cache) } == [1, nil, nil])
+    #expect(copies().count == 1)
+
+    IndexStore.delete(of: boxes, in: cache)
+    #expect(try fm.contentsOfDirectory(atPath: Maildir.root(cache).path).isEmpty)
+    #expect(fm.fileExists(atPath: top.appendingPathComponent("cur/1.M1.host:2,S").path))   // the Maildir itself stays
+
+    let again = try Maildir.mbox(for: top, in: cache)
+    try index(again)
+    IndexStore.delete(path: try #require(IndexStore.stored(in: cache).first).path, in: cache)   // Settings and `mbox indexes rm` know the copy's path
+    #expect(copies().isEmpty)
+
+    try index(try Maildir.mbox(for: top, in: cache))   // the Maildir moved away: its copy and index still go
+    try fm.moveItem(at: top, to: d.appendingPathComponent("Moved"))
+    IndexStore.delete(of: [top], in: cache)
+    #expect(copies().isEmpty && IndexStore.stored(in: cache).isEmpty)
+    try fm.moveItem(at: d.appendingPathComponent("Moved"), to: top)
+
+    // unused for 91 days goes; used since then stays, though the copy itself is old
+    let day: TimeInterval = 86_400, now = Date()
+    let old = try Maildir.mbox(for: boxes[1], in: cache), used = try Maildir.mbox(for: boxes[2], in: cache)
+    for u in [old, used, old.appendingPathExtension("list"), used.appendingPathExtension("list")] {
+        try fm.setAttributes([.modificationDate: now - 91 * day], ofItemAtPath: u.path)
+    }
+    #expect(try Maildir.mbox(for: boxes[2], in: cache) == used)
+    #expect(IndexStore.prune(now: now, in: cache) == 1)
+    #expect(copies() == [used.lastPathComponent])
+}
+
 @Test func maildirSeparatorWithoutColon() {
     let r = String(decoding: Maildir.record(Data("Subject: a\n\nb".utf8), name: "1.M1.host!2,FS", new: false, date: Date(timeIntervalSince1970: 0)), as: UTF8.self)
     #expect(r.hasPrefix("From MAILER-DAEMON Thu Jan 01 00:00:00 1970\nStatus: RO\nX-Status: F\nSubject: a\n\nb\n\n"))

@@ -1,4 +1,6 @@
+import CoreGraphics
 import Foundation
+import os
 
 /// Search text of every message (diacritic/case folded, whitespace collapsed), built once per mbox
 /// and memory-mapped, so body search is a memmem over a few hundred MB instead of re-parsing 4 GB.
@@ -41,8 +43,10 @@ public final class BodyIndex: @unchecked Sendable {
     }
 
     /// Builds and saves the index. `metas` must be in file order (id == position). nil if cancelled.
-    /// `.images` reads photos, scanned PDFs or both, as Settings says.
+    /// `.images` reads photos, scanned PDFs or both, as Settings says; when Vision fails it throws, keeping what it read
+    /// before, and the next build reads those photos again.
     public static func build(_ f: MboxFile, _ metas: [MessageMeta], kind: Kind = .body, photos: Bool = true, scans: Bool = true,
+                             recognize: @escaping @Sendable (CGImage) throws -> String? = { try MimePart.recognize($0) },
                              progress: ((Double) -> Void)? = nil,
                              isCancelled: @escaping @Sendable () -> Bool = { false }) throws -> BodyIndex? {
         let stamp = try IndexStore.fileStamp(f.url)
@@ -77,27 +81,32 @@ public final class BodyIndex: @unchecked Sendable {
             if isCancelled() { return nil }
             while kind == .images, ProcessInfo.processInfo.isLowPowerModeEnabled, !isCancelled() { Thread.sleep(forTimeInterval: 2) }
             let end = min(start + batch, metas.count)
+            let failure = OSAllocatedUnfairLock<Error?>(initialState: nil)
             var texts = [Data](repeating: Data(), count: end - start)
             texts.withUnsafeMutableBufferPointer { buf in
                 let b = buf, s = start, n = end - start, w = min(workers, n)
                 DispatchQueue.concurrentPerform(iterations: w) { worker in
                     for i in stride(from: worker, to: n, by: w) {
+                        if kind == .images, failure.withLock({ $0 != nil }) { return }
                         let m = metas[s + i]
                         if kind != .body && m.attachments.isEmpty { continue }   // nothing to read: skip the parse
                         // Per message: decoded photos, PDF pages and Vision buffers are autoreleased, and a worker
                         // otherwise holds every one of its batch until it ends (S-099's memory peak).
                         autoreleasepool {
                             let msg = ParsedMessage(data: f.rawMessage(m), forDisplay: false)
-                            let text = switch kind {
-                            case .body: msg.searchText
-                            case .attachments: msg.attachmentText
-                            case .images: msg.recognizedText(photos: photos, scans: scans)
+                            let text: String
+                            switch kind {
+                            case .body: text = msg.searchText
+                            case .attachments: text = msg.attachmentText
+                            case .images:
+                                do { text = try msg.recognizedText(photos: photos, scans: scans, recognize) } catch { return failure.withLock { $0 = error } }
                             }
                             b[i] = Data(MboxSearch.normalize(text).utf8.prefix(maxPerMessage))
                         }
                     }
                 }
             }
+            if let error = failure.withLock({ $0 }) { throw error }   // before this batch is saved: it is read again next time
             var blob = Data(), saved = Data()
             for t in texts {
                 blob.append(t); pos += t.count; offsets.append(pos)
