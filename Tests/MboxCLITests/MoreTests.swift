@@ -26,9 +26,23 @@ import MboxCore
     #expect((j["route"] as? [[String: Any]])?.count == 2)
 }
 
-@Test func indexesListAndDeleteOnlyWithYes() {
-    #expect(mbox("indexes").out.hasPrefix("# "))
+@Test func indexesListAndDeleteOnlyWithYes() throws {
     #expect(mbox("indexes", "rm", "/nowhere/missing.mbox").code == 3)   // not found
+    let dir = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("mbox-rm-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    // Its own bytes: an index is shared by identical mailboxes, and other tests read the fixture's.
+    let box = dir.appendingPathComponent("mine.mbox")
+    try Data("From a@x Tue Sep 01 14:59:05 +0000 2026\nFrom: a@x\nSubject: \(UUID().uuidString)\n\nhi\n".utf8).write(to: box)
+    defer { IndexStore.delete(path: box.path) }
+    func listed() -> Bool { mbox("indexes").out.contains(box.path) }
+    #expect(CLI.run(["--box", box.path, "count"], env: [:], prefs: MemoryPrefs(), openURL: { _ in }).code == 0)
+    #expect(listed())
+    #expect(mbox("indexes", "rm", box.path).out.hasPrefix("would delete "))
+    #expect(listed())
+    #expect(mbox("indexes", "rm", box.path, "--yes").out.hasPrefix("deleted "))
+    #expect(!listed())
+    #expect(FileManager.default.fileExists(atPath: box.path))   // the mailbox stays
 }
 
 @Test func takeoutArchivesOpenLikeTheirMailbox() throws {
