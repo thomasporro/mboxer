@@ -20,8 +20,9 @@ let package = Package(
         .executableTarget(name: "mbox", dependencies: ["MboxCLI", "MboxCore"]),
         // Quick Look preview of .mbox files in Finder (S-061); build.sh wraps it as an .appex.
         .executableTarget(name: "MboxQuickLook", dependencies: ["MboxCore"]),
-        .testTarget(name: "MboxCoreTests", dependencies: ["MboxCore"]),
-        .testTarget(name: "MboxCLITests", dependencies: ["MboxCLI", "MboxCore"]),
+        .target(name: "TestEnvironment", path: "Tests/TestEnvironment"),   // a home folder of their own for the tests
+        .testTarget(name: "MboxCoreTests", dependencies: ["MboxCore", "TestEnvironment"]),
+        .testTarget(name: "MboxCLITests", dependencies: ["MboxCLI", "MboxCore", "TestEnvironment"]),
     ],
     swiftLanguageModes: [.v5]
 )

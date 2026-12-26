@@ -1,4 +1,5 @@
 import Foundation
+import TestEnvironment
 import Testing
 @testable import MboxCore
 
@@ -52,7 +53,7 @@ private func parse(_ s: String) -> String { SearchIntent.parse(s, people: people
 
 @Test func parsingIsFastOnManyPeople() {
     let many = People((0 ..< 5_000).map { meta($0, from: "Person\($0) Surname\($0) <p\($0)@x.com>") })
-    let start = Date()
+    let start = threadSeconds()
     for _ in 0 ..< 10 { _ = SearchIntent.parse("anna last month pdf contratto", people: many, now: now, calendar: cal) }
-    #expect(Date().timeIntervalSince(start) / 10 < 0.005)
+    #expect((threadSeconds() - start) / 10 < 0.005)
 }

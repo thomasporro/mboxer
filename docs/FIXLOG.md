@@ -102,7 +102,7 @@ Cause: rows looked for a label "Unread"/"Non letti", which the fixture has but r
 Fix: one rule in MboxCore (`MailFlags.isUnread`) for rows and `is:unread`: an Unread label, else no Opened on received Gmail mail
 (Inbox, archive, Spam, Trash); sent mail, chats and mailboxes with no read state are never unread. Checked on the real file's
 label counts: 8,486 received messages without Opened.
-Rule: Read a flag from one shared function in MboxCore; check a fixture's labels against the real file's label counts (mboxcheck --labels).
+Rule: Read a flag from one shared function in MboxCore; check a fixture's labels against the real file's label counts (`mbox labels`).
 
 ## One broken email swallowed the next card
 Symptom: in a conversation, an email with unbalanced HTML (an open `<table>`, a stray `</div>`) pulled the following emails
@@ -294,3 +294,54 @@ Fix: the People and Attachments rows never dim; other rows still dim when the se
 Then: the count itself only appeared after a visit. With the gallery on, its list now loads (from cache after the first
 build) when the mailbox opens and when the setting is turned on, so the row shows its number from the start.
 Rule: only rows whose count is a search count dim during a search.
+
+## Replacing a file on export could lose it
+Symptom: exporting over an existing file and then cancelling, or running out of disk, left neither the old file nor a new one.
+Exporting over the open mailbox replaced the archive with the exported part.
+Cause: the old file was deleted before the new one was written.
+Fix: `Exporter.replacing` writes beside the target and swaps at the end; it refuses the mailbox being read.
+Rule: never delete the user's file before its replacement is complete.
+
+## Photos stayed unsearchable after Vision failed once
+Symptom: words in some photos were never found, however often the mailbox was opened.
+Cause: `try?` turned a Vision error into "no text", and the index was saved as complete. Vision can fail when two programs of the
+same name compile its models into `~/Library/Caches/<program>` at once.
+Fix: errors end the build before the batch is saved, and the next one reads it again. A photo that fails while a test picture
+works counts as unreadable, so it can't block the rest.
+Rule: a failed read is never cached as an empty result.
+
+## Maildir copies filled the disk and stayed after Delete Index
+Cause: counting messages resolved every Maildir in the folder, which copies it; cleanup didn't know the `Maildir` folder.
+Fix: counts, sizes and deletes use `Maildir.savedCopy`; the copy goes with its index and after 90 days unused.
+Rule: whatever the app writes to the index folder needs its line in `prune` and in both `delete` functions.
+
+## Check senders online showed another mailbox's result
+Cause: results were cached by message id, and ids start at 0 in every mailbox.
+Fix: `MessageKey` (file, offset, length).
+Rule: a cache shared by mailboxes never uses a bare message id.
+
+## A picture used many times made the email's page huge
+Cause: only pictures the HTML does not refer to counted towards the 40 MB limit, and each use puts the whole picture in again.
+Fix: every use counts; a picture left out is listed as an attachment (`ParsedMessage.inlined`).
+Rule: whatever the page leaves out must still be reachable from a chip.
+
+## An AI summary could show under another mailbox's email
+Cause: summaries were cached by message id and `reset()` did not clear them.
+Fix: `reset()` stops the running summary and empties the cache; a cancelled one never writes its result.
+Rule: new per-mailbox state in `AppModel` is cleared in `reset()`.
+
+## Unreadable saved searches or people merges were lost at the next save
+Cause: a list that can't be decoded reads as empty, and saving wrote that over it.
+Fix: the unreadable data is set aside first (`people-unreadable-*.json`, `savedSearchesUnreadable`).
+Rule: before writing over data the user made, check that it could be read.
+
+## Emails stayed in Spotlight after Delete Index
+Cause: only the index files were deleted. Deleting a Spotlight group also deletes groups whose name continues it after a
+period, so `/m/Archive` would have taken `/m/Archive.2024` along.
+Fix: `SpotlightIndexer.removeDeleted` compares what was added with `paths.json`; group names have no periods.
+Rule: a Spotlight domain identifier never contains a raw path.
+
+## Mailboxes opened at the same moment could drop each other's index entry
+Cause: `paths.json` was read, changed and written back with no lock.
+Fix: `IndexStore.manifestLock` is held for the whole change.
+Rule: code that writes `paths.json` takes `manifestLock` before it reads it.

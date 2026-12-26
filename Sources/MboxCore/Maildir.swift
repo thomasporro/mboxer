@@ -34,23 +34,64 @@ public enum Maildir {
         }.sorted { $0.url.lastPathComponent < $1.url.lastPathComponent }   // names start with the delivery time
     }
 
+    static func root(_ dir: URL) -> URL { dir.appendingPathComponent("Maildir", isDirectory: true) }
+
     /// Where the copy of this Maildir lives in the cache: named after the folder, stable while it stays put.
     static func copyURL(_ url: URL, in dir: URL) -> URL {
         var h: UInt64 = 0xcbf29ce484222325
         for b in url.standardizedFileURL.path.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
-        return dir.appendingPathComponent("Maildir", isDirectory: true)
+        return root(dir)
             .appendingPathComponent("\(Exporter.safeName(name(url), fallback: "Maildir"))-\(String(h, radix: 16)).mbox")
+    }
+
+    /// The copy made earlier, if there is one; never makes it. `current`: only if the emails' file names haven't changed since.
+    public static func savedCopy(of url: URL, in dir: URL = IndexStore.directory, current: Bool = false) -> URL? {
+        let out = copyURL(url, in: dir)
+        guard FileManager.default.fileExists(atPath: out.path) else { return nil }
+        return !current || (try? String(contentsOf: out.appendingPathExtension("list"), encoding: .utf8)) == listing(files(url)) ? out : nil
+    }
+
+    static func isCopy(_ file: URL, in dir: URL) -> Bool {
+        file.resolvingSymlinksInPath().deletingLastPathComponent().path == root(dir).resolvingSymlinksInPath().path
+    }
+
+    /// Deletes this copy (a full copy of the mail) and what belongs to it. Does nothing for a file that isn't a copy.
+    static func deleteCopy(_ copy: URL, in dir: URL) {
+        guard isCopy(copy, in: dir) else { return }
+        for u in [copy, copy.appendingPathExtension("list"), copy.appendingPathExtension("partial")] { try? FileManager.default.removeItem(at: u) }
+    }
+
+    /// Deletes copies not opened for `maxAge`, and unfinished ones after a day. Returns how many copies.
+    static func prune(maxAge: TimeInterval, now: Date, in dir: URL) -> Int {
+        let all = (try? FileManager.default.contentsOfDirectory(at: root(dir), includingPropertiesForKeys: nil)) ?? []
+        func age(_ u: URL) -> TimeInterval? {
+            (try? FileManager.default.attributesOfItem(atPath: u.path)[.modificationDate] as? Date).map { now.timeIntervalSince($0) }
+        }
+        for u in all where u.pathExtension == "partial" && (age(u) ?? 0) > 86_400 { try? FileManager.default.removeItem(at: u) }
+        let old = all.filter { u in
+            // `mbox(for:)` touches the list at every use; the copy keeps its date, which names its index
+            u.pathExtension == "mbox" && min(age(u) ?? 0, age(u.appendingPathExtension("list")) ?? .infinity) > maxAge
+        }
+        old.forEach { deleteCopy($0, in: dir) }
+        return old.count
+    }
+
+    private static func listing(_ files: [(url: URL, new: Bool)]) -> String {
+        var h: UInt64 = 0xcbf29ce484222325
+        for f in files { for b in ((f.new ? "n/" : "c/") + f.url.lastPathComponent + "\n").utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 } }
+        return "\(files.count) \(String(h, radix: 16))"
     }
 
     /// The mbox copy of `url`: made, or made again when its emails' file names changed since the last copy.
     public static func mbox(for url: URL, in dir: URL = IndexStore.directory) throws -> URL {
         let out = copyURL(url, in: dir), listURL = out.appendingPathExtension("list")
         let files = files(url)
-        var h: UInt64 = 0xcbf29ce484222325
-        for f in files { for b in ((f.new ? "n/" : "c/") + f.url.lastPathComponent + "\n").utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 } }
-        let list = "\(files.count) \(String(h, radix: 16))"
+        let list = listing(files)
         let fm = FileManager.default
-        if fm.fileExists(atPath: out.path), (try? String(contentsOf: listURL, encoding: .utf8)) == list { return out }
+        if fm.fileExists(atPath: out.path), (try? String(contentsOf: listURL, encoding: .utf8)) == list {
+            try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: listURL.path)   // used now: `prune` keeps it
+            return out
+        }
 
         try fm.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
         let partial = out.appendingPathExtension("partial")

@@ -4,9 +4,15 @@ name: CI
 on:
   pull_request:
 
+# A new push to a pull request stops the run of the push before it.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: xcode-27
+    timeout-minutes: 20   # a run takes about 3; a hung test would otherwise hold the runner for GitHub's 6 hours
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
       - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90   # v1.7.0

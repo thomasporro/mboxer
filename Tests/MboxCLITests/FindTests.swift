@@ -52,3 +52,26 @@ import MboxCore
     #expect(CLI.run(["--box", "sample", "info"], env: [:], prefs: prefs).code == 0)   // a recent mailbox by name
     #expect(CLI.run(["boxes"], env: [:], prefs: prefs).out.contains("*sample\t"))
 }
+
+/// Without a text index only headers are searched, and the answer says so: to people on stderr, to agents over MCP.
+@Test func searchWithoutATextIndexSaysSo() throws {
+    let tool = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../.build/debug/mbox").standardized
+    try #require(FileManager.default.isExecutableFile(atPath: tool.path))
+    func run(_ args: [String], _ input: String = "") throws -> (out: String, err: String) {
+        let p = Process(), i = Pipe(), o = Pipe(), e = Pipe()
+        p.executableURL = tool
+        p.arguments = args
+        p.environment = ProcessInfo.processInfo.environment.merging(["MBOXER_INDEX_DIR": "/dev/null/no-such-folder", "MBOX": fixtures.appendingPathComponent("sample.mbox").path]) { $1 }
+        (p.standardInput, p.standardOutput, p.standardError) = (i, o, e)
+        try p.run()
+        try i.fileHandleForWriting.write(contentsOf: Data(input.utf8))
+        try i.fileHandleForWriting.close()
+        let out = o.fileHandleForReading.readDataToEndOfFile(), err = e.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return (String(decoding: out, as: UTF8.self), String(decoding: err, as: UTF8.self))
+    }
+    #expect(try run(["search", "invoice"]).err.contains("only headers were searched"))
+    #expect(try !run(["search", "from:anna"]).err.contains("only headers were searched"))   // no plain words: nothing missed
+    let call = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"query":"invoice"}}}"#
+    #expect(try run(["mcp"], call + "\n").out.contains("only headers were searched"))
+}

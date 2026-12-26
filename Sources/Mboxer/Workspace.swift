@@ -72,32 +72,48 @@ final class Workspace {
         if current === m { current = models[min(i, models.count - 1)] }
     }
 
-    /// Asks, then closes the mailbox and deletes its index from this Mac; the mailbox file stays (S-089).
+    /// Asks, then closes the mailbox and deletes its index from this Mac; the mailbox file stays, unless it is
+    /// Mboxer's own copy (S-089).
     func deleteIndex(of m: AppModel) {
         let urls = m.folder?.mailboxes ?? m.openedURL.map { [$0] } ?? []
         let size = ByteCountFormatter.string(fromByteCount: IndexStore.size(of: urls), countStyle: .file)
         let alert = NSAlert()
         alert.messageText = String(localized: "Delete the index of “\(m.displayName)”?")
-        alert.informativeText = String(localized: "The mailbox closes and its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
+        alert.informativeText = urls.contains { IndexStore.isCopy($0) }
+            ? String(localized: "The mailbox closes. Its index and Mboxer’s copy of the mail (\(size)) are removed from this Mac, with any other mailbox from the same archive. The original archive or Maildir isn’t touched: without it, this email is gone.")
+            : String(localized: "The mailbox closes and its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
         alert.addButton(withTitle: String(localized: "Delete Index")).hasDestructiveAction = true
         alert.addButton(withTitle: String(localized: "Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        close(m)   // first, so no index task writes the files again
+        let together = Self.paths(IndexStore.deletedTogether(with: urls))
+        for other in models where other === m || !together.isDisjoint(with: Self.paths([other.openedURL].compactMap { $0 })) {
+            close(other)   // first, so no index task writes the files again
+        }
         IndexStore.delete(of: urls)
+        SpotlightIndexer.removeDeleted()
     }
 
     /// Settings › Stored on This Mac (S-130): one mailbox's index by the path it was made from. An open mailbox goes
     /// through `deleteIndex(of:)` (it closes first); a closed one asks here.
     func deleteIndex(path: String, name: String, size: String) {
-        if let m = models.first(where: { $0.file?.url.path == path }) { return deleteIndex(of: m) }
+        let file = URL(fileURLWithPath: path), copy = IndexStore.isCopy(file)
+        let together = Self.paths(IndexStore.deletedTogether(with: [file]))
+        // `openedURL` too: `file` is nil while the mailbox is still being indexed
+        if let m = models.first(where: { !together.isDisjoint(with: Self.paths([$0.file?.url, $0.openedURL, $0.openedURL.flatMap { Maildir.savedCopy(of: $0) }].compactMap { $0 })) }) { return deleteIndex(of: m) }
+        let size = copy ? ByteCountFormatter.string(fromByteCount: IndexStore.size(of: [file]), countStyle: .file) : size
         let alert = NSAlert()
         alert.messageText = String(localized: "Delete the index of “\(name)”?")
-        alert.informativeText = String(localized: "Its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
+        alert.informativeText = copy
+            ? String(localized: "Its index and Mboxer’s copy of the mail (\(size)) are removed from this Mac, with any other mailbox from the same archive. The original archive or Maildir isn’t touched: without it, this email is gone.")
+            : String(localized: "Its index (\(size)) is removed from this Mac. The mailbox itself isn’t touched; opening it again rebuilds the index.")
         alert.addButton(withTitle: String(localized: "Delete Index")).hasDestructiveAction = true
         alert.addButton(withTitle: String(localized: "Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         IndexStore.delete(path: path)
+        SpotlightIndexer.removeDeleted()
     }
+
+    private static func paths(_ urls: [URL]) -> Set<String> { Set(urls.map { $0.resolvingSymlinksInPath().path }) }
 
     func select(_ index: Int) {
         if models.indices.contains(index) { current = models[index] }

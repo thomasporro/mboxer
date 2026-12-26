@@ -38,3 +38,11 @@ import MboxCore
     #expect(parts.queryItems?.first { $0.name == "id" }?.value == "4")
     #expect(parts.queryItems?.first { $0.name == "q" }?.value == "fattura")
 }
+
+/// Saved searches that can't be read load as an empty list: they are kept aside before the next save replaces them.
+@Test func unreadableSavedSearchesAreKept() {
+    let prefs = MemoryPrefs(["savedSearches": Data("{broken".utf8)])
+    for name in ["One", "Two"] { #expect(mbox("saved", "add", "--name", name, "--query", name, prefs: prefs).code == 0) }
+    #expect(prefs.savedSearches.map(\.name) == ["One", "Two"])
+    #expect(prefs.store[SavedSearchStore.unreadableKey] as? Data == Data("{broken".utf8))
+}

@@ -56,7 +56,7 @@ import Testing
     #expect(msg.plainText == "caffè lungo\r\nFrom the start")
     #expect(msg.attachments.first?.filename == "fö.pdf")
     #expect(msg.attachments.first?.decodedData() == Data("hello".utf8))
-    #expect(MboxSearch.bodyMatches(f, ms, foldedQuery: "caffe").count == 1)
+    #expect(ms.count { MboxSearch.fold(ParsedMessage(data: f.rawMessage($0)).searchText).contains("caffe") } == 1)
     #expect(!String(decoding: f.rawMessage(ms[0]), as: UTF8.self).hasSuffix("\r\n\r\n"))
 }
 

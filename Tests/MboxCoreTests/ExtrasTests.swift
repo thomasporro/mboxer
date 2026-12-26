@@ -63,6 +63,32 @@ import Testing
     #expect(html.hasPrefix("<meta http-equiv=\"Content-Security-Policy\""))
 }
 
+@Test func picturesTheHTMLRefersToHaveATotalLimit() {
+    func part(_ cid: String, megabytes: Int) -> MimePart {
+        MIME.parse(Data("Content-Type: image/png\r\nContent-ID: <\(cid)>\r\n\r\n".utf8) + Data(count: megabytes * 1_000_000))
+    }
+    let html = "<img src=\"cid:logo\"><img src=\"cid:big\"><img src=\"cid:big\"><img src=\"cid:last\">"
+    let shown = MIME.safeHTML(html, inline: [part("logo", megabytes: 1), part("big", megabytes: 20), part("last", megabytes: 5)])
+    #expect(shown.inlined == [0, 2])   // big is used twice: 40 MB, and 39 are left
+    #expect(shown.html.contains("cid:big") && !shown.html.contains("cid:logo") && !shown.html.contains("cid:last"))
+    #expect(MIME.safeHTML(html, inline: [part("logo", megabytes: 41), part("logo", megabytes: 1)]).inlined == [1])   // same ID twice
+}
+
+@Test func picturesGoWhereTheirOwnIDIs() {
+    func part(_ cid: String) -> MimePart { MIME.parse(Data("Content-Type: image/png\r\nContent-ID: <\(cid)>\r\n\r\n\(cid)".utf8)) }
+    func src(_ cid: String) -> String { "<img src=\"data:image/png;base64,\(Data(cid.utf8).base64EncodedString())\">" }
+    let shown = MIME.safeHTML("<img src=\"cid:img10\"><img src=\"cid:img1\"><img src=\"cid:none\">", inline: [part("img1"), part("img10")])
+    #expect(shown.html.hasSuffix(src("img10") + src("img1") + "<img src=\"cid:none\">") && shown.inlined == [0, 1])
+}
+
+@Test func plainTextNamingAPictureKeepsItsWords() {
+    let raw = "Content-Type: multipart/mixed; boundary=B\r\n\r\n--B\r\nContent-Type: text/plain\r\n\r\nsee [cid:a.png]\r\n--B\r\n"
+        + "Content-Type: image/png; name=a.png\r\nContent-ID: <a.png>\r\n\r\nPNG\r\n--B--\r\n"
+    let m = ParsedMessage(data: Data(raw.utf8))
+    #expect(m.displayHTML?.contains("[cid&#58;a.png]") == true && m.displayHTML?.contains("<img") == true)
+    #expect(m.inlined.isEmpty)   // so it is still listed as an attachment
+}
+
 
 @Test func threadKeys() {
     let mbox = """

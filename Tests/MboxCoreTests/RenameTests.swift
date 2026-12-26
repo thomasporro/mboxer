@@ -11,13 +11,17 @@ import Testing
     try fm.createDirectory(at: index.deletingLastPathComponent(), withIntermediateDirectories: true)
     try Data("x".utf8).write(to: index)
 
-    let id = UUID().uuidString, from = "test.mboxviewer.\(id)", to = "test.mboxer.\(id)"
+    // Preferences are saved by another process, in the real home folder whatever TestEnvironment says, and their empty files
+    // stay. One name per checkout, not per run, so they don't pile up.
+    let id = Array(#filePath.utf8).withUnsafeBytes { String(IndexStore.fnv($0), radix: 16) }, from = "test.mboxviewer.\(id)", to = "test.mboxer.\(id)"
     func set(_ key: String, _ value: Any?, _ domain: String) {
         CFPreferencesSetAppValue(key as CFString, value.map { $0 as AnyObject }, domain as CFString)
         CFPreferencesAppSynchronize(domain as CFString)
     }
     func get(_ key: String, _ domain: String) -> Any? { CFPreferencesCopyAppValue(key as CFString, domain as CFString) }
-    defer { for k in ["lastMailboxPath", "spotlightIndexed"] { set(k, nil, from); set(k, nil, to) } }
+    func clear() { for k in ["lastMailboxPath", "spotlightIndexed"] { set(k, nil, from); set(k, nil, to) } }
+    clear()   // what a stopped run left
+    defer { clear() }
     set("lastMailboxPath", "/a.mbox", from)
     set("spotlightIndexed", ["/a.mbox": "1"], from)
 
