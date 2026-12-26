@@ -244,7 +244,7 @@ swift test                                          # unit tests (MboxCore and M
 scripts/snap.sh                                     # light & dark window snapshots to .build/shots
 tools/grid-lint.sh                                  # verify 4 pt spacing grid
 tools/strings.sh                                    # check localization completeness
-swift run -c release mboxcheck <file.mbox> --labels # fast CLI check: counts only, no bodies
+swift run -c release mboxcheck <file.mbox>          # fast CLI check: counts only, no bodies
 swift run -c release mbox --box <file.mbox> help    # run the agent CLI without installing
 ```
 
