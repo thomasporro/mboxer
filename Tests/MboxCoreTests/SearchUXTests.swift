@@ -60,6 +60,8 @@ import Testing
     #expect(SavedSearchStore.decode(encoded) == items)
     #expect(SavedSearchStore.decode(Data("not json".utf8)).isEmpty)
     #expect(SavedSearchStore.decode(nil).isEmpty)
+    #expect(SavedSearchStore.unreadable(Data("not json".utf8)) == Data("not json".utf8))
+    #expect(SavedSearchStore.unreadable(encoded) == nil && SavedSearchStore.unreadable(nil) == nil)
 
     // Matching respects both query (trimmed) and label.
     #expect(SavedSearchStore.matching(items, query: "  fattura has:attachment ", label: "") == items[0])

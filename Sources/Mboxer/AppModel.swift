@@ -158,6 +158,9 @@ final class AppModel {
         : [] {
         didSet {
             if Snapshot.dir == nil, let data = SavedSearchStore.encode(savedSearches) {
+                if let lost = SavedSearchStore.unreadable(UserDefaults.standard.data(forKey: Self.savedSearchesKey)) {
+                    UserDefaults.standard.set(lost, forKey: SavedSearchStore.unreadableKey)
+                }
                 UserDefaults.standard.set(data, forKey: Self.savedSearchesKey)
             }
         }
@@ -192,7 +195,7 @@ final class AppModel {
     @ObservationIgnored private var bodyIndex: BodyIndex?
     @ObservationIgnored private var attachmentIndex: BodyIndex?
     @ObservationIgnored private(set) var imageIndex: BodyIndex?
-    @ObservationIgnored private(set) var textIndexesDone = false   // body and attachment text indexes finished (PerfProbe)
+    private(set) var textIndexesDone = false   // every text index finished or failed
     @ObservationIgnored private var bodyIndexFlag: CancelFlag?
     @ObservationIgnored private var bodySearchTask: Task<Void, Never>?
     @ObservationIgnored var exportFlag: CancelFlag?   // the running .eml export (AppModel+Actions)
@@ -299,6 +302,7 @@ final class AppModel {
         filterTask?.cancel()
         bodyIndexFlag?.cancelled = true
         bodySearchTask?.cancel()
+        closeSummary(); summaries = [:]   // keyed by message number, which the next mailbox uses too
         file = nil; source = nil; openedURL = nil; mailboxName = ""; recorded = RecordedStates(); messages = []; filtered = []; topSenders = []; people = People(); page = .mail; galleryTask?.cancel(); galleryItems = nil; galleryProgress = nil; galleryShown = []; galleryDocTypes = []; gallerySelection = []; statsTask?.cancel(); stats = nil; thumbnails = Thumbnails(); selectedPerson = nil; labelCounts = []; searchCounts = nil; selection = []; byID = []; fields = []; threadIDs = [:]; threadMessages = []; snippets.file = nil
         selectedLabel = ""; selectedYear = nil; yearCounts = []; searchText = ""; textHits = [:]; bodyIndex = nil; bodyIndexProgress = nil; attachmentIndex = nil; attachmentIndexProgress = nil; imageIndex = nil; imageTextProgress = nil; bodySearching = false
         indexing = false; unpacking = false; progress = 0; indexingFound = 0; info = ""; failedCount = 0
@@ -361,7 +365,7 @@ final class AppModel {
         Task { [weak self] in   // ~0.3 s on 21k messages: after the list shows, so opening doesn't wait for it
             let people = await Task.detached(priority: .utility) { () -> People in
                 let t = Date(), people = People(all, fixes: PeopleFixes.load())
-                if PerfProbe.mode != nil || ProcessInfo.processInfo.environment["MBOXER_PEOPLE_TEST"] != nil {
+                if PerfProbe.mode != nil {
                     let g = Date()
                     _ = People.grouped(people.all)
                     PerfProbe.log(String(format: "people index %.0f ms, of which grouping %.0f ms (%d addresses, %d people)",
@@ -422,8 +426,6 @@ final class AppModel {
         if let l = ProcessInfo.processInfo.environment["MBOXER_LABEL"] { selectedLabel = l }
         // Test hook: MBOXER_SEARCH=<query> searches at launch.
         if let q = ProcessInfo.processInfo.environment["MBOXER_SEARCH"] { searchText = q }
-        if let q = ProcessInfo.processInfo.environment["MBOXER_TYPE_TEST"] { Task { await PerfProbe.typeTest(self, query: q) } }
-        if ProcessInfo.processInfo.environment["MBOXER_PEOPLE_TEST"] != nil { Task { await PerfProbe.peopleTest(self) } }
         if let mode = PerfProbe.mode { Task { await PerfProbe.run(self, mode: mode, opened: info) } }
         if ProcessInfo.processInfo.environment["MBOXER_SEARCH_OPTIONS"] != nil {
             Task { try? await Task.sleep(for: .seconds(1)); showSearchOptions = true }
@@ -665,18 +667,17 @@ final class AppModel {
         summaryTask = Task { [weak self] in
             do {
                 for try await text in Summariser.stream(emails) {
-                    guard let self, self.summary?.key == key else { return }
+                    guard !Task.isCancelled, let self, self.summary?.key == key else { return }
                     self.summary?.text = text
                 }
-                if let self, let s = self.summary, s.key == key { self.summaries[key] = s.text }
+                if !Task.isCancelled, let self, let s = self.summary, s.key == key { self.summaries[key] = s.text }
             } catch is CancellationError {
             } catch {
-                if let self, self.summary?.key == key { self.summary?.error = Summariser.message(for: error) }
+                if !Task.isCancelled, let self, self.summary?.key == key { self.summary?.error = Summariser.message(for: error) }
             }
         }
     }
 
-    func summaryFinished(_ key: Int) -> Bool { summaries[key] != nil }
 
     /// Closing it, or showing another conversation, stops a summary still being written.
     func closeSummary() {
@@ -687,17 +688,15 @@ final class AppModel {
     /// Snapshot page "summary": a canned summary, no model.
     func showCannedSummary(_ text: String, key: Int) { summary = Summary(key: key, text: text) }
 
-    /// "Searched 21,178 of 21,181 emails (3 could not be read); attachments not yet included" (S-107), from counts the
-    /// model already holds, so "no results" can be trusted. Nil when not searching.
+    /// What the search looked through (S-107), from what the model already holds. Nil when not searching.
     var searchCoverage: String? {
         guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty, !messages.isEmpty else { return nil }
-        let all = messages.count
-        var s = String(localized: "Searched \(all - failedCount) of \(all) emails")
-        if failedCount > 0 { s += String(localized: " (\(failedCount) could not be read)") }
-        let pending = bodyIndexProgress != nil ? String(localized: "message text and attachments")   // attachments are indexed after
-            : attachmentIndexProgress != nil ? String(localized: "attachments") : imageTextProgress != nil ? String(localized: "text in images") : nil
-        if let pending { s += String(localized: "; \(pending) not yet included") }
-        return s
+        func part(_ index: BodyIndex?, _ progress: Double?) -> SearchCoverage.Part {
+            index != nil ? .ready : progress != nil ? .building : textIndexesDone ? .failed : .off
+        }
+        return SearchCoverage.text(emails: messages.count, unread: failedCount, body: part(bodyIndex, bodyIndexProgress),
+                                   attachments: part(attachmentIndex, attachmentIndexProgress),
+                                   images: Self.imageTextOn ? part(imageIndex, imageTextProgress) : .off)
     }
 
     /// After a hand fix in People (S-103): regroup the addresses already counted.
@@ -769,6 +768,7 @@ final class AppModel {
         guard let f = file, attachmentIndex != nil, Self.imageTextOn else { if let chain { finishImageText(nil, chain) }; return }
         let flag = chain ?? CancelFlag()
         bodyIndexFlag = flag   // close() and stopImageText() cancel it
+        textIndexesDone = false   // turned on in Settings later: not failed, not read yet
         let metas = byID, photos = Self.photosOn, scans = Self.scansOn
         Task.detached(priority: .utility) { [weak self] in
             var images = BodyIndex.load(for: f, expectedCount: metas.count, kind: .images)

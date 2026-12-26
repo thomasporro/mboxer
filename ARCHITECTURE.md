@@ -64,8 +64,8 @@ Three targets plus two command lines and a Quick Look extension, dependencies po
   it, else this process (snapshot mode, tests). The app restarts a helper silent for 5 minutes, and the helper exits when
   the app does.
 - **Snapshot mode** (`Snapshot.swift`, `scripts/snap.sh`): renders every page from `Tests/Fixtures/sample.mbox`, run from a
-  `.build/snap/Mboxer.app` bundle stamped with the real SDK so Liquid Glass draws. Perf probes: `MBOXER_TYPE_TEST`
-  and `MBOXER_PEOPLE_TEST` (`PerfProbe.swift`) print main-thread stalls.
+  `.build/snap/Mboxer.app` bundle stamped with the real SDK so Liquid Glass draws. `scripts/perf.sh`
+  measures opening and scrolling through `PerfProbe.swift`.
 - **Grid** (`Grid.swift`, `tools/grid-lint.sh`, `tools/check-layout.swift`): spacing comes from `Space` (4 pt steps);
   snapshots write `<page>-<mode>-layout.json` from `.gridProbe`s; `MBOXER_GRID=1` draws the grid. The reader page is HTML,
   so its card CSS follows the same steps by hand (comment in `ConversationHTML.css`).

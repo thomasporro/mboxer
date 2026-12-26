@@ -99,7 +99,10 @@ extension Prefs {
     }
     var lastPath: String? { value("lastMailboxPath") as? String }
     var savedSearches: [SavedSearch] { SavedSearchStore.decode(value("savedSearches") as? Data) }
-    func setSavedSearches(_ items: [SavedSearch]) { set("savedSearches", SavedSearchStore.encode(items)) }
+    func setSavedSearches(_ items: [SavedSearch]) {
+        if let lost = SavedSearchStore.unreadable(value("savedSearches") as? Data) { set(SavedSearchStore.unreadableKey, lost) }
+        set("savedSearches", SavedSearchStore.encode(items))
+    }
 }
 
 /// One run of a command: which mailbox (opened on first use), preferences and where notes go.
@@ -214,6 +217,8 @@ final class Box {
 
     var hasBodyIndex: Bool { BodyIndex.load(for: file, expectedCount: messages.count) != nil }
 
+    static let headersOnly = "only headers were searched, not message text"
+
     /// The text-search index, built once (minutes on a big mailbox) when the app has not built it yet.
     func bodyIndex(note: (String) -> Void) -> BodyIndex? {
         if let b = cachedBody { return b }
@@ -221,6 +226,7 @@ final class Box {
         if b == nil {
             note("mbox: building the text-search index for \(name) once; this can take minutes on a big mailbox")
             b = try? BodyIndex.build(file, messages)
+            if b == nil { note("mbox: the text-search index of \(name) couldn't be built: " + Self.headersOnly) }
         }
         cachedBody = .some(b)
         return b

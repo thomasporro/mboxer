@@ -142,11 +142,16 @@ import Testing
     try make("aaa.index", daysAgo: 200); try make("aaa.body", daysAgo: 200)   // unused for months: goes
     try make("bbb.index", daysAgo: 200); try make("bbb.body", daysAgo: 1)     // body used yesterday: stays
     try make("ccc.index", daysAgo: 3)
+    try make("people.json", daysAgo: 200); try make("people-unreadable-1.json", daysAgo: 200)   // the user's merges: never
+    try make("ccc.body.1-2.tmp", daysAgo: 2); try make("ccc.body.1-2.tmp.offsets", daysAgo: 2)   // a killed build: goes
+    try make("ccc.atts.3-4.tmp", daysAgo: 0.5)                                                   // may still be running: stays
+    try make("ccc.ocr.partial", daysAgo: 2)                                                      // resumes later: stays
     IndexStore.record("/m/a.mbox", base: "aaa", in: dir)
     IndexStore.record("/m/c.mbox", base: "ccc", in: dir)
     #expect(IndexStore.prune(now: now, in: dir) == 1)
     let left = try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted()
-    #expect(left == ["bbb.body", "bbb.index", "ccc.index", "paths.json"])
+    #expect(left == ["bbb.body", "bbb.index", "ccc.atts.3-4.tmp", "ccc.index", "ccc.ocr.partial", "paths.json",
+                     "people-unreadable-1.json", "people.json"])
     #expect(IndexStore.readManifest(dir) == ["/m/c.mbox": "ccc"])
 }
 
@@ -188,7 +193,7 @@ import Testing
     #expect(Calendar.current.component(.year, from: s.first!) == 2018)
 }
 
-@Test func spotlightItemsLinkToTheirMessage() {
+@Test func spotlightItemsLinkToTheirMessage() throws {
     let ms = [
         MessageMeta(id: 0, offset: 0, length: 1, date: Date(timeIntervalSince1970: 1e9), from: "Anna <anna@x.it>", subject: "Quote",
                     labels: [], failed: false, thread: "t", sender: "Anna", to: "Bo <bo@x>", attachments: []),
@@ -197,12 +202,41 @@ import Testing
     ]
     let items = SpotlightItems.items(path: "/m/My mail.mbox", mailbox: "My mail", ms)
     #expect(items.count == 1)   // unreadable and deleted left out
+    let days = try #require(items[0].expirationDate).timeIntervalSinceNow / 86_400
+    #expect(days > 61 && days < 91)   // outlives the 30 days between renewals (SpotlightIndexer); a mailbox no longer opened leaves
     let a = items[0].attributeSet
     #expect(a.title == "Quote" && a.authorNames == ["Anna"] && a.authorEmailAddresses == ["anna@x.it"] && a.recipientNames == ["Bo"])
-    #expect(items[0].domainIdentifier == "/m/My mail.mbox")
+    #expect(items[0].domainIdentifier == SpotlightItems.domain("/m/My mail.mbox"))
+    #expect(!SpotlightItems.domain("/m/.Archive.2024").contains("."))   // Spotlight would delete it along with "/m/.Archive"
     let link = URLComponents(string: items[0].uniqueIdentifier)!
     #expect(link.scheme == "mboxer" && link.host == "open")
     #expect(link.queryItems == [URLQueryItem(name: "path", value: "/m/My mail.mbox"), URLQueryItem(name: "id", value: "0")])
+}
+
+@Test func mailboxesWithoutAnIndexLeaveSpotlight() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("spot-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let maildir = URL(fileURLWithPath: "/m/Maildir")
+    IndexStore.record("/m/a.mbox", base: "aaa", in: dir)
+    IndexStore.record("/m/Apple.mbox/mbox", base: "bbb", in: dir)
+    IndexStore.record(Maildir.copyURL(maildir, in: dir).path, base: "ccc", in: dir)
+    let opened = ["/m/a.mbox", "/m/Apple.mbox", maildir.path]
+    #expect(IndexStore.withoutIndex(opened + ["/m/never.mbox"], in: dir) == ["/m/never.mbox"])
+    for path in IndexStore.readManifest(dir).keys { IndexStore.delete(path: path, in: dir) }
+    #expect(IndexStore.withoutIndex(opened, in: dir) == opened)
+
+    // Changed on disk since it was opened: the index is found by the path, not by the file as it is now.
+    let grown = dir.appendingPathComponent("grown.mbox")
+    let recorded = grown.resolvingSymlinksInPath().path
+    IndexStore.record(recorded, base: "ddd", in: dir)
+    IndexStore.record("/m/copy.mbox", base: "ddd", in: dir)
+    try Data([1]).write(to: dir.appendingPathComponent("ddd.index"))
+    try Data("From a@x\n\nnew".utf8).write(to: grown)
+    IndexStore.delete(of: [grown], in: dir)
+    #expect(IndexStore.readManifest(dir) == ["/m/copy.mbox": "ddd"])
+    #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("ddd.index").path))   // still used by the copy
+    IndexStore.delete(of: [URL(fileURLWithPath: "/m/copy.mbox")], in: dir)
+    #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("ddd.index").path))
 }
 
 @Test func storedListsEachMailboxAndDeletesOne() throws {
@@ -223,4 +257,22 @@ import Testing
     IndexStore.delete(path: "/m/a.mbox", in: dir)
     #expect(IndexStore.stored(in: dir).map(\.path) == ["/m/b-moved.mbox"])
     #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("aaa.index").path))
+}
+
+/// Tests/TestEnvironment: running the tests must not touch the user's indexes.
+@Test func testsIndexIntoThisCheckout() {
+    // /tmp and /private/tmp are one folder; Foundation drops "/private" only from paths that exist.
+    func plain(_ url: URL) -> String {
+        let path = url.standardizedFileURL.path
+        return path.hasPrefix("/private/") ? String(path.dropFirst("/private".count)) : path
+    }
+    let build = plain(URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../.build"))
+    #expect(ProcessInfo.processInfo.environment["MBOXER_INDEX_DIR"] != nil || plain(IndexStore.directory).hasPrefix(build + "/"))
+}
+
+@Test func mailboxesRecordedAtOnceAreAllKept() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("record-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    DispatchQueue.concurrentPerform(iterations: 40) { IndexStore.record("/mail/\($0).mbox", base: "b\($0)", in: dir) }
+    #expect(IndexStore.readManifest(dir).count == 40)
 }

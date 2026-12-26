@@ -9,11 +9,17 @@ project, and everything builds from the command line.
 swift build                 # debug build
 swift test                  # unit tests (MboxCore and the mbox CLI)
 ./build.sh                  # dist/Mboxer.app and dist/Mboxer.dmg (release, universal, ad-hoc signed)
-scripts/snap.sh             # light and dark snapshots of every page in /tmp/Mboxer-shots
+scripts/snap.sh             # light and dark snapshots of every page in .build/shots
 tools/grid-lint.sh          # spacing on the 4 pt grid
 ```
 
-Requirements: Xcode 26 or later (the macOS 26 SDK, Swift 6). The app itself runs on macOS 14 and later.
+Requirements:
+
+- Xcode 27.1 or later, the version CI uses: Xcode 26.6 does not compile the code. The package is in Swift 5 language mode
+  and sets no default actor isolation (`Package.swift`), so write `@MainActor` yourself. The app itself runs on macOS 14 and later.
+- `python3` and a network connection the first time `build.sh` runs: it installs `dmgbuild` into `.build`.
+- For `scripts/snap.sh`, a logged-in screen, and Screen Recording permission for your terminal (System Settings › Privacy &
+  Security). Without the permission the snapshots miss Liquid Glass and web content (HTML emails).
 
 Before opening a pull request:
 
@@ -45,7 +51,7 @@ English is the source: `en.lproj` is generated from the code and must not be edi
 3. Check it: `tools/strings.sh` lists missing, stale and mismatched strings, and prints `PASS <code>.lproj` when the
    file is complete.
 4. Build and look at it: `MBOXER_LANGUAGE=<code> scripts/snap.sh` writes snapshots in your language to
-   `/tmp/Mboxer-shots`. Long words can overflow buttons; prefer a shorter word over a cut-off one.
+   `.build/shots`. Long words can overflow buttons; prefer a shorter word over a cut-off one.
 5. Open a pull request with the new folder.
 
 Mboxer follows the Mac's language order (System Settings › General › Language & Region). People can also pick a

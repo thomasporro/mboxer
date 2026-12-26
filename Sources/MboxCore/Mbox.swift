@@ -333,8 +333,6 @@ public enum MboxSearch {
         s.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
     }
 
-    public static func headerKey(_ m: MessageMeta) -> String { fold(m.from + "\n" + m.subject) }
-
     /// Whether folded `text` contains folded `word`, comparing UTF-8 bytes (~10x faster than `String.contains`).
     /// Same results for accents, case and width, which folding already removed; an emoji also matches its
     /// skin-tone variants. Both sides must come from `fold`/`normalize`.
@@ -346,21 +344,6 @@ public enum MboxSearch {
             }
         }
         return (hit ?? nil) ?? text.contains(word)   // bridged strings without contiguous UTF-8
-    }
-
-    /// IDs of messages whose decoded body text contains the folded query. Runs on all cores.
-    public static func bodyMatches(_ f: MboxFile, _ metas: [MessageMeta], foldedQuery q: String,
-                                   isCancelled: @escaping @Sendable () -> Bool = { false }) -> Set<Int> {
-        var hits = [Bool](repeating: false, count: metas.count)
-        hits.withUnsafeMutableBufferPointer { buf in
-            let b = buf
-            DispatchQueue.concurrentPerform(iterations: metas.count) { i in
-                if isCancelled() { return }
-                let msg = ParsedMessage(data: f.rawMessage(metas[i]), forDisplay: false)
-                b[i] = fold(msg.searchText).contains(q)
-            }
-        }
-        return Set(metas.indices.filter { hits[$0] }.map { metas[$0].id })
     }
 }
 
@@ -393,6 +376,34 @@ public enum Exporter {
     public static func emlName(_ m: MessageMeta) -> String {
         let d = m.date.map { nameDate.string(from: $0) } ?? "undated"
         return safeName("\(d) \(m.subject.isEmpty ? "no subject" : m.subject)") + ".eml"
+    }
+
+    /// The export would replace the mailbox it reads from.
+    public struct ReplacesOpenMailbox: LocalizedError {
+        public var errorDescription: String? { String(localized: "This is the mailbox you are exporting from. Choose another name or folder.") }
+    }
+
+    /// Puts the file `write` makes at `url`. A file already there stays as it was until the new one is complete, so a
+    /// cancelled or failed export (`write` returns false or throws) never costs it. Refuses to replace any of `sources`,
+    /// or a folder that holds one (an Apple Mail export).
+    public static func replacing(_ url: URL, sources: [URL], write: (URL) throws -> Bool) throws -> Bool {
+        let fm = FileManager.default, url = url.resolvingSymlinksInPath()   // a link stays, and its file is replaced
+        func id(_ u: URL) -> NSObject? { (try? u.resolvingSymlinksInPath().resourceValues(forKeys: [.fileResourceIdentifierKey]))?.fileResourceIdentifier as? NSObject }
+        if let target = id(url) {
+            for source in sources {
+                var u = source.resolvingSymlinksInPath()
+                while u.path != "/" {
+                    if id(u) == target { throw ReplacesOpenMailbox() }
+                    u.deleteLastPathComponent()
+                }
+            }
+        }
+        let dir = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
+        defer { try? fm.removeItem(at: dir) }
+        let new = dir.appendingPathComponent(url.lastPathComponent)
+        guard try write(new) else { return false }
+        if fm.fileExists(atPath: url.path) { _ = try fm.replaceItemAt(url, withItemAt: new) } else { try fm.moveItem(at: new, to: url) }
+        return true
     }
 
     /// Writes the messages as one new mbox file (S-071): each message's stored bytes (">From " escapes kept) after its own
