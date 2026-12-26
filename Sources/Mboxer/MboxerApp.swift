@@ -69,6 +69,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct MboxerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
+    init() { TestRun.prepare() }
+
     var body: some Scene {
         Window("Mboxer", id: "main") {
             WorkspaceRoot()

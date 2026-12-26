@@ -37,11 +37,11 @@ enum Snapshot {
         let wanted = ProcessInfo.processInfo.environment["MBOXER_SNAPSHOT_PAGES"].flatMap { $0.isEmpty ? nil : $0 }?.split(separator: ",").map(String.init) ?? allPages
         let savedGroup = model.groupThreads   // restored at the end: snapshots must not change the user's settings
         for _ in 0 ..< 100 where model.file == nil && fixture != nil { try? await Task.sleep(for: .milliseconds(100)) }   // launch open
+        // macOS leaves the launch window of a background app hidden.
+        if let w = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" }) { TestRun.show(w) } else { log("SNAPSHOT main window: FAIL (not found)") }
         // MBOXER_WINDOW=900x520 snapshots a smaller window (cramped panes).
         let size = ProcessInfo.processInfo.environment["MBOXER_WINDOW"]?.split(separator: "x").compactMap { Double($0) }
         mainWindow?.setContentSize(size?.count == 2 ? NSSize(width: size![0], height: size![1]) : NSSize(width: 1300, height: 860))
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
         for (mode, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             NSApp.appearance = NSAppearance(named: look)
             for page in allPages where wanted.contains(page) {
@@ -314,8 +314,7 @@ enum Snapshot {
     /// People with the keyboard: click a person, Return shows their messages; back on People, ↓ then Return must show
     /// the next person's, not the first one's again (the bug: Return kept the person picked first).
     static func peopleReturn(_ model: AppModel) async {
-        guard let w = mainWindow, let table = w.contentView.flatMap({ tables(in: $0) })?.compactMap({ $0 as? NSOutlineView })
-            .first(where: { $0.tableColumns.count > 2 }), table.numberOfRows > 1 else { return log("SNAPSHOT people return: no table") }
+        guard let w = mainWindow else { return log("SNAPSHOT people return: no window") }
         func key(_ code: UInt16, _ chars: String) {
             for t in [NSEvent.EventType.keyDown, .keyUp] {
                 if let e = NSEvent.keyEvent(with: t, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
@@ -323,11 +322,14 @@ enum Snapshot {
                                             isARepeat: false, keyCode: code) { NSApp.sendEvent(e) }
             }
         }
-        func person(_ row: Int) -> Person? { (table.item(atRow: row) as AnyObject?).flatMap { Mirror(reflecting: $0).children.first { $0.label == "person" }?.value as? Person } }
+        func person(_ table: NSTableView, _ row: Int) -> Person? { ((table as? NSOutlineView)?.item(atRow: row) as AnyObject?).flatMap { Mirror(reflecting: $0).children.first { $0.label == "person" }?.value as? Person } }
         var shown: [String] = []
         for step in 0 ..< 3 {
             model.showPeople = true
             try? await Task.sleep(for: .milliseconds(600))
+            // Looked up each time: Return leaves the page, and coming back builds a new table.
+            guard let table = w.contentView.flatMap({ tables(in: $0) })?.first(where: { $0.tableColumns.count > 2 }), table.numberOfRows > 2
+            else { return log("SNAPSHOT people return: no table") }
             if step != 1 {
                 let r = table.rect(ofRow: step == 0 ? 0 : 2), at = table.convert(NSPoint(x: r.midX, y: r.midY), to: nil)
                 for t in [NSEvent.EventType.leftMouseUp, .leftMouseDown] {
@@ -339,8 +341,10 @@ enum Snapshot {
                 w.makeFirstResponder(table)
                 key(125, String(UnicodeScalar(NSDownArrowFunctionKey)!))
             }
-            let want = person(table.selectedRow)?.address ?? "?"
-            key(36, "\r")   // at once, as a person types ↓ Return: no time for the detail pane to redraw
+            // The keyboard focus follows a click a moment later. After ↓, Return comes at once: no time for the detail pane to redraw.
+            if step != 1 { try? await Task.sleep(for: .milliseconds(100)) }
+            let want = person(table, step)?.address ?? "?"   // the row clicked, or reached with ↓
+            key(36, "\r")
             try? await Task.sleep(for: .milliseconds(400))
             shown.append(model.searchText.contains(want) ? "ok" : "WRONG (wanted \(want), got \(model.searchText.prefix(60)))")
         }
@@ -354,7 +358,7 @@ enum Snapshot {
     }
 
     static func capture(_ w: NSWindow, _ path: String) {
-        w.makeKeyAndOrderFront(nil)
+        TestRun.show(w)
         GridProbes.shared.write(to: path.replacingOccurrences(of: ".png", with: "-layout.json"), window: w.contentView?.bounds.size ?? .zero)
         try? FileManager.default.removeItem(atPath: path)
         let p = Process()
